@@ -16,6 +16,7 @@ use Throwable;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Exceptions\Idempotency\IdempotencyKeyExpiredException;
+use Vaulter\Exceptions\Idempotency\IdempotencyKeyReusedException;
 use Vaulter\Exceptions\Idempotency\OperationInProgressException;
 use Vaulter\Schema\IdStrategyResolver;
 use Vaulter\ValueObjects\Access\ActorRef;
@@ -50,6 +51,7 @@ final class IdempotencyStore
         private readonly VaulterDatabase $database,
         private readonly DatabaseOptions $config,
         private readonly IdStrategyResolver $ids,
+        private readonly LegacyRequestHash $legacyHash,
     ) {}
 
     /**
@@ -61,11 +63,13 @@ final class IdempotencyStore
     public function claim(array $tuple, string $digest, string $requestHash, int $ttlSeconds): ?StoredReceipt
     {
         $now = $this->now();
+        $legacy = $this->legacyHash->for($requestHash);
         $row = [
             'scope_digest' => $digest,
             ...$tuple,
             'idempotency_key' => base64_encode((string) $tuple['idempotency_key']),
-            'request_hash' => $requestHash,
+            'request_hash' => $legacy,
+            'request_hash_v2' => $requestHash,
             'status' => self::CLAIMING,
             'created_at' => $now,
             'expires_at' => $now->copy()->addSeconds($ttlSeconds),
@@ -99,6 +103,13 @@ final class IdempotencyStore
             }
             if ($existing->status === self::EXPIRED || $expiry->lessThanOrEqualTo($now)) {
                 throw new IdempotencyKeyExpiredException('[Vaulter] The idempotency key is outside its replay window.');
+            }
+
+            $matches = $existing->requestHashV2 === null
+                ? hash_equals($existing->requestHash, $legacy)
+                : hash_equals($existing->requestHashV2, $requestHash);
+            if (!$matches) {
+                throw IdempotencyKeyReusedException::forOperation((string) $tuple['operation']);
             }
 
             return $existing;
@@ -156,7 +167,8 @@ final class IdempotencyStore
             ->where('idempotency_key', base64_encode($key))
             ->where('actor_kind', $fields['actor_kind'])
             ->when($fields['actor_id'] === null, static fn (Builder $query): Builder => $query->whereNull('actor_id'), static fn (Builder $query): Builder => $query->where('actor_id', $fields['actor_id']))
-            ->where('request_hash', $requestHash)
+            ->where(fn (Builder $query): Builder => $query->where('request_hash_v2', $requestHash)
+                ->orWhere(fn (Builder $legacy): Builder => $legacy->whereNull('request_hash_v2')->where('request_hash', $this->legacyHash->for($requestHash))))
             ->whereIn('status', [self::COMPLETED, self::EXPIRED])
             ->where('expires_at', '>', $this->now()->subDays(self::TOMBSTONE_DAYS))
             ->limit(2)

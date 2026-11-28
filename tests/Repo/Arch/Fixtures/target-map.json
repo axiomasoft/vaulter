@@ -69,6 +69,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/core/database/migrations/0001_01_01_000006_add_typed_request_hash_to_v_idempotency_keys_table.php",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/documents/config/vaulter-documents.php",
             "note": null,
             "owner": "documents",
@@ -14496,6 +14505,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Idempotency\\IdempotentWrite",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Idempotency\\IdempotentWrite"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Idempotency/LegacyRequestHash.php",
+            "fqcn": "Vaulter\\Idempotency\\LegacyRequestHash",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:prefix:Vaulter\\Idempotency\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Idempotency\\LegacyRequestHash"
         },
         {
             "action": "keep",

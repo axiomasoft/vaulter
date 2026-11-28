@@ -2969,6 +2969,15 @@
                     "identity": "",
                     "generated": "",
                     "collation": null
+                },
+                {
+                    "name": "request_hash_v2",
+                    "type": "character(64)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
                 }
             ],
             "indexes": {

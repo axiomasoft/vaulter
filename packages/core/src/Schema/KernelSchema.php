@@ -175,6 +175,7 @@ final class KernelSchema implements ModuleSchema
         $table->timestamp('created_at');
         $table->timestamp('completed_at')->nullable();
         $table->timestamp('expires_at');
+        $table->char('request_hash_v2', 64)->nullable();
 
         $table->index('expires_at', $name.'_expires_idx');
     }

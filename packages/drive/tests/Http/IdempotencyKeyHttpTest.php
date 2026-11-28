@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -79,6 +80,66 @@ it('refuses a malformed key before anything runs', function (string $header): vo
     'space' => ['a b'],
     'unterminated' => ['"abc'],
     'too long' => [str_repeat('k', 256)],
+]);
+
+it('distinguishes JSON objects and lists in a keyed HTTP request', function (mixed $object, array $list): void {
+    $url = V1::url('drives/'.$this->driveId.'/folders');
+    $headers = ['Idempotency-Key' => 'body-shape'];
+
+    $this->postJson($url, ['name' => 'Docs', 'extra' => [$object]], $headers)->assertCreated();
+    $this->postJson($url, ['extra' => [$object], 'name' => 'Docs'], $headers)->assertCreated()->assertHeader('Idempotent-Replayed', 'true');
+    $this->postJson($url, ['name' => 'Docs', 'extra' => [$list]], $headers)
+        ->assertStatus(422)->assertJsonPath('code', 'idempotency_key_reused')->assertHeaderMissing('Idempotent-Replayed');
+
+    expect(Node::query()->where('name', 'Docs')->count())->toBe(1);
+})->with([
+    'empty' => [new stdClass, []],
+    'numeric property names' => [(object) ['one', 'two'], ['one', 'two']],
+]);
+
+it('leaves legacy receipts replayable and writes the hash that old workers read', function (): void {
+    $url = V1::url('drives/'.$this->driveId.'/folders');
+    $headers = ['Idempotency-Key' => 'legacy-shape'];
+    $body = ['name' => 'Docs', 'extra' => new stdClass];
+    $id = $this->postJson($url, $body, $headers)->assertCreated()->json('data.id');
+
+    // An old HTTP worker decoded JSON as associative arrays before signing these fields.
+    $oldCanonical = json_encode([
+        'body' => ['extra' => [], 'name' => 'Docs'], 'destination_if_match' => null, 'if_match' => null,
+        'method' => 'POST', 'parameters' => ['drive' => $this->driveId], 'query' => [], 'route' => 'vaulter.v1.folders.store',
+    ], JSON_THROW_ON_ERROR);
+    $key = hash_hmac('sha256', 'vaulter.idempotency-request', app(Encrypter::class)->getKey(), true);
+    $oldHash = hash('sha256', json_encode(['transport' => hash_hmac('sha256', $oldCanonical, $key)], JSON_THROW_ON_ERROR));
+    $receipt = ikReceipt('legacy-shape');
+    expect($receipt->request_hash)->toBe($oldHash)->and($receipt->request_hash_v2)->not->toBe($oldHash);
+
+    // An older writer on the migrated schema leaves the added column null.
+    app(VaulterDatabase::class)->connection()->table(app(IdempotencyStore::class)->table())
+        ->where('id', $receipt->id)->update(['request_hash_v2' => null]);
+    foreach ([new stdClass, [], new stdClass] as $legacyShape) {
+        $this->postJson($url, ['name' => 'Docs', 'extra' => $legacyShape], $headers)
+            ->assertCreated()->assertHeader('Idempotent-Replayed', 'true')->assertJsonPath('data.id', $id);
+    }
+    $this->postJson($url, ['name' => 'Different'], $headers)->assertStatus(422)->assertJsonPath('code', 'idempotency_key_reused');
+    expect(ikReceipt('legacy-shape')->request_hash_v2)->toBeNull()->and(Node::query()->where('name', 'Docs')->count())->toBe(1);
+});
+
+it('replays reordered JSON objects with numeric or escaped member names', function (array $properties): void {
+    $url = V1::url('drives/'.$this->driveId.'/folders');
+    $headers = ['Idempotency-Key' => 'reordered-properties'];
+    // PHP needs an explicit object for consecutive numeric keys. A NUL-leading name needs an associative array.
+    $object = static fn (array $members): array|stdClass => array_is_list($properties) ? (object) $members : $members;
+    $first = ['name' => 'Docs', 'extra' => $object($properties)];
+    $reversed = array_reverse($properties, preserve_keys: true);
+    $second = ['extra' => $object($reversed), 'name' => 'Docs'];
+    $this->postJson($url, $first, $headers)->assertCreated();
+    $this->postJson($url, $second, $headers)->assertCreated()->assertHeader('Idempotent-Replayed', 'true');
+
+    $reversed[array_key_first($properties)] = [];
+    $this->postJson($url, ['extra' => $object($reversed), 'name' => 'Docs'], $headers)->assertStatus(422)->assertJsonPath('code', 'idempotency_key_reused');
+})->with([
+    'numeric members spanning two digits' => [array_replace(array_fill(0, 12, 'v'), [0 => new stdClass])],
+    'NUL-leading member name' => [["\0note" => new stdClass, 'say"hello' => 'value']],
 ]);
 
 it('answers another body under a used key with idempotency_key_reused', function (): void {
@@ -199,14 +260,21 @@ it('replays a purge over HTTP although the node is gone, and only for the same c
     $this->drive->nodes()->trash($folder->id);
     $headers = [...V1::ifMatch($folder->id), 'Idempotency-Key' => 'purge-replay'];
 
-    $this->deleteJson(V1::url('nodes/'.$folder->id), [], $headers)->assertNoContent()->assertHeaderMissing('Idempotent-Replayed');
+    $url = V1::url('nodes/'.$folder->id);
+    $purge = fn (array $headers) => $this->json('DELETE', $url, [], $headers, JSON_FORCE_OBJECT);
+    $purge($headers)->assertNoContent()->assertHeaderMissing('Idempotent-Replayed');
     expect(Node::query()->whereKey($folder->id)->exists())->toBeFalse();
 
-    $this->deleteJson(V1::url('nodes/'.$folder->id), [], $headers)->assertNoContent()->assertHeader('Idempotent-Replayed', 'true');
-    $this->deleteJson(V1::url('nodes/'.$folder->id), [], [...$headers, 'Idempotency-Key' => 'purge-other'])->assertNotFound();
-    $this->deleteJson(V1::url('nodes/'.$folder->id), [], ['If-Match' => $headers['If-Match']])->assertNotFound();
+    $purge($headers)->assertNoContent()->assertHeader('Idempotent-Replayed', 'true');
+    $this->deleteJson($url, [], $headers)->assertNotFound(); // [] must not resolve the receipt for {}.
+    $purge([...$headers, 'Idempotency-Key' => 'purge-other'])->assertNotFound();
+    $purge(['If-Match' => $headers['If-Match']])->assertNotFound();
+
+    app(VaulterDatabase::class)->connection()->table(app(IdempotencyStore::class)->table())
+        ->where('id', ikReceipt('purge-replay')->id)->update(['request_hash_v2' => null]);
+    $purge($headers)->assertNoContent()->assertHeader('Idempotent-Replayed', 'true');
     $this->actingAs(V1::user(2));
-    $this->deleteJson(V1::url('nodes/'.$folder->id), [], $headers)->assertNotFound();
+    $purge($headers)->assertNotFound();
 });
 
 it('refuses a new-revision upload session on a stale If-Match under a new key, and replays the first one', function (): void {
