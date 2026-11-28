@@ -68,12 +68,14 @@ it('marks an export of partly readable content with X-Vaulter-Export-Lossy', fun
 });
 
 it('reports Markdown block loss while keeping the established download bytes', function (string $case, string $expected, bool $lossy): void {
+    config()->set('vaulter-documents.tiptap.extra_nodes', ['callout']);
     $paragraph = static fn (string $text): array => Docs::doc($text)['content'][0];
     $item = static fn (array ...$blocks): array => ['type' => 'listItem', 'content' => $blocks];
     $quote = static fn (array ...$blocks): array => ['type' => 'blockquote', 'content' => $blocks];
     $list = static fn (array ...$items): array => ['type' => 'bulletList', 'content' => $items];
     $block = match ($case) {
         'nested list' => $list($item($paragraph('A'), $list($item($paragraph('B'))))),
+        'list inside extension' => ['type' => 'callout', 'content' => [$list($item($paragraph('A')), $item($paragraph('B')))]],
         'nested quote' => $quote($quote($paragraph('A'))),
         'two paragraphs' => $quote($paragraph('A'), $paragraph('B')),
         'numbering' => ['type' => 'orderedList', 'attrs' => ['start' => 5], 'content' => [$item($paragraph('A'))]],
@@ -90,6 +92,7 @@ it('reports Markdown block loss while keeping the established download bytes', f
     expect($download->getContent())->toBe($expected)
         ->and($download->headers->get('X-Vaulter-Export-Lossy'))->toBe($lossy ? '1' : null);
 })->with([
+    ['list inside extension', "AB\n", true],
     ['nested list', "- AB\n", true],
     ['nested quote', "> A\n", true],
     ['two paragraphs', "> AB\n", true],
