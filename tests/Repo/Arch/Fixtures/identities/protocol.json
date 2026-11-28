@@ -3670,6 +3670,17 @@
             }
         },
         {
+            "attribute": "write_mode",
+            "cast": "Vaulter\\Documents\\Enums\\Documents\\DocumentWriteMode",
+            "id": "serialized:cast:Vaulter\\Documents\\Models\\Revisions\\DocumentRevision.write_mode",
+            "model": "Vaulter\\Documents\\Models\\Revisions\\DocumentRevision",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/src/Models/Revisions/DocumentRevision.php",
+                "symbol": "Vaulter\\Documents\\Models\\Revisions\\DocumentRevision::casts"
+            }
+        },
+        {
             "attribute": "collab_state",
             "cast": "Vaulter\\Documents\\Casts\\BinaryString",
             "id": "serialized:cast:Vaulter\\Documents\\Models\\Revisions\\DocumentRevisionSyncState.collab_state",

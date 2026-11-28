@@ -17,6 +17,7 @@ CREATE TABLE v_document_revisions (
     restored_from_revision_id uuid,
     created_by bigint,
     created_at timestamp(0) without time zone,
+    write_mode varchar(16) CHECK (write_mode IN ('snapshot', 'journal')),
     CONSTRAINT v_document_revisions_collab_epoch_check CHECK ((collab_epoch >= 0)),
     CONSTRAINT v_document_revisions_id_doc_uniq UNIQUE (id, document_id),
     CONSTRAINT v_document_revisions_no_uniq UNIQUE (document_id, number),

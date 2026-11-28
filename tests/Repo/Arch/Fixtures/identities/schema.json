@@ -4542,6 +4542,35 @@
                     "collation": "utf8mb4_unicode_ci",
                     "default": null,
                     "nullable": true,
+                    "type": "varchar(16)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(16)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "VARCHAR(16)"
+                }
+            },
+            "id": "column:v_document_revisions.write_mode",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000303_create_v_document_revisions_table.php",
+                "symbol": "v_document_revisions"
+            },
+            "table": "v_document_revisions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
                     "type": "varchar(255)"
                 },
                 "pgsql": {
@@ -20626,6 +20655,21 @@
         },
         {
             "engines": {
+                "mysql": {
+                    "definition": "(cast(`write_mode` as char charset binary) in (_binary\\'snapshot\\',_binary\\'journal\\'))",
+                    "kind": "check"
+                }
+            },
+            "id": "constraint:v_document_revisions.v_document_revisions_chk_3",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000303_create_v_document_revisions_table.php",
+                "symbol": "v_document_revisions"
+            },
+            "table": "v_document_revisions"
+        },
+        {
+            "engines": {
                 "pgsql": {
                     "definition": "CHECK ((collab_epoch >= 0))",
                     "kind": "check"
@@ -20861,6 +20905,21 @@
                 }
             },
             "id": "constraint:v_document_revisions.v_document_revisions_type_not_null",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000303_create_v_document_revisions_table.php",
+                "symbol": "v_document_revisions"
+            },
+            "table": "v_document_revisions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "CHECK (((write_mode)::text = ANY ((ARRAY['snapshot'::character varying, 'journal'::character varying])::text[])))",
+                    "kind": "check"
+                }
+            },
+            "id": "constraint:v_document_revisions.v_document_revisions_write_mode_check",
             "owner": "documents",
             "source": {
                 "file": "packages/documents/database/migrations/0001_01_01_000303_create_v_document_revisions_table.php",
@@ -34172,6 +34231,17 @@
             ]
         },
         {
+            "id": "migration:0001_01_01_000308_add_write_mode_to_v_document_revisions_table.php",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000308_add_write_mode_to_v_document_revisions_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_document_revisions"
+            ]
+        },
+        {
             "id": "migration:0001_01_01_000401_create_v_webhook_endpoints_table.php",
             "owner": "webhooks",
             "source": {
@@ -36590,7 +36660,8 @@
                 "status",
                 "restored_from_revision_id",
                 "created_by",
-                "created_at"
+                "created_at",
+                "write_mode"
             ],
             "id": "table:v_document_revisions",
             "logical": "document_revisions",
@@ -36601,7 +36672,8 @@
                         "bigint.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36614,7 +36686,8 @@
                         "bigint.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36627,7 +36700,8 @@
                         "bigint.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36640,7 +36714,8 @@
                         "bigint.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36653,7 +36728,8 @@
                         "bigint.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36666,7 +36742,8 @@
                         "bigint.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36679,7 +36756,8 @@
                         "bigint.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36692,7 +36770,8 @@
                         "bigint.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36705,7 +36784,8 @@
                         "bigint.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36718,7 +36798,8 @@
                         "bigint.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36731,7 +36812,8 @@
                         "bigint.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36744,7 +36826,8 @@
                         "bigint.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36757,7 +36840,8 @@
                         "bigint.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36770,7 +36854,8 @@
                         "bigint.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36783,7 +36868,8 @@
                         "bigint.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36796,7 +36882,8 @@
                         "bigint.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36809,7 +36896,8 @@
                         "ulid.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36822,7 +36910,8 @@
                         "ulid.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36835,7 +36924,8 @@
                         "ulid.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36848,7 +36938,8 @@
                         "ulid.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36861,7 +36952,8 @@
                         "ulid.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36874,7 +36966,8 @@
                         "ulid.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36887,7 +36980,8 @@
                         "ulid.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36900,7 +36994,8 @@
                         "ulid.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36913,7 +37008,8 @@
                         "ulid.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36926,7 +37022,8 @@
                         "ulid.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36939,7 +37036,8 @@
                         "ulid.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36952,7 +37050,8 @@
                         "ulid.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36965,7 +37064,8 @@
                         "ulid.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36978,7 +37078,8 @@
                         "ulid.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -36991,7 +37092,8 @@
                         "ulid.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37004,7 +37106,8 @@
                         "ulid.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37017,7 +37120,8 @@
                         "uuid7.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37030,7 +37134,8 @@
                         "uuid7.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37043,7 +37148,8 @@
                         "uuid7.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37056,7 +37162,8 @@
                         "uuid7.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37069,7 +37176,8 @@
                         "uuid7.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37082,7 +37190,8 @@
                         "uuid7.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37095,7 +37204,8 @@
                         "uuid7.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37108,7 +37218,8 @@
                         "uuid7.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37121,7 +37232,8 @@
                         "uuid7.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37134,7 +37246,8 @@
                         "uuid7.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37147,7 +37260,8 @@
                         "uuid7.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37160,7 +37274,8 @@
                         "uuid7.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37173,7 +37288,8 @@
                         "uuid7.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37186,7 +37302,8 @@
                         "uuid7.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37199,7 +37316,8 @@
                         "uuid7.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37212,7 +37330,8 @@
                         "uuid7.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37229,7 +37348,8 @@
                         "bigint.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37242,7 +37362,8 @@
                         "bigint.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37255,7 +37376,8 @@
                         "bigint.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37268,7 +37390,8 @@
                         "bigint.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37281,7 +37404,8 @@
                         "bigint.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37294,7 +37418,8 @@
                         "bigint.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37307,7 +37432,8 @@
                         "bigint.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37320,7 +37446,8 @@
                         "bigint.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37333,7 +37460,8 @@
                         "bigint.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37346,7 +37474,8 @@
                         "bigint.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37359,7 +37488,8 @@
                         "bigint.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37372,7 +37502,8 @@
                         "bigint.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37385,7 +37516,8 @@
                         "bigint.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37398,7 +37530,8 @@
                         "bigint.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37411,7 +37544,8 @@
                         "bigint.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37424,7 +37558,8 @@
                         "bigint.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37437,7 +37572,8 @@
                         "ulid.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37450,7 +37586,8 @@
                         "ulid.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37463,7 +37600,8 @@
                         "ulid.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37476,7 +37614,8 @@
                         "ulid.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37489,7 +37628,8 @@
                         "ulid.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37502,7 +37642,8 @@
                         "ulid.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37515,7 +37656,8 @@
                         "ulid.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37528,7 +37670,8 @@
                         "ulid.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37541,7 +37684,8 @@
                         "ulid.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37554,7 +37698,8 @@
                         "ulid.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37567,7 +37712,8 @@
                         "ulid.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37580,7 +37726,8 @@
                         "ulid.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37593,7 +37740,8 @@
                         "ulid.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37606,7 +37754,8 @@
                         "ulid.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37619,7 +37768,8 @@
                         "ulid.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37632,7 +37782,8 @@
                         "ulid.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37645,7 +37796,8 @@
                         "uuid7.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37658,7 +37810,8 @@
                         "uuid7.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37671,7 +37824,8 @@
                         "uuid7.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37684,7 +37838,8 @@
                         "uuid7.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37697,7 +37852,8 @@
                         "uuid7.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37710,7 +37866,8 @@
                         "uuid7.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37723,7 +37880,8 @@
                         "uuid7.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37736,7 +37894,8 @@
                         "uuid7.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37749,7 +37908,8 @@
                         "uuid7.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37762,7 +37922,8 @@
                         "uuid7.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37775,7 +37936,8 @@
                         "uuid7.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37788,7 +37950,8 @@
                         "uuid7.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37801,7 +37964,8 @@
                         "uuid7.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37814,7 +37978,8 @@
                         "uuid7.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37827,7 +37992,8 @@
                         "uuid7.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37840,7 +38006,8 @@
                         "uuid7.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37857,7 +38024,8 @@
                         "bigint.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37870,7 +38038,8 @@
                         "bigint.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37883,7 +38052,8 @@
                         "bigint.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37896,7 +38066,8 @@
                         "bigint.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37909,7 +38080,8 @@
                         "bigint.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37922,7 +38094,8 @@
                         "bigint.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37935,7 +38108,8 @@
                         "bigint.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37948,7 +38122,8 @@
                         "bigint.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37961,7 +38136,8 @@
                         "bigint.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37974,7 +38150,8 @@
                         "bigint.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -37987,7 +38164,8 @@
                         "bigint.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38000,7 +38178,8 @@
                         "bigint.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38013,7 +38192,8 @@
                         "bigint.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38026,7 +38206,8 @@
                         "bigint.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38039,7 +38220,8 @@
                         "bigint.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38052,7 +38234,8 @@
                         "bigint.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38065,7 +38248,8 @@
                         "ulid.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38078,7 +38262,8 @@
                         "ulid.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38091,7 +38276,8 @@
                         "ulid.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38104,7 +38290,8 @@
                         "ulid.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38117,7 +38304,8 @@
                         "ulid.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38130,7 +38318,8 @@
                         "ulid.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38143,7 +38332,8 @@
                         "ulid.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38156,7 +38346,8 @@
                         "ulid.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38169,7 +38360,8 @@
                         "ulid.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38182,7 +38374,8 @@
                         "ulid.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38195,7 +38388,8 @@
                         "ulid.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38208,7 +38402,8 @@
                         "ulid.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38221,7 +38416,8 @@
                         "ulid.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38234,7 +38430,8 @@
                         "ulid.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38247,7 +38444,8 @@
                         "ulid.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38260,7 +38458,8 @@
                         "ulid.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38273,7 +38472,8 @@
                         "uuid7.bigint.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38286,7 +38486,8 @@
                         "uuid7.bigint.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38299,7 +38500,8 @@
                         "uuid7.bigint.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38312,7 +38514,8 @@
                         "uuid7.bigint.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38325,7 +38528,8 @@
                         "uuid7.string.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38338,7 +38542,8 @@
                         "uuid7.string.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38351,7 +38556,8 @@
                         "uuid7.string.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38364,7 +38570,8 @@
                         "uuid7.string.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38377,7 +38584,8 @@
                         "uuid7.ulid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38390,7 +38598,8 @@
                         "uuid7.ulid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38403,7 +38612,8 @@
                         "uuid7.ulid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38416,7 +38626,8 @@
                         "uuid7.ulid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38429,7 +38640,8 @@
                         "uuid7.uuid.custom.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38442,7 +38654,8 @@
                         "uuid7.uuid.custom.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38455,7 +38668,8 @@
                         "uuid7.uuid.v.off": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",
@@ -38468,7 +38682,8 @@
                         "uuid7.uuid.v.on": {
                             "added": [
                                 "type",
-                                "collab_epoch"
+                                "collab_epoch",
+                                "write_mode"
                             ],
                             "removed": [
                                 "content",

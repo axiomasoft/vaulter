@@ -14,6 +14,7 @@ use Packman\Attributes\Internal;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Documents\Content\OpaqueContent;
 use Vaulter\Documents\Content\TipTap\TipTapContent;
+use Vaulter\Documents\Enums\Documents\DocumentWriteMode;
 use Vaulter\Documents\Models\Documents\Document;
 use Vaulter\Documents\State\CollaborationStateBinding;
 use Vaulter\Models\Concerns\GuardsWrites;
@@ -27,21 +28,22 @@ use Vaulter\Models\Concerns\ResolvesVaulterConnection;
  * After INSERT only keep_forever may change — the model refuses any other update,
  * so a checkpoint id always names the same bytes (cacheable exports, stable history).
  *
- * @property int|string      $id
- * @property int|string|null $tenant_id
- * @property int|string      $document_id
- * @property int             $number
- * @property string          $type
- * @property int             $collab_epoch
- * @property int             $schema_version
- * @property int             $state_version
- * @property string|null     $label
- * @property bool            $is_autosave
- * @property bool            $keep_forever
- * @property string          $status
- * @property int|string|null $restored_from_revision_id
- * @property int|string|null $created_by
- * @property Carbon|null     $created_at
+ * @property int|string             $id
+ * @property int|string|null        $tenant_id
+ * @property int|string             $document_id
+ * @property int                    $number
+ * @property string                 $type
+ * @property DocumentWriteMode|null $write_mode
+ * @property int                    $collab_epoch
+ * @property int                    $schema_version
+ * @property int                    $state_version
+ * @property string|null            $label
+ * @property bool                   $is_autosave
+ * @property bool                   $keep_forever
+ * @property string                 $status
+ * @property int|string|null        $restored_from_revision_id
+ * @property int|string|null        $created_by
+ * @property Carbon|null            $created_at
  * @property-read DocumentRevisionPayload|null $payload
  * @property-read DocumentRevisionSyncState|null $syncState
  * @property-read Document              $document
@@ -169,6 +171,7 @@ class DocumentRevision extends Model
     {
         return [
             'number' => 'integer',
+            'write_mode' => DocumentWriteMode::class,
             'collab_epoch' => 'integer',
             'schema_version' => 'integer',
             'state_version' => 'integer',

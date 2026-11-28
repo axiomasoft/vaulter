@@ -88,7 +88,8 @@ final readonly class RestoreDocumentRevisionAction
                 documentType: $source->type,
                 protocol: $sync?->collab_protocol,
                 stateFormat: $sync?->collab_state_format,
-                writeMode: $sync === null ? DocumentWriteMode::Snapshot : null,
+                // Revisions created before write modes were recorded retain the legacy restore behavior.
+                writeMode: $source->write_mode ?? ($sync === null ? DocumentWriteMode::Snapshot : null),
             ));
             $revision = $result->checkpoint ?? throw new LogicException('[Vaulter] A restore must create a checkpoint.');
 
