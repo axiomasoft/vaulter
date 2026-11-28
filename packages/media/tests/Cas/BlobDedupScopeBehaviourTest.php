@@ -80,6 +80,14 @@ it('keeps opaque tenant scopes byte exact under the database collation', functio
     'trailing space' => ['Acme', 'Acme '],
 ]);
 
+it('compares the whole storage key including trailing spaces', function (): void {
+    $store = app(BlobStore::class);
+    $blob = CasTestHelpers::row($store->commit(CasTestHelpers::streamFor('scoped bytes'), BlobScope::tenant('Acme')));
+
+    expect(Blob::query()->where('storage_key', $blob->storage_key)->exists())->toBeTrue()
+        ->and(Blob::query()->where('storage_key', $blob->storage_key.' ')->exists())->toBeFalse();
+});
+
 it('storage: identical bytes in different storages give TWO blobs', function (): void {
     config()->set('vaulter-media.dedup.scope', 'drive');
     $store = app(BlobStore::class);

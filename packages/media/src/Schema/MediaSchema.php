@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Media\Schema;
 
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
@@ -118,12 +119,13 @@ final class MediaSchema implements ModuleSchema
     private function exactKeyColumn(Blueprint $table, string $name, int $length): void
     {
         $column = $table->string($name, $length);
-        if ($this->helpers->dbConnection()->getDriverName() === 'mysql') {
+        $connection = $this->helpers->dbConnection();
+        if ($connection instanceof MySqlConnection && !$connection->isMaria()) {
             $column->charset('utf8mb4')->collation('utf8mb4_0900_bin');
 
             return;
         }
-        $column->collation($this->helpers->dbConnection()->getDriverName() === 'pgsql' ? 'C' : 'BINARY');
+        $column->collation($connection->getDriverName() === 'pgsql' ? 'C' : 'BINARY');
     }
 
     /**
