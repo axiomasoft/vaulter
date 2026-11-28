@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Media\Schema;
 
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
@@ -118,27 +119,13 @@ final class MediaSchema implements ModuleSchema
     private function exactKeyColumn(Blueprint $table, string $name, int $length): void
     {
         $column = $table->string($name, $length);
-        [$charset, $collation] = self::exactKeyCollation($this->helpers->dbConnection()->getDriverName());
-        if ($charset !== null) {
-            $column->charset($charset);
-        }
-        $column->collation($collation);
-    }
+        $connection = $this->helpers->dbConnection();
+        if ($connection instanceof MySqlConnection && !$connection->isMaria()) {
+            $column->charset('utf8mb4')->collation('utf8mb4_0900_bin');
 
-    /**
-     * Opaque keys compare byte for byte. MySQL 8 keeps utf8mb4_0900_bin. MariaDB has
-     * no 0900 collation and rejects the SQLite name BINARY, so it uses utf8mb4_bin.
-     *
-     * @return array{0: ?string, 1: string}
-     */
-    private static function exactKeyCollation(string $driver): array
-    {
-        return match ($driver) {
-            'mysql' => ['utf8mb4', 'utf8mb4_0900_bin'],
-            'mariadb' => ['utf8mb4', 'utf8mb4_bin'],
-            'pgsql' => [null, 'C'],
-            default => [null, 'BINARY'],
-        };
+            return;
+        }
+        $column->collation($connection->getDriverName() === 'pgsql' ? 'C' : 'BINARY');
     }
 
     /**
