@@ -132,10 +132,11 @@ final class NodeShareStoreRepository
             ->where('token_generation', $share->token_generation)
             ->whereNull('revoked_at');
 
-        if ($share->max_uses !== null) {
-            // The atomic guard: only rows still under budget are bumped.
-            $query->whereColumn('use_count', '<', 'max_uses');
-        }
+        // The budget is the row's, not the copy the visitor resolved. A null
+        // max_uses is unlimited; a cap that landed after resolve still applies.
+        $query->where(static function ($budget): void {
+            $budget->whereNull('max_uses')->orWhereColumn('use_count', '<', 'max_uses');
+        });
 
         $affected = $query->increment('use_count');
 
