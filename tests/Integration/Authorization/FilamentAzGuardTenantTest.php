@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AzGuard\AzGuard;
 use AzGuard\Kernel\Identity\AssignmentScopeRef;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Livewire\Mechanisms\DataStore;
 use Vaulter\AzGuard\Tests\RealAzGuard\Stubs\AzGuardUser;
@@ -95,19 +96,61 @@ it('scopes Filament listings to the AzGuard-granted workspace and blocks stale a
         ->assertCanSeeTableRecords([$grantAId])
         ->assertCanNotSeeTableRecords([$grantBId]);
 
+    // Mount Filament actions while permissions are active (before revocation), simulating already-open modals/forms.
+    $mountedNodeRenamePartialRevoke = Livewire::test(ListNodes::class)
+        ->mountTableAction('rename', (string) $folderA->getKey())
+        ->assertActionMounted(TestAction::make('rename')->table((string) $folderA->getKey()))
+        ->setTableActionData(['name' => 'Mutated via open modal']);
+
+    $mountedNodeRenameFullRevoke = Livewire::test(ListNodes::class)
+        ->mountTableAction('rename', (string) $folderA->getKey())
+        ->assertActionMounted(TestAction::make('rename')->table((string) $folderA->getKey()))
+        ->setTableActionData(['name' => 'Mutated after full revoke']);
+
+    $mountedGrantRevoke = Livewire::test(ListNodeGrants::class)
+        ->mountTableAction('revoke', $grantAId)
+        ->assertActionMounted(TestAction::make('revoke')->table($grantAId));
+
+    $mountedGrantCreate = Livewire::test(ListNodeGrants::class)
+        ->mountAction('create')
+        ->assertActionMounted('create')
+        ->setActionData([
+            'node_id' => (string) $folderA->getKey(),
+            'subject_type' => 'user',
+            'subject_id' => (string) $thirdUser->getKey(),
+            'role' => RoleRegistry::READER,
+            'scope' => GrantScope::Subtree->value,
+        ]);
+
     // While granted in Workspace A, the actor can write in Workspace A but never in Workspace B.
     Vaulter::drive($driveA)->actingAs($actor)->nodes()->rename(node: $folderA->getKey(), name: 'Alpha Renamed');
     expect($folderA->fresh()->name)->toBe('Alpha Renamed');
     expect(fn () => Vaulter::drive($driveB)->actingAs($actor)->nodes()->rename(node: $folderB->getKey(), name: 'Mutated B'))
         ->toThrow(NodeNotFoundException::class);
 
-    // Step 1: Revoke write/manage AzGuard permissions while keeping view; stale row action and mutations fail with PermissionDeniedException.
+    // Step 1: Revoke write/manage AzGuard permissions while keeping view; both fresh and pre-mounted actions fail without mutating.
     $azguard = app(AzGuard::class);
     $azguard->actingAs('testing', static function () use ($azguard, $actor): void {
         foreach (['documents.manage', 'documents.update', 'documents.delete', 'documents.create'] as $permission) {
             $azguard->panel('app')->for($actor)->revokePermission($permission, on: AssignmentScopeRef::of('project', 1));
         }
     });
+
+    $mountedGrantRevoke
+        ->callMountedTableAction()
+        ->assertNotNotified('Grant revoked');
+    expect(NodeGrant::query()->find($grantAId))->not->toBeNull();
+
+    $mountedGrantCreate
+        ->callMountedAction()
+        ->assertHasActionErrors(['node_id'])
+        ->assertNotNotified('Grant saved');
+    expect(NodeGrant::query()->where('node_id', $folderA->getKey())->where('subject_id', $thirdUser->getKey())->exists())->toBeFalse();
+
+    $mountedNodeRenamePartialRevoke
+        ->callMountedTableAction()
+        ->assertNotNotified('Node renamed');
+    expect($folderA->fresh()->name)->toBe('Alpha Renamed');
 
     $openGrantsTable->callTableAction('revoke', $grantAId);
     expect($openGrantsTable->instance()->mountedActions)->toBe([])
@@ -124,12 +167,17 @@ it('scopes Filament listings to the AzGuard-granted workspace and blocks stale a
         ->toThrow(PermissionDeniedException::class);
     expect($folderA->fresh()->name)->toBe('Alpha Renamed');
 
-    // Step 2: Revoke remaining view/download/comment AzGuard permissions in Workspace A; both workspaces become invisible and fail-closed.
+    // Step 2: Revoke remaining view/download/comment AzGuard permissions in Workspace A; both workspaces become invisible and pre-mounted/stale actions fail-closed.
     $azguard->actingAs('testing', static function () use ($azguard, $actor): void {
         foreach (['documents.view', 'documents.download', 'documents.comment'] as $permission) {
             $azguard->panel('app')->for($actor)->revokePermission($permission, on: AssignmentScopeRef::of('project', 1));
         }
     });
+
+    $mountedNodeRenameFullRevoke
+        ->callMountedTableAction()
+        ->assertNotNotified('Node renamed');
+    expect($folderA->fresh()->name)->toBe('Alpha Renamed');
 
     $openNodesTable->callTableAction('rename', (string) $folderA->getKey(), data: ['name' => 'Mutated via stale UI']);
     expect($openNodesTable->instance()->mountedActions)->toBe([])
