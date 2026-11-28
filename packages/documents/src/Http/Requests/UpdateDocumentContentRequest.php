@@ -14,6 +14,20 @@ use Vaulter\Http\Requests\VaulterFormRequest;
 #[Internal]
 final class UpdateDocumentContentRequest extends VaulterFormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (!$this->isJson()) {
+            return;
+        }
+
+        // Laravel normalizes JSON input before the form request. Document content must
+        // preserve whitespace, including spaces next to marks and whitespace-only runs.
+        $body = json_decode($this->getContent(), associative: true);
+        if (is_array($body['content'] ?? null)) {
+            $this->merge(['content' => $body['content']]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */

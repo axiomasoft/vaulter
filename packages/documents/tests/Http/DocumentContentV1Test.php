@@ -164,6 +164,23 @@ it('refuses a PUT after another writer landed between the read and the write', f
     expect(Granted::aggregate($node)->payload?->content['content'][0]['content'][0]['text'])->toBe('From another writer');
 });
 
+it('preserves JSON whitespace at formatting boundaries through a full PUT', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $path = 'data.content.content.0.content';
+    $runs = [
+        ['type' => 'text', 'text' => '🧾 Срок оплаты — '],
+        ['type' => 'text', 'text' => '15', 'marks' => [['type' => 'bold']]],
+        ['type' => 'text', 'text' => ' рабочих дней.'],
+        ['type' => 'text', 'text' => ' ', 'marks' => [['type' => 'italic']]],
+    ];
+    $content = Docs::doc();
+    $content['content'][0]['content'] = $runs;
+
+    Docs::put($id, $content)->assertOk()->assertJsonPath($path, $runs);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, $runs);
+});
+
 it('lets a previewer read the content and refuses its write before any tag is compared', function (): void {
     $node = Granted::document(level: RoleRegistry::PREVIEWER, actorId: 3);
     $id = (string) $node->getKey();
