@@ -451,7 +451,8 @@ A restore is **copy-forward**: it never mutates the source checkpoint — its co
 state become the working state and a fresh checkpoint records `restored_from_revision_id`, so
 the history stays an immutable, auditable log.
 
-New checkpoints record the write mode. Restoring a snapshot checkpoint permits content PUT again.
+New checkpoints record the write mode. Restoring a snapshot checkpoint permits content PUT again
+for types that support snapshot writes. Types that require document commands keep that requirement.
 Opening its first write session starts a new journal generation. Restoring a journal checkpoint
 continues to require document commands. For checkpoints saved before the mode was recorded,
 restore keeps the current mode when the checkpoint has a protocol binding and uses snapshot mode
