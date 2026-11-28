@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use LogicException;
 use OverflowException;
 use Packman\Attributes\Internal;
+use stdClass;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Configuration\DocumentsOptions;
 use Vaulter\Documents\Contracts\DocumentContent;
@@ -21,6 +22,7 @@ use Vaulter\Documents\Data\Documents\DocumentStateResult;
 use Vaulter\Documents\Enums\Documents\StateWriteCause;
 use Vaulter\Documents\Exceptions\StaleDocumentStateException;
 use Vaulter\Documents\Models\Documents\Document;
+use Vaulter\Documents\Models\Documents\DocumentPayload;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
 use Vaulter\Documents\Repositories\Documents\DocumentStoreRepository;
 use Vaulter\Documents\Repositories\Revisions\DocumentRevisionStoreRepository;
@@ -69,6 +71,10 @@ final readonly class DocumentStateWriter
         $payload = $locked->payload;
         $sync = $locked->syncState;
         $hash = $change->content?->contentHash() ?? $payload?->content_hash;
+        $contentUnchanged = $hash === $payload?->content_hash
+            || ($change->cause->skipsIdenticalWrite() && $change->content !== null && $payload !== null
+                && $payload->content_size === $change->content->sizeInBytes()
+                && $this->matchesStoredObject($payload, $hash));
         // A bound snapshot save reseeds the working state, even when the JSON is identical.
         $snapshotUpdate = $change->cause === StateWriteCause::Update;
         $format = $change->cause === StateWriteCause::Collaboration && $change->stateFormat !== null
@@ -79,7 +85,7 @@ final readonly class DocumentStateWriter
         if ($change->cause->skipsIdenticalWrite()
             && $syncUnchanged
             && $format === $sync?->collab_state_format
-            && $hash === $payload?->content_hash
+            && $contentUnchanged
             && $change->schemaVersion === $locked->schema_version) {
             return new DocumentStateResult(changed: false, document: $locked, checkpoint: null, epochChanged: false);
         }
@@ -88,7 +94,7 @@ final readonly class DocumentStateWriter
             throw new OverflowException('[Vaulter] The next document position is outside the safe wire range.');
         }
 
-        if ($snapshotUpdate && $change->content !== null && $hash !== $payload?->content_hash) {
+        if ($snapshotUpdate && $change->content !== null && !$contentUnchanged) {
             $this->reconcileSnapshotWrite($locked, $change->content);
         }
 
@@ -136,7 +142,7 @@ final readonly class DocumentStateWriter
         if ($change->content !== null || $payload === null || $change->cause === StateWriteCause::Restore) {
             $this->documents->savePayload($locked, [
                 'content' => $this->decoder->storagePayload($locked->type, $change->content),
-                'content_hash' => $change->content?->contentHash(),
+                'content_hash' => $change->content === null ? null : $hash,
                 'content_size' => $change->content?->sizeInBytes(),
             ]);
         }
@@ -162,6 +168,16 @@ final readonly class DocumentStateWriter
         $this->nodes->touch($this->node($locked), $change->actorId);
 
         return new DocumentStateResult(changed: true, document: $locked, checkpoint: $checkpoint, epochChanged: $epochChanged);
+    }
+
+    private function matchesStoredObject(DocumentPayload $payload, ?string $hash): bool
+    {
+        // Older payloads could hash nested objects in insertion order. Compare the actual
+        // stored JSON using today's canonical order, keeping {} distinct from [].
+        $raw = $payload->getRawOriginal('content');
+        $object = is_string($raw) ? json_decode($raw) : null;
+
+        return $object instanceof stdClass && ContentHasher::hash(get_object_vars($object)) === $hash;
     }
 
     private function reconcileSnapshotWrite(Document $document, DocumentContent $next): void
