@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AzGuard\Testing\InteractsWithAzGuard;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Vaulter\Integration\Tests\Authorization\FilamentAzGuardTestCase;
 use Vaulter\Integration\Tests\ObservabilityDocuments\P83DocumentsTestCase;
 use Vaulter\Integration\Tests\Support\OpenApi\OpenApiTestCase;
 use Vaulter\Integration\Tests\TablePrefixTestCase;
@@ -64,6 +66,7 @@ uses(Vaulter\Integration\Tests\TestCase::class, RefreshDatabase::class)->in(dirn
 uses(Vaulter\Integration\Tests\TestCase::class, RefreshDatabase::class)->in(dirname(__DIR__).'/tests/Integration/Observability/P83/P83ActivityFeedMetricsTest.php', dirname(__DIR__).'/tests/Integration/Observability/P83/P83Section51MetricsTest.php', dirname(__DIR__).'/tests/Integration/Observability/P84/P84Section52HostMetricsTest.php', dirname(__DIR__).'/tests/Integration/Observability/P85/P85Section53CoreMetricsTest.php');
 
 uses(P83DocumentsTestCase::class, RefreshDatabase::class)->in(dirname(__DIR__).'/tests/Integration/ObservabilityDocuments/P83DocumentsMetricsTest.php');
+uses(FilamentAzGuardTestCase::class, RefreshDatabase::class, InteractsWithAzGuard::class)->in(dirname(__DIR__).'/tests/Integration/Authorization');
 
 uses(TestCase::class, RefreshDatabase::class)->in(dirname(__DIR__).'/packages/core/tests/Configuration/ScheduleFrequencyTest.php', dirname(__DIR__).'/packages/core/tests/Configuration/VaulterConfigTest.php', dirname(__DIR__).'/packages/core/tests/Console/CommandsReferenceCommandTest.php', dirname(__DIR__).'/packages/core/tests/Doctor/DoctorJsonSchemaTest.php', dirname(__DIR__).'/packages/core/tests/Doctor/DoctorRunnerTest.php', dirname(__DIR__).'/packages/core/tests/Feature/NodeCommentFeatureOffTest.php', dirname(__DIR__).'/packages/core/tests/Providers/BindingsRegistrarTest.php', dirname(__DIR__).'/packages/core/tests/Providers/EventsRegistrarTest.php', dirname(__DIR__).'/packages/core/tests/Support/TenantFootgunGuardTest.php');
 uses(Vaulter\Integration\Tests\TestCase::class, RefreshDatabase::class)->in(dirname(__DIR__).'/tests/Integration/Console/InstallCommandTest.php');
