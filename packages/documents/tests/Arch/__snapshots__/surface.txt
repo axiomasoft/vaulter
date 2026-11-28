@@ -121,6 +121,7 @@ Vaulter\Documents\Content\TipTap\TipTapContent api since 1.0 final readonly clas
 
 Vaulter\Documents\Content\TipTap\TipTapRenderer api since 1.0 final class
   public function __construct(Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface $sanitizer)
+  public function markdownLosesBlockStructure(Vaulter\Documents\Content\TipTap\TipTapContent $content): bool
   public function toHtml(Vaulter\Documents\Content\TipTap\TipTapContent $content): string
   public function toMarkdown(Vaulter\Documents\Content\TipTap\TipTapContent $content): string
 
@@ -183,6 +184,9 @@ Vaulter\Documents\Contracts\ManagedDocumentCodec spi:implement since 1.0 interfa
   public function prepare(Vaulter\Documents\Contracts\DocumentContent $content, Vaulter\Drive\Operations\DriveContext $context): Vaulter\Documents\Contracts\DocumentContent
   public function replacePayloadReference(string $kind, string $id, ?array $previous, ?array $next): void
   public function storagePayload(Vaulter\Documents\Contracts\DocumentContent $content): array
+
+Vaulter\Documents\Contracts\ReportsExportLoss spi:implement since 1.0 interface
+  public function isLossy(Vaulter\Documents\Contracts\DocumentContent $content, Vaulter\Documents\Contracts\DocumentType $type): bool
 
 Vaulter\Documents\Contracts\RequiresCommandWrite spi:implement since 1.0 interface
 
@@ -641,12 +645,13 @@ Vaulter\Documents\Export\HtmlExporter api since 1.0 final class implements Vault
   public function key(): string
   public function mimeType(): string
 
-Vaulter\Documents\Export\MarkdownExporter api since 1.0 final class implements Vaulter\Documents\Contracts\DocumentExporter
+Vaulter\Documents\Export\MarkdownExporter api since 1.0 final class implements Vaulter\Documents\Contracts\DocumentExporter, Vaulter\Documents\Contracts\ReportsExportLoss
   public function __construct(Vaulter\Documents\Content\TipTap\TipTapRenderer $renderer)
   public function documentTypes(): array
   public function export(Vaulter\Documents\Contracts\DocumentContent $content, Vaulter\Documents\Contracts\DocumentType $type): string
   public function extension(): string
   public function format(): string
+  public function isLossy(Vaulter\Documents\Contracts\DocumentContent $content, Vaulter\Documents\Contracts\DocumentType $type): bool
   public function key(): string
   public function mimeType(): string
 

@@ -77,7 +77,7 @@ The body is the exporter's bytes. The name is the node name plus the exporter's 
 scheme is the `ExportFilenameResolver` binding. It requires the **`Download`** ability and passes
 the content-egress gate — a previewer gets `403 permission_denied`. A format the document's type has
 no exporter for is `422 unknown_export_format` (the allowed ones are in `meta.allowed`) and
-`X-Vaulter-Export-Lossy: 1` marks content its type could only read in part.
+`X-Vaulter-Export-Lossy: 1` signals a partial read or a loss reported by the exporter.
 
 In PHP:
 
@@ -100,10 +100,12 @@ for a checkpoint: a checkpoint records no epoch of its own, so it is identified 
 `sourceRevisionId` and its own `sourceStateVersion`, and the epoch only says which room
 generation was current when it was rendered.
 
-`$export->lossy` is `true` when the stored content could not be read whole (written by a newer
-schema, or content its type reads only partly): the bytes are what the type could read, not
-necessarily everything that is stored. Do not cache or archive such a render as the document's
-export. Over HTTP the file carries `X-Vaulter-Export-Lossy: 1` in that case.
+`$export->lossy` is `true` when the stored content could only be read in part or the exporter
+reports a loss. The built-in Markdown exporter flattens nested blocks inside list items, quotes
+and table cells, joins their paragraphs, and numbers ordered lists from one. When this changes
+the document structure or the starting number, the download keeps its established bytes and
+carries `X-Vaulter-Export-Lossy: 1`. A custom exporter can implement `ReportsExportLoss` to
+report losses in its own output.
 
 If you cache renders, key them on `(documentId, sourceEpoch, sourceStateVersion | sourceRevisionId,
 exporter key, format)` and re-check access on every hit.

@@ -2464,6 +2464,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/documents/src/Contracts/ReportsExportLoss.php",
+            "fqcn": "Vaulter\\Documents\\Contracts\\ReportsExportLoss",
+            "kind": "interface",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Documents\\Contracts\\ReportsExportLoss"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/documents/src/Contracts/RequiresCommandWrite.php",
             "fqcn": "Vaulter\\Documents\\Contracts\\RequiresCommandWrite",
             "kind": "interface",

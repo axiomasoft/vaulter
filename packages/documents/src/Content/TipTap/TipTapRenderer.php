@@ -51,6 +51,35 @@ final class TipTapRenderer
         return trim(implode("\n\n", array_filter($blocks, static fn (string $block): bool => $block !== '')))."\n";
     }
 
+    public function markdownLosesBlockStructure(TipTapContent $content): bool
+    {
+        return $this->flattensBlock($content->toArray());
+    }
+
+    /** @param array<string, mixed> $node */
+    private function flattensBlock(array $node, bool $inline = false): bool
+    {
+        $type = $this->type($node);
+        if ($inline && in_array($type, ['bulletList', 'orderedList', 'blockquote', 'heading', 'codeBlock', 'horizontalRule', 'table'], true)) {
+            return true;
+        }
+        if ($type === 'orderedList' && !in_array($this->attrs($node)['start'] ?? 1, [1, '1', 1.0], true)) {
+            return true;
+        }
+
+        $children = $this->children($node);
+        // These containers render their children inline, dropping inner block markers and paragraph boundaries.
+        if (in_array($type, ['listItem', 'blockquote', 'tableCell', 'tableHeader'], true)
+            && (count($children) > 1 || ($children !== [] && $this->type($children[0]) !== 'paragraph'))) {
+            return true;
+        }
+
+        // markdownBlock also renders the contents of host-defined wrappers through markdownInline.
+        $inlineChildren = $inline || !in_array($type, ['doc', 'orderedList', 'bulletList', 'table', 'tableRow'], true);
+
+        return array_any($children, fn (array $child): bool => $this->flattensBlock($child, $inlineChildren));
+    }
+
     // ─── HTML ────────────────────────────────────────────────────────────────
 
     /**
