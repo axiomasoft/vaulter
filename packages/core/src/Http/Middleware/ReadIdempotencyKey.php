@@ -14,7 +14,6 @@ use Packman\Attributes\Internal;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 use Vaulter\Http\Support\Preconditions;
-use Vaulter\Http\Support\RepresentationTag;
 use Vaulter\Idempotency\IdempotencyDigest;
 use Vaulter\Idempotency\IdempotencyOutcome;
 use Vaulter\Idempotency\LegacyRequestHash;
@@ -189,7 +188,7 @@ final readonly class ReadIdempotencyKey
             ? self::jsonContainers($wire, $fields['body'], $prefix)
             : ($fields['body'] === [] ? null : reset($fields['body']));
 
-        return [hash_hmac('sha256', RepresentationTag::canonical($fields), $key), $legacy];
+        return [hash_hmac('sha256', IdempotencyDigest::canonicalJson($fields, jsonObjects: true), $key), $legacy];
     }
 
     /** Restore the wire container types around the input values after Laravel's request middleware has normalized them. */
