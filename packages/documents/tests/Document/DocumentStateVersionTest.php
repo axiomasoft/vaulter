@@ -71,6 +71,31 @@ it('starts at one and counts each changed write once; an identical write is a no
     Event::assertNotDispatched(DocumentContentUpdated::class);
 });
 
+it('keeps the version and hash of a legacy opaque payload on an identical save', function (): void {
+    TypesTestCase::installTypes([OpaqueNoteType::class]);
+    $drive = DocumentTestHelpers::drive();
+    $content = ['meta' => (object) ['b' => 2, 'aa' => 1], 'box' => (object) []];
+    $node = app(CreateDocumentAction::class)->execute(DocumentTestHelpers::context($drive), new CreateDocumentInput(
+        storage: $drive->model(), name: 'Legacy opaque object', type: OpaqueNoteType::KEY,
+        content: OpaqueContent::fromArray($content), parent: DriveTestHelpers::model($drive->root()),
+    ));
+    // The previous hasher sorted the root keys but kept the insertion order inside stdClass.
+    $legacyHash = hash('sha256', '{"box":{},"meta":{"b":2,"aa":1}}');
+    DocumentTestHelpers::document($node)->payload()->update(['content_hash' => $legacyHash]);
+
+    $action = app(UpdateDocumentContentAction::class);
+    $save = fn (array $data) => $action->execute(DocumentTestHelpers::context($node), new UpdateDocumentContentInput(
+        node: $node, content: OpaqueContent::fromArray($data), expectedStateVersion: 1,
+    ));
+    $content['meta'] = (object) ['aa' => 1, 'b' => 2];
+    expect($save($content)->changed)->toBeFalse()
+        ->and(DocumentTestHelpers::document($node)->payload?->content_hash)->toBe($legacyHash);
+
+    $content['box'] = [];
+    expect($save($content)->changed)->toBeTrue()
+        ->and(DocumentTestHelpers::document($node)->state_version)->toBe(2);
+});
+
 it('checks a stale expectation before an identical write and leaves no side effects', function (): void {
     $node = stateVersionDocument();
     $action = app(UpdateDocumentContentAction::class);

@@ -13,6 +13,14 @@ it('hashes the same content identically whatever the order of object keys', func
         ->and(ContentHasher::size($readBack))->toBe(ContentHasher::size($written));
 });
 
+it('hashes a nested object the same way as the same nested array', function (): void {
+    $asArray = ['meta' => ['b' => 2, 'aa' => 1], 'ref' => 'blob-a'];
+    $asObject = ['meta' => (object) ['b' => 2, 'aa' => 1], 'ref' => 'blob-a'];
+
+    expect(ContentHasher::hash($asObject))->toBe(ContentHasher::hash($asArray))
+        ->and(ContentHasher::hash(['box' => (object) []]))->not->toBe(ContentHasher::hash(['box' => []]));
+});
+
 it('keeps the order of list items significant', function (): void {
     expect(ContentHasher::hash(['content' => ['a', 'b']]))->not->toBe(ContentHasher::hash(['content' => ['b', 'a']]));
 });
