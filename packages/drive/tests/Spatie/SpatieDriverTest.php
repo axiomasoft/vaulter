@@ -143,6 +143,35 @@ it('restores the previous team id after a scoped check (symmetric team-switch)',
     expect(app(PermissionRegistrar::class)->getPermissionsTeamId())->toBe(99);
 });
 
+it('restores the actor roles loaded before a scoped check', function (): void {
+    $user = spatieUser();
+    setTeam(1);
+    $user->assignRole(Role::findOrCreate('team-a', 'web'));
+    setTeam(2);
+    $roleB = Role::findOrCreate('team-b', 'web');
+    $user->assignRole($roleB);
+    foreach (['vaulter.preview', 'vaulter.view', 'vaulter.comment', 'vaulter.edit', 'vaulter.organize', 'vaulter.manage'] as $permission) {
+        $roleB->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    }
+
+    setTeam(1);
+    $user->unsetRelation('roles')->unsetRelation('permissions');
+    $user->load('roles');
+    $loaded = $user->getRelation('roles');
+
+    $driver = app(SpatiePermissionDriver::class);
+    $driver->resolve(
+        Subject::ofModel($user),
+        $user,
+        new AccessScope(profile: 'default', driveOwner: new OwnerRef(type: 'team', id: 2), driveId: 1),
+    );
+
+    expect(app(PermissionRegistrar::class)->getPermissionsTeamId())->toBe(1)
+        ->and($user->relationLoaded('roles'))->toBeTrue()
+        ->and($user->getRelation('roles'))->toBe($loaded)
+        ->and($loaded->pluck('name')->all())->toBe(['team-a']);
+});
+
 it('overrides through a configurable super-permission', function (): void {
     $user = spatieUser();
 
