@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Vaulter\Documents\Schema;
 
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Database\Schema\ColumnDefinition;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use Vaulter\Contracts\IdStrategy;
@@ -81,19 +80,19 @@ final class DocumentsSchema implements ModuleSchema
             return;
         }
 
-        $schema->table($name, function (Blueprint $table): void {
-            // Older checkpoints carry no evidence of their write mode.
-            $this->writeModeColumn($table)->nullable();
-        });
+        // Omit the default so older checkpoints stay NULL. MariaDB rejects a NULL modifier after an inline CHECK.
+        $connection = $this->helpers->dbConnection();
+        $grammar = $connection->getQueryGrammar();
+        $connection->statement(sprintf('ALTER TABLE %s ADD COLUMN %s %s', $grammar->wrapTable($name), $grammar->wrap('write_mode'), $this->writeModeDefinition()));
     }
 
-    private function writeModeColumn(Blueprint $table): ColumnDefinition
+    private function writeModeDefinition(): string
     {
         $check = $this->driver() === 'mysql'
             ? "CAST(write_mode AS BINARY) IN (_binary'snapshot', _binary'journal')"
             : "write_mode IN ('snapshot', 'journal')";
 
-        return $table->rawColumn('write_mode', "VARCHAR(16) CHECK({$check})");
+        return "VARCHAR(16) CHECK({$check})";
     }
 
     public function dropRevisionWriteMode(): void
@@ -205,7 +204,7 @@ final class DocumentsSchema implements ModuleSchema
 
         $table->string('type', 64);
         $this->defineSchemaVersion($table);
-        $this->writeModeColumn($table)->default('snapshot');
+        $table->rawColumn('write_mode', $this->writeModeDefinition())->default('snapshot');
         $ids->reference(table: $table, column: 'current_revision_id', nullable: true);
         // Monotonic: pruning old checkpoints never hands a number out twice.
         $table->integer('revision_count')->default(0);

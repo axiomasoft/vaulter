@@ -81,10 +81,12 @@ it('creates the document aggregate tables with every column and no 0.2 leftovers
 it('keeps one aggregate per node, unique checkpoint numbers and nonnegative counters', function (): void {
     $node = AccessTestHelpers::folder(AccessTestHelpers::storage(), null, 'doc');
     $document = aggregateRow('v_documents', ['node_id' => $node->getKey(), 'type' => 'vaulter/rich-text', 'schema_version' => 1]);
-    aggregateRow('v_document_revisions', ['document_id' => $document, 'type' => 'vaulter/rich-text', 'number' => 1, 'schema_version' => 1]);
+    $revision = aggregateRow('v_document_revisions', ['document_id' => $document, 'type' => 'vaulter/rich-text', 'number' => 1, 'schema_version' => 1]);
     $row = DB::table('v_documents')->where('id', $document)->first();
 
-    expect($row->write_mode)->toBe('snapshot')
+    expect(DB::table('v_document_revisions')->where('id', $revision)->value('write_mode'))->toBeNull()
+        ->and(fn () => app(VaulterDatabase::class)->transaction(fn () => DB::table('v_document_revisions')->where('id', $revision)->update(['write_mode' => 'JOURNAL'])))->toThrow(QueryException::class)
+        ->and($row->write_mode)->toBe('snapshot')
         ->and(fn () => app(VaulterDatabase::class)->transaction(fn () => DB::table('v_documents')->where('id', $document)->update(['write_mode' => 'JOURNAL'])))->toThrow(QueryException::class)
         ->and([$row->collab_epoch, $row->state_version, $row->checkpoint_state_version, $row->revision_count])->toBe([0, 0, 0, 0])
         ->and(fn () => app(VaulterDatabase::class)->transaction(fn (): int|string => aggregateRow('v_documents', ['node_id' => $node->getKey(), 'type' => 'vaulter/rich-text', 'schema_version' => 1])))->toThrow(QueryException::class)
