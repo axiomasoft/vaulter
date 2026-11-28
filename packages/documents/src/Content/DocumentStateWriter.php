@@ -269,6 +269,7 @@ final readonly class DocumentStateWriter
             'tenant_id' => $document->tenant_id,
             'document_id' => $document->getKey(),
             'number' => $number,
+            'write_mode' => $document->write_mode,
             'type' => $document->type,
             'collab_epoch' => $document->collab_epoch,
             'schema_version' => $document->schema_version,

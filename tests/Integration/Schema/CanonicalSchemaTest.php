@@ -29,7 +29,7 @@ it('creates the canonical schema independently of runtime features and legacy ta
     foreach (['drives' => ['profile'], 'nodes' => ['drive_id', 'profile'], 'blobs' => ['storage_id'],
         'files' => ['current_revision_id', 'revision_count'], 'file_revisions' => ['number', 'sha256', 'declared_mime_type', 'scan_status', 'restored_from_revision_id'],
         'documents' => ['node_id', 'type', 'schema_version', 'write_mode', 'current_revision_id', 'revision_count', 'collab_epoch', 'state_version', 'checkpoint_state_version', 'last_checkpoint_at'],
-        'document_revisions' => ['document_id', 'number', 'schema_version', 'state_version', 'label', 'restored_from_revision_id'],
+        'document_revisions' => ['document_id', 'number', 'write_mode', 'schema_version', 'state_version', 'label', 'restored_from_revision_id'],
         'document_payloads' => ['document_id', 'content', 'content_hash', 'content_size'],
         'document_revision_payloads' => ['revision_id', 'content', 'content_hash', 'content_size'],
         'document_sync_states' => ['document_id', 'collab_protocol', 'collab_state_format', 'collab_state', 'collab_state_size', 'pending_protocol', 'pending_state_format', 'pending_schema_version', 'pending_generation', 'pending_through_seq'],

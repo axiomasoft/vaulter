@@ -141,6 +141,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/documents/database/migrations/0001_01_01_000308_add_write_mode_to_v_document_revisions_table.php",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/documents/routes/documents.php",
             "note": null,
             "owner": "documents",

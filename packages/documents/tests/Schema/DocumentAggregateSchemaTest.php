@@ -43,7 +43,7 @@ it('creates the document aggregate tables with every column and no 0.2 leftovers
     ]))->toBeTrue()
         ->and(Schema::hasColumns('v_document_revisions', [
             'id', 'tenant_id', 'document_id', 'number', 'type', 'collab_epoch', 'schema_version', 'state_version', 'label', 'is_autosave', 'keep_forever', 'status',
-            'restored_from_revision_id', 'created_by', 'created_at',
+            'restored_from_revision_id', 'created_by', 'created_at', 'write_mode',
         ]))->toBeTrue()
         ->and(Schema::hasTable('v_node_document_versions'))->toBeFalse();
 

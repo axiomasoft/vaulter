@@ -1308,6 +1308,16 @@
                     "collation": null,
                     "extra": "",
                     "generation": ""
+                },
+                {
+                    "name": "write_mode",
+                    "type": "varchar(16)",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
                 }
             ],
             "indexes": {
@@ -1462,13 +1472,18 @@
                     "clause": "(`state_version` >= 0)",
                     "enforced": "YES"
                 },
+                "custom_document_revisions_chk_3": {
+                    "type": "check",
+                    "clause": "(cast(`write_mode` as char charset binary) in (_binary\\'snapshot\\',_binary\\'journal\\'))",
+                    "enforced": "YES"
+                },
                 "custom_document_revisions_schema_version_positive": {
                     "type": "check",
                     "clause": "(`schema_version` >= 1)",
                     "enforced": "YES"
                 }
             },
-            "create_sql": "CREATE TABLE `custom_document_revisions` (\n  `id` bigint unsigned NOT NULL AUTO_INCREMENT,\n  `tenant_id` bigint unsigned DEFAULT NULL,\n  `document_id` bigint unsigned NOT NULL,\n  `number` int NOT NULL,\n  `type` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `collab_epoch` bigint NOT NULL DEFAULT '0',\n  `schema_version` int NOT NULL,\n  `state_version` bigint NOT NULL DEFAULT '0',\n  `label` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `is_autosave` tinyint(1) NOT NULL DEFAULT '0',\n  `keep_forever` tinyint(1) NOT NULL DEFAULT '0',\n  `status` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'committed',\n  `restored_from_revision_id` bigint unsigned DEFAULT NULL,\n  `created_by` bigint unsigned DEFAULT NULL,\n  `created_at` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `custom_document_revisions_no_uniq` (`document_id`,`number`),\n  UNIQUE KEY `custom_document_revisions_id_doc_uniq` (`id`,`document_id`),\n  KEY `custom_document_revisions_history_idx` (`document_id`,`is_autosave`,`created_at`),\n  KEY `custom_document_revisions_tenant_id_index` (`tenant_id`),\n  KEY `custom_document_revisions_document_id_index` (`document_id`),\n  KEY `custom_document_revisions_restored_from_revision_id_index` (`restored_from_revision_id`),\n  CONSTRAINT `custom_document_revisions_document_id_foreign` FOREIGN KEY (`document_id`) REFERENCES `custom_documents` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `custom_document_revisions_restored_fk` FOREIGN KEY (`restored_from_revision_id`) REFERENCES `custom_document_revisions` (`id`) ON DELETE SET NULL,\n  CONSTRAINT `custom_document_revisions_chk_1` CHECK ((`collab_epoch` >= 0)),\n  CONSTRAINT `custom_document_revisions_chk_2` CHECK ((`state_version` >= 0)),\n  CONSTRAINT `custom_document_revisions_schema_version_positive` CHECK ((`schema_version` >= 1))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            "create_sql": "CREATE TABLE `custom_document_revisions` (\n  `id` bigint unsigned NOT NULL AUTO_INCREMENT,\n  `tenant_id` bigint unsigned DEFAULT NULL,\n  `document_id` bigint unsigned NOT NULL,\n  `number` int NOT NULL,\n  `type` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `collab_epoch` bigint NOT NULL DEFAULT '0',\n  `schema_version` int NOT NULL,\n  `state_version` bigint NOT NULL DEFAULT '0',\n  `label` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `is_autosave` tinyint(1) NOT NULL DEFAULT '0',\n  `keep_forever` tinyint(1) NOT NULL DEFAULT '0',\n  `status` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'committed',\n  `restored_from_revision_id` bigint unsigned DEFAULT NULL,\n  `created_by` bigint unsigned DEFAULT NULL,\n  `created_at` timestamp NULL DEFAULT NULL,\n  `write_mode` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `custom_document_revisions_no_uniq` (`document_id`,`number`),\n  UNIQUE KEY `custom_document_revisions_id_doc_uniq` (`id`,`document_id`),\n  KEY `custom_document_revisions_history_idx` (`document_id`,`is_autosave`,`created_at`),\n  KEY `custom_document_revisions_tenant_id_index` (`tenant_id`),\n  KEY `custom_document_revisions_document_id_index` (`document_id`),\n  KEY `custom_document_revisions_restored_from_revision_id_index` (`restored_from_revision_id`),\n  CONSTRAINT `custom_document_revisions_document_id_foreign` FOREIGN KEY (`document_id`) REFERENCES `custom_documents` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `custom_document_revisions_restored_fk` FOREIGN KEY (`restored_from_revision_id`) REFERENCES `custom_document_revisions` (`id`) ON DELETE SET NULL,\n  CONSTRAINT `custom_document_revisions_chk_1` CHECK ((`collab_epoch` >= 0)),\n  CONSTRAINT `custom_document_revisions_chk_2` CHECK ((`state_version` >= 0)),\n  CONSTRAINT `custom_document_revisions_chk_3` CHECK ((cast(`write_mode` as char charset binary) in (_binary'snapshot',_binary'journal'))),\n  CONSTRAINT `custom_document_revisions_schema_version_positive` CHECK ((`schema_version` >= 1))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         },
         "custom_document_sync_states": {
             "columns": [
