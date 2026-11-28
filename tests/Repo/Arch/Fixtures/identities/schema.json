@@ -9143,6 +9143,35 @@
                     "collation": "utf8mb4_unicode_ci",
                     "default": null,
                     "nullable": true,
+                    "type": "char(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_idempotency_keys.request_hash_v2",
+            "owner": "core",
+            "source": {
+                "file": "packages/core/database/migrations/0001_01_01_000004_create_v_idempotency_keys_table.php",
+                "symbol": "v_idempotency_keys"
+            },
+            "table": "v_idempotency_keys"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
                     "type": "varchar(191)"
                 },
                 "pgsql": {
@@ -33791,6 +33820,17 @@
             ]
         },
         {
+            "id": "migration:0001_01_01_000006_add_typed_request_hash_to_v_idempotency_keys_table.php",
+            "owner": "core",
+            "source": {
+                "file": "packages/core/database/migrations/0001_01_01_000006_add_typed_request_hash_to_v_idempotency_keys_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_idempotency_keys"
+            ]
+        },
+        {
             "id": "migration:0001_01_01_000101_create_v_blobs_table.php",
             "owner": "media",
             "source": {
@@ -41460,7 +41500,8 @@
                 "auth_scope_id",
                 "created_at",
                 "completed_at",
-                "expires_at"
+                "expires_at",
+                "request_hash_v2"
             ],
             "id": "table:v_idempotency_keys",
             "logical": "idempotency_keys",

@@ -2940,6 +2940,14 @@
                     "default": null,
                     "pk": 0,
                     "hidden": 0
+                },
+                {
+                    "name": "request_hash_v2",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
                 }
             ],
             "indexes": {
@@ -2971,7 +2979,7 @@
                 }
             },
             "foreign_keys": [],
-            "create_sql": "CREATE TABLE \"v_idempotency_keys\" (\"id\" integer primary key autoincrement not null, \"scope_digest\" varchar not null, \"tenant_kind\" varchar not null, \"tenant_id\" varchar, \"scope_kind\" varchar not null, \"scope_id\" varchar not null, \"actor_kind\" varchar not null, \"actor_id\" varchar, \"operation\" varchar not null, \"idempotency_key\" varchar not null, \"request_hash\" varchar not null, \"status\" varchar not null, \"receipt_kind\" varchar, \"codec_version\" integer, \"receipt_body\" text, \"http_code\" integer, \"receipt_headers\" text, \"resource_kind\" varchar, \"resource_id\" varchar, \"auth_scope_kind\" varchar, \"auth_scope_id\" varchar, \"created_at\" datetime not null, \"completed_at\" datetime, \"expires_at\" datetime not null)"
+            "create_sql": "CREATE TABLE \"v_idempotency_keys\" (\"id\" integer primary key autoincrement not null, \"scope_digest\" varchar not null, \"tenant_kind\" varchar not null, \"tenant_id\" varchar, \"scope_kind\" varchar not null, \"scope_id\" varchar not null, \"actor_kind\" varchar not null, \"actor_id\" varchar, \"operation\" varchar not null, \"idempotency_key\" varchar not null, \"request_hash\" varchar not null, \"status\" varchar not null, \"receipt_kind\" varchar, \"codec_version\" integer, \"receipt_body\" text, \"http_code\" integer, \"receipt_headers\" text, \"resource_kind\" varchar, \"resource_id\" varchar, \"auth_scope_kind\" varchar, \"auth_scope_id\" varchar, \"created_at\" datetime not null, \"completed_at\" datetime, \"expires_at\" datetime not null, \"request_hash_v2\" varchar)"
         },
         "v_node_comments": {
             "columns": [
