@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 use Packman\Filament\Contracts\FilamentPanelPlugin;
 use Vaulter\Filament\Resources\ActivityResource;
@@ -11,6 +12,7 @@ use Vaulter\Filament\Resources\DriveResource;
 use Vaulter\Filament\Resources\NodeGrantResource;
 use Vaulter\Filament\Resources\NodeResource;
 use Vaulter\Filament\Resources\NodeShareResource;
+use Vaulter\Filament\Support\PanelRecord;
 use Vaulter\Filament\Tests\Fixtures\DriveBuilder;
 use Vaulter\Filament\VaulterPlugin;
 
@@ -132,3 +134,32 @@ it('enforces shared Packman resource authorization and preserves host gate decis
     Gate::define('vaulter.drive.view_any', static fn (): bool => true);
     expect(DriveResource::canViewAny())->toBeTrue();
 });
+
+it('authorizes panel revoke through the delete ability and still honors a host revoke denial', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(DriveBuilder::user(1));
+
+    expect(Gate::has('vaulter.grant.revoke'))->toBeTrue()
+        ->and(Gate::has('vaulter.share.revoke'))->toBeTrue()
+        ->and(NodeGrantResource::can('delete'))->toBeTrue()
+        ->and(NodeShareResource::can('delete'))->toBeTrue();
+
+    Gate::define('vaulter.grant.revoke', static fn (): bool => false);
+    Gate::define('vaulter.share.revoke', static fn (): bool => false);
+
+    expect(NodeGrantResource::can('delete'))->toBeFalse()
+        ->and(NodeShareResource::can('delete'))->toBeFalse();
+});
+
+it('forwards the record and host denial response through the delete alias', function (string $resource): void {
+    $actor = DriveBuilder::user(1);
+    $allowed = new PanelRecord;
+    $denied = new PanelRecord;
+    Gate::define('vaulter.'.$resource.'.revoke', static fn (object $actor, PanelRecord $record): Response => $record === $allowed
+        ? Response::allow()
+        : Response::denyAsNotFound());
+
+    $gate = Gate::forUser($actor);
+    expect($gate->allows('vaulter.'.$resource.'.delete', [$allowed]))->toBeTrue()
+        ->and($gate->inspect('vaulter.'.$resource.'.delete', [$denied])->status())->toBe(404);
+})->with(['grant', 'share']);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Filament\Providers;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Container\Container;
@@ -41,6 +42,19 @@ final class BindingsRegistrar implements ModuleBindings
                 if (!$gate->has($key)) {
                     $gate->define($key, static fn (object $actor): bool => $actor instanceof Authorizable);
                 }
+            }
+        }
+
+        // Packman rewrites the row action named revoke to the ability delete
+        // (vaulter.grant.delete / vaulter.share.delete). The published revoke
+        // gates stay; a host denial of those must deny this alias too.
+        foreach (['grant', 'share'] as $resource) {
+            $revoke = 'vaulter.'.$resource.'.revoke';
+            $delete = 'vaulter.'.$resource.'.delete';
+            if (!$gate->has($delete)) {
+                $gate->define($delete, static function (object $actor, mixed ...$records) use ($gate, $revoke): Response {
+                    return $gate->forUser($actor)->inspect($revoke, $records);
+                });
             }
         }
     }
