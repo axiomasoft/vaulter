@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Filament\Providers;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Container\Container;
@@ -51,8 +52,8 @@ final class BindingsRegistrar implements ModuleBindings
             $revoke = 'vaulter.'.$resource.'.revoke';
             $delete = 'vaulter.'.$resource.'.delete';
             if (!$gate->has($delete)) {
-                $gate->define($delete, static function (object $actor, mixed ...$records) use ($gate, $revoke): bool {
-                    return $gate->forUser($actor)->check($revoke);
+                $gate->define($delete, static function (object $actor, mixed ...$records) use ($gate, $revoke): Response {
+                    return $gate->forUser($actor)->inspect($revoke, $records);
                 });
             }
         }
