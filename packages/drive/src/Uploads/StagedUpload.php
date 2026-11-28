@@ -171,11 +171,11 @@ final readonly class StagedUpload
      * spill ceiling regardless of upload size. A per-chunk ceiling is enforced
      * BEFORE any bytes are staged. Returns the new staged length.
      *
-     * FAIL-CLOSED: a positive $offset with NO staged object is
-     * an impossible state — the bytes it names were accepted and acknowledged. It only
-     * happens when the object was removed underneath us (a concurrent sweep/abort — see
-     * or an out-of-band bucket cleanup). Continuing would write the new chunk
-     * alone, drop the already-accepted prefix and hand the client a REGRESSED offset:
+     * FAIL-CLOSED: a positive $offset with NO staged object, or with an object shorter
+     * than that offset, is an impossible state — the bytes it names were accepted and
+     * acknowledged. It only happens when the object was removed or truncated underneath
+     * us (a concurrent sweep/abort or an out-of-band bucket cleanup). Continuing would
+     * write the new chunk onto a missing prefix and hand the client a REGRESSED offset:
      * a corrupted file with no error anywhere. We refuse instead.
      *
      * @param resource $chunk
@@ -204,16 +204,33 @@ final readonly class StagedUpload
             // Honour the authoritative offset: stream only the bytes we already hold
             // up to it (anything past it is dropped — the server, not the client, owns
             // the resume point). Streamed, never materialised as a string.
-            // The object's existence is guaranteed above (fail-closed).
+            // Existence alone is not the prefix: an unreadable or short object would
+            // splice this chunk onto what remains and report a regressed length.
             if ($offset > 0) {
                 $existing = $disk->readStream($key);
 
-                if (is_resource($existing)) {
-                    try {
-                        stream_copy_to_stream($existing, $buffer, $offset);
-                    } finally {
-                        fclose($existing);
+                if (!is_resource($existing)) {
+                    throw StagedUploadMissingException::forSession($session->upload_id, $offset);
+                }
+
+                try {
+                    $copied = 0;
+
+                    while ($copied < $offset) {
+                        $read = stream_copy_to_stream($existing, $buffer, $offset - $copied);
+
+                        if ($read === false || $read === 0) {
+                            break;
+                        }
+
+                        $copied += $read;
                     }
+
+                    if ($copied !== $offset) {
+                        throw StagedUploadMissingException::forSession($session->upload_id, $offset);
+                    }
+                } finally {
+                    fclose($existing);
                 }
             }
 

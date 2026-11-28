@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Vaulter\Drive\Exceptions\Uploads\StagedUploadMissingException;
 use Vaulter\Drive\Tests\Uploads\UploadTestHelpers;
 use Vaulter\Drive\Uploads\StagedUpload;
 
@@ -71,6 +72,21 @@ it('truncates an unacknowledged suffix before appending at the authoritative off
         expect($staged->append($session, $stream, 7))->toBe(10)
             ->and($staged->size($session))->toBe(10)
             ->and(Storage::disk('local')->get($staged->keyFor($session)))->toBe('prefix-new');
+    } finally {
+        fclose($stream);
+    }
+});
+
+it('refuses to append when the staged object is shorter than the acknowledged offset', function (): void {
+    $session = UploadTestHelpers::session(UploadTestHelpers::storage());
+    $staged = app(StagedUpload::class);
+    $staged->write($session, '0123456789');
+    Storage::disk('local')->put($staged->keyFor($session), '0123');
+    $stream = UploadTestHelpers::streamFor('ABCDE');
+
+    try {
+        expect(fn () => $staged->append($session, $stream, 10))->toThrow(StagedUploadMissingException::class);
+        expect(Storage::disk('local')->get($staged->keyFor($session)))->toBe('0123');
     } finally {
         fclose($stream);
     }
