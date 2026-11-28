@@ -16,8 +16,8 @@ use Vaulter\Documents\Data\Types\DocumentFeatures;
 use Vaulter\Documents\Data\Types\DocumentViewer;
 
 /**
- * Markdown: the TipTap editor limited to what Markdown can represent, so it always
- * exports to Markdown without loss. Collaborative over Yjs.
+ * Collaborative TipTap documents using the Markdown schema. The Markdown exporter
+ * reports any flattened list or quote structure in its loss flag.
  */
 #[Api]
 final readonly class MarkdownDocumentType implements DocumentType, SupportsCollaboration

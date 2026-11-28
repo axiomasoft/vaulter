@@ -18,8 +18,8 @@ use Vaulter\Documents\Configuration\DocumentsOptions;
  * host additions are read from config on every call, so a changed config applies
  * without rebuilding the type.
  *
- * The markdown schema is closed: only what Markdown can represent, so a markdown
- * document always exports without loss.
+ * The Markdown schema accepts a fixed set of nodes and marks. The Markdown exporter
+ * reports structural loss when a supported block is flattened during rendering.
  */
 #[Api]
 final readonly class TipTapSchema
