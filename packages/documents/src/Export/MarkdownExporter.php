@@ -10,10 +10,11 @@ use Vaulter\Documents\Content\TipTap\TipTapRenderer;
 use Vaulter\Documents\Contracts\DocumentContent;
 use Vaulter\Documents\Contracts\DocumentExporter;
 use Vaulter\Documents\Contracts\DocumentType;
+use Vaulter\Documents\Contracts\ReportsExportLoss;
 use Vaulter\Documents\Exceptions\UnsupportedDocumentContentException;
 
 #[Api]
-final class MarkdownExporter implements DocumentExporter
+final class MarkdownExporter implements DocumentExporter, ReportsExportLoss
 {
     public function __construct(
         private readonly TipTapRenderer $renderer,
@@ -42,6 +43,11 @@ final class MarkdownExporter implements DocumentExporter
     public function documentTypes(): array
     {
         return ['vaulter/rich-text', 'vaulter/markdown'];
+    }
+
+    public function isLossy(DocumentContent $content, DocumentType $type): bool
+    {
+        return $content instanceof TipTapContent && $this->renderer->markdownLosesBlockStructure($content);
     }
 
     public function export(DocumentContent $content, DocumentType $type): string

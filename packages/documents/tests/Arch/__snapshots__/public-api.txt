@@ -49,6 +49,9 @@ Vaulter\Documents\Contracts\ManagedDocumentCodec
   replacePayloadReference(string $kind, string $id, ?array $previous, ?array $next): void
   storagePayload(\Vaulter\Documents\Contracts\DocumentContent $content): array
 
+Vaulter\Documents\Contracts\ReportsExportLoss
+  isLossy(\Vaulter\Documents\Contracts\DocumentContent $content, \Vaulter\Documents\Contracts\DocumentType $type): bool
+
 Vaulter\Documents\Contracts\RequiresCommandWrite
 
 

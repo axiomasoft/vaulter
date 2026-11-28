@@ -66,3 +66,35 @@ it('marks an export of partly readable content with X-Vaulter-Export-Lossy', fun
     $this->get(Docs::url('documents/'.$writer->getKey().'/export/html'))->assertOk()->assertHeader('X-Vaulter-Export-Lossy', '1');
     expect($this->get(Docs::url('documents/'.$this->id.'/export/html'))->assertOk()->headers->has('X-Vaulter-Export-Lossy'))->toBeFalse();
 });
+
+it('reports Markdown block loss while keeping the established download bytes', function (string $case, string $expected, bool $lossy): void {
+    $paragraph = static fn (string $text): array => Docs::doc($text)['content'][0];
+    $item = static fn (array ...$blocks): array => ['type' => 'listItem', 'content' => $blocks];
+    $quote = static fn (array ...$blocks): array => ['type' => 'blockquote', 'content' => $blocks];
+    $list = static fn (array ...$items): array => ['type' => 'bulletList', 'content' => $items];
+    $block = match ($case) {
+        'nested list' => $list($item($paragraph('A'), $list($item($paragraph('B'))))),
+        'nested quote' => $quote($quote($paragraph('A'))),
+        'two paragraphs' => $quote($paragraph('A'), $paragraph('B')),
+        'numbering' => ['type' => 'orderedList', 'attrs' => ['start' => 5], 'content' => [$item($paragraph('A'))]],
+        'table with quote' => ['type' => 'table', 'content' => [
+            ['type' => 'tableRow', 'content' => [['type' => 'tableCell', 'content' => [$quote($paragraph('A'))]]]],
+        ]],
+        'simple list' => $list($item($paragraph('A')), $item($paragraph('B'))),
+        'simple quote' => $quote($paragraph('A')),
+    };
+    $id = (string) Granted::document()->getKey();
+    Docs::put($id, ['type' => 'doc', 'content' => [$block]])->assertOk();
+
+    $download = $this->get(Docs::url('documents/'.$id.'/export/markdown'))->assertOk();
+    expect($download->getContent())->toBe($expected)
+        ->and($download->headers->get('X-Vaulter-Export-Lossy'))->toBe($lossy ? '1' : null);
+})->with([
+    ['nested list', "- AB\n", true],
+    ['nested quote', "> A\n", true],
+    ['two paragraphs', "> AB\n", true],
+    ['numbering', "1. A\n", true],
+    ['table with quote', "| A |\n| --- |\n", true],
+    ['simple list', "- A\n- B\n", false],
+    ['simple quote', "> A\n", false],
+]);
