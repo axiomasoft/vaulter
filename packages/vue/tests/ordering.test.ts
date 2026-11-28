@@ -57,6 +57,28 @@ describe('useNodes — loadMore', () => {
     expect(vm.nodes.value.map((n) => n.id)).toContain('9')
   })
 
+  it('a loadMore started during a refresh does not append that page after the refresh lands', async () => {
+    const refreshing = deferred<ReturnType<typeof pageOf>>()
+    const stale = deferred<ReturnType<typeof pageOf>>()
+    const children = vi.fn()
+      .mockResolvedValueOnce(pageOf([makeFile({ id: '1' })], 'old'))
+      .mockReturnValueOnce(refreshing.promise)
+      .mockReturnValueOnce(stale.promise)
+    const { vm } = mountWith({ nodes: { children } }, () => useNodes('7'))
+    await vm.refresh()
+
+    const pending = vm.refresh()
+    const loading = vm.loadMore()
+    refreshing.resolve(pageOf([makeFile({ id: '9' })], 'fresh'))
+    await pending
+    stale.resolve(pageOf([makeFile({ id: '2' })], 'stale'))
+    await loading
+
+    expect(children).toHaveBeenCalledTimes(2)
+    expect(vm.nodes.value.map((n) => n.id)).toEqual(['9'])
+    expect(vm.cursor.value?.next_cursor).toBe('fresh')
+  })
+
   it('two loadMore calls in a row fetch the page once', async () => {
     const more = deferred<ReturnType<typeof pageOf>>()
     const children = vi.fn()
