@@ -43,5 +43,18 @@ final class BindingsRegistrar implements ModuleBindings
                 }
             }
         }
+
+        // Packman rewrites the row action named revoke to the ability delete
+        // (vaulter.grant.delete / vaulter.share.delete). The published revoke
+        // gates stay; a host denial of those must deny this alias too.
+        foreach (['grant', 'share'] as $resource) {
+            $revoke = 'vaulter.'.$resource.'.revoke';
+            $delete = 'vaulter.'.$resource.'.delete';
+            if (!$gate->has($delete)) {
+                $gate->define($delete, static function (object $actor, mixed ...$records) use ($gate, $revoke): bool {
+                    return $gate->forUser($actor)->check($revoke);
+                });
+            }
+        }
     }
 }

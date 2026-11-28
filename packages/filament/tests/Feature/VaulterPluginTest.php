@@ -132,3 +132,19 @@ it('enforces shared Packman resource authorization and preserves host gate decis
     Gate::define('vaulter.drive.view_any', static fn (): bool => true);
     expect(DriveResource::canViewAny())->toBeTrue();
 });
+
+it('authorizes panel revoke through the delete ability and still honors a host revoke denial', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(DriveBuilder::user(1));
+
+    expect(Gate::has('vaulter.grant.revoke'))->toBeTrue()
+        ->and(Gate::has('vaulter.share.revoke'))->toBeTrue()
+        ->and(NodeGrantResource::can('delete'))->toBeTrue()
+        ->and(NodeShareResource::can('delete'))->toBeTrue();
+
+    Gate::define('vaulter.grant.revoke', static fn (): bool => false);
+    Gate::define('vaulter.share.revoke', static fn (): bool => false);
+
+    expect(NodeGrantResource::can('delete'))->toBeFalse()
+        ->and(NodeShareResource::can('delete'))->toBeFalse();
+});
