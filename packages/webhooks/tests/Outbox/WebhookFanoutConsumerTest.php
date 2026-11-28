@@ -128,7 +128,7 @@ it('sends the same occurrence id on the original delivery and a retry', function
     $delivery->forceFill(['next_retry_at' => now()->subSecond()])->save();
     $this->artisan('vaulter:webhooks:retry')->assertSuccessful();
     Bus::assertDispatched(DeliverWebhook::class, fn (DeliverWebhook $retry): bool => new ReflectionProperty($retry, 'deliveryId')->getValue($retry) === (string) $delivery->getKey());
-    $job->handle(signer: app(WebhookSigner::class), urlGuard: app(OutboundUrlGuard::class), webhooksConfig: app(WebhooksOptions::class), database: app(VaulterDatabase::class));
+    app()->call([Bus::dispatched(DeliverWebhook::class)->last(), 'handle']);
 
     expect($delivery->refresh()->status)->toBe('delivered')
         ->and($delivery->attempts)->toBe(2)

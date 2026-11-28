@@ -69,7 +69,7 @@ final class WebhookRetryDispatcher
                     foreach ($deliveries as $delivery) {
                         Bus::dispatch(new DeliverWebhook(
                             deliveryId: Identity::stringify($delivery->getKey()),
-                            dueAt: $delivery->next_retry_at?->format('Y-m-d H:i:s'),
+                            reservationToken: $delivery->claim_token,
                         ));
                     }
 
@@ -105,7 +105,8 @@ final class WebhookRetryDispatcher
             $claimUntil = now()->addSeconds($this->webhooksConfig->retryClaimSeconds());
 
             $deliveries->each(static function (WebhookDelivery $delivery) use ($claimUntil): void {
-                $delivery->forceFill(['next_retry_at' => $claimUntil])->save();
+                // The queued worker exchanges this one-use reservation for its HTTP lease.
+                $delivery->forceFill(['next_retry_at' => $claimUntil, 'claim_token' => bin2hex(random_bytes(16))])->save();
             });
 
             return $deliveries;
