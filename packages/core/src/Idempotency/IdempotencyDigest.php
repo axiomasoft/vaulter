@@ -6,6 +6,7 @@ namespace Vaulter\Idempotency;
 
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
+use stdClass;
 use Vaulter\Operations\OperationContext;
 use Vaulter\ValueObjects\Access\ActorRef;
 
@@ -79,23 +80,25 @@ final class IdempotencyDigest
     /**
      * @param array<array-key, mixed> $value
      */
-    public static function canonicalJson(array $value): string
+    public static function canonicalJson(array $value, bool $jsonObjects = false): string
     {
-        return json_encode(self::sorted($value), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+        return json_encode(self::sorted($value, $jsonObjects), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
     }
 
     /**
      * @param  array<array-key, mixed> $value
      * @return array<array-key, mixed>
      */
-    private static function sorted(array $value): array
+    private static function sorted(array $value, bool $jsonObjects, bool $objectProperties = false): array
     {
-        if (!array_is_list($value)) {
+        if ($objectProperties || !array_is_list($value)) {
             ksort($value, SORT_STRING);
         }
         foreach ($value as $key => $item) {
             if (is_array($item)) {
-                $value[$key] = self::sorted($item);
+                $value[$key] = self::sorted($item, $jsonObjects);
+            } elseif ($jsonObjects && $item instanceof stdClass) {
+                $value[$key] = (object) self::sorted(get_object_vars($item), true, objectProperties: true);
             } elseif ($item !== null && !is_scalar($item)) {
                 throw new InvalidArgumentException(sprintf('[Vaulter] A request fingerprint holds scalars, null and arrays only; "%s" is %s.', (string) $key, get_debug_type($item)));
             }

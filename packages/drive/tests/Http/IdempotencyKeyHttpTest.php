@@ -142,6 +142,18 @@ it('replays reordered JSON objects with numeric or escaped member names', functi
     'NUL-leading member name' => [["\0note" => new stdClass, 'say"hello' => 'value']],
 ]);
 
+it('keeps indexed query parameters independent of their wire order for a keyed JSON request', function (): void {
+    $url = V1::url('drives/'.$this->driveId.'/folders');
+    $headers = ['Idempotency-Key' => 'indexed-query'];
+    $body = ['name' => 'Docs', 'extra' => new stdClass];
+    $id = $this->postJson($url.'?args[0]=a&args[1]=b', $body, $headers)->assertCreated()->json('data.id');
+
+    $this->postJson($url.'?args[1]=b&args[0]=a', $body, $headers)
+        ->assertCreated()->assertHeader('Idempotent-Replayed', 'true')->assertJsonPath('data.id', $id);
+    $this->postJson($url.'?args[1]=a&args[0]=b', $body, $headers)
+        ->assertStatus(422)->assertJsonPath('code', 'idempotency_key_reused');
+});
+
 it('answers another body under a used key with idempotency_key_reused', function (): void {
     $this->postJson(V1::url('drives/'.$this->driveId.'/folders'), ['name' => 'One'], ['Idempotency-Key' => 'reuse'])->assertCreated();
 
