@@ -185,7 +185,10 @@ final class WebhookTestHelpers
     /** Run the delivery job once, as a queue worker would. */
     public static function deliver(WebhookDelivery $delivery): void
     {
-        new DeliverWebhook(deliveryId: Identity::stringify($delivery->getKey()))
-            ->handle(signer: app(WebhookSigner::class), urlGuard: app(OutboundUrlGuard::class), webhooksConfig: app(WebhooksOptions::class), database: app(VaulterDatabase::class));
+        $delivery->refresh();
+        new DeliverWebhook(
+            deliveryId: Identity::stringify($delivery->getKey()),
+            dueAt: $delivery->next_retry_at?->format('Y-m-d H:i:s'),
+        )->handle(signer: app(WebhookSigner::class), urlGuard: app(OutboundUrlGuard::class), webhooksConfig: app(WebhooksOptions::class), database: app(VaulterDatabase::class));
     }
 }

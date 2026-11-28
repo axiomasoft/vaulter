@@ -74,6 +74,7 @@ final class DeliverWebhook implements ShouldQueue
 
     public function __construct(
         private readonly string $deliveryId,
+        private readonly ?string $dueAt = null,
     ) {}
 
     public function handle(WebhookSigner $signer, OutboundUrlGuard $urlGuard, WebhooksOptions $webhooksConfig, VaulterDatabase $database): void
@@ -479,11 +480,19 @@ final class DeliverWebhook implements ShouldQueue
         // Leave room for DNS/transport setup and settlement beyond the HTTP limit.
         $until = now()->addSeconds(max($this->webhooksConfig->retryClaimSeconds(), $this->webhooksConfig->timeout() + 30));
 
+        $dueAt = $this->dueAt;
         $claimed = $delivery->newQuery()
             ->whereKey($delivery->getKey())
             ->whereIn('status', ['pending', 'failed'])
             ->where('attempts', $delivery->attempts)
             ->where(static fn (Builder $query): Builder => $query->whereNull('claim_until')->orWhere('claim_until', '<=', now()))
+            // A backoff written after this job was queued is not due. The retry sweep
+            // passes the next_retry_at it just armed, which may sit a claim window ahead.
+            ->where(static function (Builder $query) use ($dueAt): Builder {
+                $query->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now());
+
+                return is_string($dueAt) && $dueAt !== '' ? $query->orWhere('next_retry_at', $dueAt) : $query;
+            })
             ->update(['claim_token' => $token, 'claim_until' => $until]);
 
         if ($claimed !== 1) {

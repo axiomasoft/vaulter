@@ -67,7 +67,10 @@ final class WebhookRetryDispatcher
                     );
 
                     foreach ($deliveries as $delivery) {
-                        Bus::dispatch(new DeliverWebhook(deliveryId: Identity::stringify($delivery->getKey())));
+                        Bus::dispatch(new DeliverWebhook(
+                            deliveryId: Identity::stringify($delivery->getKey()),
+                            dueAt: $delivery->next_retry_at?->format('Y-m-d H:i:s'),
+                        ));
                     }
 
                     return $deliveries->count();
