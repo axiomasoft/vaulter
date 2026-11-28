@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
@@ -179,6 +181,37 @@ it('preserves JSON whitespace at formatting boundaries through a full PUT', func
 
     Docs::put($id, $content)->assertOk()->assertJsonPath($path, $runs);
     $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, $runs);
+});
+
+it('preserves text whitespace and the block ID set by host middleware', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $this->app->instance('host.rewrite-document-block-id', new class
+    {
+        public function handle(Request $request, Closure $next): Response
+        {
+            $request->merge(['content.content.0.attrs.blockId' => 'p71']);
+
+            return $next($request);
+        }
+    });
+    $this->app['router']->getRoutes()->getByName('vaulter.v1.documents.content.update')->middleware('host.rewrite-document-block-id');
+
+    $runs = [
+        ['type' => 'text', 'text' => 'A '],
+        ['type' => 'text', 'text' => '15', 'marks' => [['type' => 'bold']]],
+        ['type' => 'text', 'text' => ' B'],
+    ];
+    $content = Docs::doc();
+    $content['content'][0]['attrs'] = ['blockId' => 'p42'];
+    $content['content'][0]['content'] = $runs;
+
+    Docs::put($id, $content)->assertOk()
+        ->assertJsonPath('data.content.content.0.attrs.blockId', 'p71')
+        ->assertJsonPath('data.content.content.0.content', $runs);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()
+        ->assertJsonPath('data.content.content.0.attrs.blockId', 'p71')
+        ->assertJsonPath('data.content.content.0.content', $runs);
 });
 
 it('lets a previewer read the content and refuses its write before any tag is compared', function (): void {

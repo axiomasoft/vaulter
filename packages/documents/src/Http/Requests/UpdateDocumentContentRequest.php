@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Http\Requests;
 
+use Illuminate\Support\Str;
 use Packman\Attributes\Internal;
 use Vaulter\Http\Requests\VaulterFormRequest;
 
@@ -20,12 +21,40 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
             return;
         }
 
-        // Laravel normalizes JSON input before the form request. Document content must
-        // preserve whitespace, including spaces next to marks and whitespace-only runs.
+        $content = $this->json('content');
         $body = json_decode($this->getContent(), associative: true);
-        if (is_array($body['content'] ?? null)) {
-            $this->merge(['content' => $body['content']]);
+        if (is_array($content) && is_array($body['content'] ?? null)) {
+            $this->merge(['content' => $this->restoreTextWhitespace($content, $body['content'])]);
         }
+    }
+
+    /**
+     * @param  array<array-key, mixed> $node
+     * @param  array<array-key, mixed> $rawNode
+     * @return array<array-key, mixed>
+     */
+    private function restoreTextWhitespace(array $node, array $rawNode): array
+    {
+        $rawText = $rawNode['text'] ?? null;
+        if (($node['type'] ?? null) === 'text' && ($rawNode['type'] ?? null) === 'text'
+            && is_string($rawText) && array_key_exists('text', $node)) {
+            // TrimStrings uses Str::trim(), and ConvertEmptyStringsToNull can then null a whitespace-only run.
+            $trimmed = Str::trim($rawText);
+            if ($node['text'] === $trimmed || ($trimmed === '' && $node['text'] === null)) {
+                $node['text'] = $rawText;
+            }
+        }
+
+        if (is_array($node['content'] ?? null) && is_array($rawNode['content'] ?? null)) {
+            foreach ($node['content'] as $index => $child) {
+                $rawChild = $rawNode['content'][$index] ?? null;
+                if (is_array($child) && is_array($rawChild)) {
+                    $node['content'][$index] = $this->restoreTextWhitespace($child, $rawChild);
+                }
+            }
+        }
+
+        return $node;
     }
 
     /**
