@@ -98,6 +98,10 @@
                 "tiptap": {
                     "type": "object",
                     "properties": {
+                        "block_ids": {
+                            "type": "boolean",
+                            "default": false
+                        },
                         "extra_attributes": {
                             "type": [
                                 "array",
