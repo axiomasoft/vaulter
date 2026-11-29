@@ -12,6 +12,7 @@ use Packman\Attributes\Internal;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
 use Vaulter\Modules\ModuleCatalog;
 use Vaulter\Modules\ModuleDeclarations;
+use Vaulter\Support\CheckedStream;
 
 /**
  * Regenerates the command table of the reference docs from the registered vaulter:*
@@ -133,7 +134,7 @@ final class CommandsReferenceCommand extends Command
 
                 continue;
             }
-            file_put_contents($path, $next);
+            CheckedStream::writeFile($path, $next);
             $this->components->info('Updated '.$path);
         }
 

@@ -10,7 +10,11 @@ use Packman\Attributes\Internal;
 use Vaulter\AzGuard\AzGuardGuardAdapter;
 use Vaulter\AzGuard\AzGuardModule;
 use Vaulter\AzGuard\Configuration\AzGuardOptions;
+use Vaulter\AzGuard\Contracts\SubjectEnumerator;
+use Vaulter\AzGuard\EnumeratingAzGuardPermissionDriver;
+use Vaulter\AzGuard\NullSubjectEnumerator;
 use Vaulter\Configuration\CompiledOptionsCache;
+use Vaulter\Drive\Configuration\AccessOptions;
 use Vaulter\Modules\ModuleBindings;
 
 /**
@@ -30,11 +34,21 @@ final class BindingsRegistrar implements ModuleBindings
     public function register(Application $app): void
     {
         $app->bind(AzGuardOptions::class, static fn (Container $app): AzGuardOptions => CompiledOptionsCache::resolve($app, 'vaulter-azguard', static fn (array $raw): AzGuardOptions => AzGuardOptions::fromArray($raw)));
+        $app->scopedIf(EnumeratingAzGuardPermissionDriver::class);
     }
 
     public function boot(Application $app): void
     {
         // Fail at boot on a guard class that does not implement the seam.
-        $app->make(AzGuardOptions::class)->guard();
+        $azguard = $app->make(AzGuardOptions::class);
+        $azguard->guard();
+        $azGuardEnumerator = $azguard->subjectEnumerator();
+        if ($azGuardEnumerator !== null && $app->make(AccessOptions::class)->subjectEnumerator === null) {
+            $app->scoped(SubjectEnumerator::class, static function (Application $scope) use ($azGuardEnumerator): SubjectEnumerator {
+                $resolved = $scope->make($azGuardEnumerator);
+
+                return $resolved instanceof SubjectEnumerator ? $resolved : new NullSubjectEnumerator;
+            });
+        }
     }
 }

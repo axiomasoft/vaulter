@@ -14,6 +14,7 @@ use Throwable;
 use Vaulter\Drive\Profiles\ProfileRegistry;
 use Vaulter\Media\Configuration\MediaOptions;
 use Vaulter\Media\Contracts\Cas\StorageDriver;
+use Vaulter\Support\CheckedStream;
 
 /**
  * The one check that writes: it puts a test object on each disk, reads it back and deletes it,
@@ -83,7 +84,7 @@ final readonly class DiskProbeCheck implements DoctorCheck
             fwrite($stream, 'vaulter-doctor');
             rewind($stream);
             $this->storage->put($key, $stream, $disk);
-            fclose($stream);
+            CheckedStream::closeWrite($stream, $key);
 
             $stage = 'read';
             $read = $this->storage->get($key, $disk);

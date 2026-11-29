@@ -10,6 +10,8 @@ use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
 use Vaulter\Drive\Access\Drivers\GatePermissionDriver;
 use Vaulter\Drive\Access\Drivers\SpatiePermissionDriver;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Contracts\Access\BreakGlassAuditSink;
+use Vaulter\Drive\Contracts\Access\BreakGlassPolicy;
 
 /**
  * Immutable compiled access options for `vaulter-drive.access.*`.
@@ -56,6 +58,9 @@ final readonly class AccessOptions
         public bool $spatieTeams = false,
         public string $spatieRoleSubjectType = 'role',
         public string $spatieTeamSubjectType = 'team',
+        public ?string $subjectEnumerator = null,
+        public ?string $breakGlassPolicy = null,
+        public ?string $breakGlassAuditSink = null,
     ) {}
 
     public static function fromArray(mixed $raw, string $path, ConfigurationValidator $validator): self
@@ -66,7 +71,7 @@ final readonly class AccessOptions
             return new self;
         }
 
-        $validator->rejectUnknownKeys($raw, ['permission_driver', 'permission_drivers', 'gate', 'spatie'], $path);
+        $validator->rejectUnknownKeys($raw, ['permission_driver', 'permission_drivers', 'subject_enumerator', 'break_glass_policy', 'break_glass_audit_sink', 'gate', 'spatie'], $path);
 
         $driver = self::nonEmptyString($raw['permission_driver'] ?? 'database', $path.'.permission_driver', 'database', $validator);
         $drivers = self::parseDriverMap($raw['permission_drivers'] ?? self::DEFAULT_PERMISSION_DRIVERS, $path.'.permission_drivers', $validator);
@@ -105,6 +110,9 @@ final readonly class AccessOptions
         $spatieTeams = (bool) ($spatieRaw['teams'] ?? false);
         $spatieRoleSubjectType = self::nonEmptyString($spatieRaw['role_subject_type'] ?? 'role', $path.'.spatie.role_subject_type', 'role', $validator);
         $spatieTeamSubjectType = self::nonEmptyString($spatieRaw['team_subject_type'] ?? 'team', $path.'.spatie.team_subject_type', 'team', $validator);
+        $subjectEnumerator = self::optionalClassString($raw['subject_enumerator'] ?? null, $path.'.subject_enumerator', null, $validator);
+        $breakGlassPolicy = self::optionalClassString($raw['break_glass_policy'] ?? null, $path.'.break_glass_policy', BreakGlassPolicy::class, $validator);
+        $breakGlassAuditSink = self::optionalClassString($raw['break_glass_audit_sink'] ?? null, $path.'.break_glass_audit_sink', BreakGlassAuditSink::class, $validator);
 
         return new self(
             permissionDriver: $driver,
@@ -118,7 +126,27 @@ final readonly class AccessOptions
             spatieTeams: $spatieTeams,
             spatieRoleSubjectType: $spatieRoleSubjectType,
             spatieTeamSubjectType: $spatieTeamSubjectType,
+            subjectEnumerator: $subjectEnumerator,
+            breakGlassPolicy: $breakGlassPolicy,
+            breakGlassAuditSink: $breakGlassAuditSink,
         );
+    }
+
+    /** @param class-string|null $contract */
+    private static function optionalClassString(mixed $value, string $path, ?string $contract, ConfigurationValidator $validator): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_string($value) || ($contract !== null && !is_a($value, $contract, true))) {
+            $validator->add($path, $contract === null
+                ? 'must be null or a class-string.'
+                : 'must be null or a FQCN implementing '.$contract.'.');
+
+            return null;
+        }
+
+        return $value;
     }
 
     private static function nonEmptyString(mixed $value, string $path, string $default, ConfigurationValidator $validator): string

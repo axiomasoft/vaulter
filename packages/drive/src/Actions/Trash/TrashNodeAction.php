@@ -6,6 +6,8 @@ namespace Vaulter\Drive\Actions\Trash;
 
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Data\Trash\TrashNodeInput;
 use Vaulter\Drive\Enums\Events\DriveEventType;
@@ -34,6 +36,7 @@ final readonly class TrashNodeAction
         private DriveLifecycle $lifecycle,
         private EventRecorder $recorder,
         private NodeSnapshotMapper $nodeSnapshots,
+        private NodeDeletionGuard $deletionGuard,
     ) {}
 
     public function execute(DriveContext $context, TrashNodeInput $data): Node
@@ -56,6 +59,12 @@ final readonly class TrashNodeAction
                     throw InvalidDestinationException::otherDrive($member, $context->driveId());
                 }
             }
+            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+                tenantId: $context->drive->tenant_id,
+                driveId: $context->driveId(),
+                nodeIds: array_values($changed->map(static fn (Node $member): int|string => $member->id)->all()),
+                operation: 'node.trash',
+            ));
             $this->store->trashSubtree(ids: $changed->map(fn (Node $member) => $member->id)->values(),
                 root: $current, actorId: $context->actor->ref()->id, at: now());
             foreach ($changed as $member) {

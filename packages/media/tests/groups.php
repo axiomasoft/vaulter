@@ -36,6 +36,7 @@ return [
         'Cas/MutationContractsTest.php',
         'Cas/PinSweepRaceTest.php',
         'Cas/ReconcileBlobsOrphanCommandTest.php',
+        'Cas/S3ConditionalProbeAndGc217Test.php',
         'Cas/ScopeKeyReconcileTest.php',
         'Cas/SweepPendingSerializableTest.php',
     ],

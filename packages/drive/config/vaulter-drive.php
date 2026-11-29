@@ -42,6 +42,9 @@ return [
         // HasDrives: delete the drives of an owner when the owner is deleted.
         'delete_with_owner' => env('VAULTER_DRIVES_DELETE_WITH_OWNER', false),
     ],
+    'deletion' => [
+        'guard' => null,
+    ],
     'access' => [
         'permission_driver' => env('VAULTER_PERMISSION_DRIVER', 'database'),
         'permission_drivers' => [
@@ -50,6 +53,9 @@ return [
             'spatie' => SpatiePermissionDriver::class,
             'null' => NullPermissionDriver::class,
         ],
+        'subject_enumerator' => null,
+        'break_glass_policy' => null,
+        'break_glass_audit_sink' => null,
         'gate' => [
             'abilities' => [
                 'previewer' => 'vaulter.preview',

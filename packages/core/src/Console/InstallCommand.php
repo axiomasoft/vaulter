@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
 use Packman\Attributes\Internal;
+use Vaulter\Exceptions\Io\StreamFlushException;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\select;
@@ -102,7 +103,9 @@ final class InstallCommand extends Command
                 continue;
             }
             $this->files->ensureDirectoryExists(dirname($to));
-            $this->files->copy($from, $to);
+            if (!$this->files->copy($from, $to)) {
+                throw StreamFlushException::forWrite($to);
+            }
             $this->components->twoColumnDetail($to, '<fg=green>published</>');
         }
     }

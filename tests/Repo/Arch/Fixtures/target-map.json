@@ -644,6 +644,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/azguard/src/Contracts/SubjectEnumerator.php",
+            "fqcn": "Vaulter\\AzGuard\\Contracts\\SubjectEnumerator",
+            "kind": "interface",
+            "note": null,
+            "owner": "azguard",
+            "package": "azguard",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\AzGuard\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\AzGuard\\Contracts\\SubjectEnumerator"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/azguard/src/Doctor/AzGuardDependencyCheck.php",
             "fqcn": "Vaulter\\AzGuard\\Doctor\\AzGuardDependencyCheck",
             "kind": "final-class",
@@ -658,6 +672,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/azguard/src/EnumeratingAzGuardPermissionDriver.php",
+            "fqcn": "Vaulter\\AzGuard\\EnumeratingAzGuardPermissionDriver",
+            "kind": "final-class",
+            "note": null,
+            "owner": "azguard",
+            "package": "azguard",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\AzGuard\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\AzGuard\\EnumeratingAzGuardPermissionDriver"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/azguard/src/NullAzGuardGuard.php",
             "fqcn": "Vaulter\\AzGuard\\NullAzGuardGuard",
             "kind": "final-class",
@@ -668,6 +696,20 @@
             "rule": "other-packages:prefix:Vaulter\\AzGuard\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\AzGuard\\NullAzGuardGuard"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/azguard/src/NullSubjectEnumerator.php",
+            "fqcn": "Vaulter\\AzGuard\\NullSubjectEnumerator",
+            "kind": "final-class",
+            "note": null,
+            "owner": "azguard",
+            "package": "azguard",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\AzGuard\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\AzGuard\\NullSubjectEnumerator"
         },
         {
             "action": "keep",
@@ -1200,6 +1242,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Contracts\\IdStrategy",
             "surface": "Spi:Implement",
             "target_fqcn": "Vaulter\\Contracts\\IdStrategy"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Contracts/Modules/PluginActivationResolver.php",
+            "fqcn": "Vaulter\\Contracts\\Modules\\PluginActivationResolver",
+            "kind": "interface",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Contracts\\Modules\\PluginActivationResolver",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Contracts\\Modules\\PluginActivationResolver"
         },
         {
             "action": "keep",
@@ -4592,6 +4648,34 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Access/Drivers/NullBreakGlassAuditSink.php",
+            "fqcn": "Vaulter\\Drive\\Access\\Drivers\\NullBreakGlassAuditSink",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Access\\Drivers\\NullBreakGlassAuditSink"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Access/Drivers/NullBreakGlassPolicy.php",
+            "fqcn": "Vaulter\\Drive\\Access\\Drivers\\NullBreakGlassPolicy",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Access\\Drivers\\NullBreakGlassPolicy"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Access/Drivers/SpatiePermissionDriver.php",
             "fqcn": "Vaulter\\Drive\\Access\\Drivers\\SpatiePermissionDriver",
             "kind": "final-class",
@@ -5488,6 +5572,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Configuration/DeletionOptions.php",
+            "fqcn": "Vaulter\\Drive\\Configuration\\DeletionOptions",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Configuration\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Configuration\\DeletionOptions"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Configuration/DownloadsOptions.php",
             "fqcn": "Vaulter\\Drive\\Configuration\\DownloadsOptions",
             "kind": "final-class",
@@ -6216,6 +6314,34 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Contracts/Access/BreakGlassAuditSink.php",
+            "fqcn": "Vaulter\\Drive\\Contracts\\Access\\BreakGlassAuditSink",
+            "kind": "interface",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Drive\\Contracts\\Access\\BreakGlassAuditSink"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Contracts/Access/BreakGlassPolicy.php",
+            "fqcn": "Vaulter\\Drive\\Contracts\\Access\\BreakGlassPolicy",
+            "kind": "interface",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Drive\\Contracts\\Access\\BreakGlassPolicy"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Contracts/Access/EnumeratesRoleSubjects.php",
             "fqcn": "Vaulter\\Drive\\Contracts\\Access\\EnumeratesRoleSubjects",
             "kind": "interface",
@@ -6324,6 +6450,34 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Drive\\Contracts\\Content\\ScanWorkSettings"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Contracts/Deletion/DriveContext.php",
+            "fqcn": "Vaulter\\Drive\\Contracts\\Deletion\\DriveContext",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Contracts\\Deletion\\DriveContext"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Contracts/Deletion/NodeDeletionGuard.php",
+            "fqcn": "Vaulter\\Drive\\Contracts\\Deletion\\NodeDeletionGuard",
+            "kind": "interface",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Drive\\Contracts\\Deletion\\NodeDeletionGuard"
         },
         {
             "action": "keep",
@@ -8050,6 +8204,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Events/Access/BreakGlassAccessed.php",
+            "fqcn": "Vaulter\\Drive\\Events\\Access\\BreakGlassAccessed",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Events\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Events\\Access\\BreakGlassAccessed"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Events/Access/EffectivePermissionsChanged.php",
             "fqcn": "Vaulter\\Drive\\Events\\Access\\EffectivePermissionsChanged",
             "kind": "final-class",
@@ -8676,6 +8844,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\Exceptions\\",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Drive\\Exceptions\\Nodes\\NodeCycleException"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Exceptions/Nodes/NodeDeletionBlockedException.php",
+            "fqcn": "Vaulter\\Drive\\Exceptions\\Nodes\\NodeDeletionBlockedException",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Exceptions\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Exceptions\\Nodes\\NodeDeletionBlockedException"
         },
         {
             "action": "keep",
@@ -12278,6 +12460,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Support/NullNodeDeletionGuard.php",
+            "fqcn": "Vaulter\\Drive\\Support\\NullNodeDeletionGuard",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Support\\NullNodeDeletionGuard"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Support/RandomShareTokenGenerator.php",
             "fqcn": "Vaulter\\Drive\\Support\\RandomShareTokenGenerator",
             "kind": "final-class",
@@ -13576,6 +13772,20 @@
             "rule": "core-kernel:prefix:Vaulter\\Exceptions\\Idempotency\\",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Exceptions\\Idempotency\\OperationInProgressException"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Exceptions/Io/StreamFlushException.php",
+            "fqcn": "Vaulter\\Exceptions\\Io\\StreamFlushException",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Exceptions\\Io\\StreamFlushException",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Exceptions\\Io\\StreamFlushException"
         },
         {
             "action": "keep",
@@ -15806,6 +16016,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Modules/NullPluginActivationResolver.php",
+            "fqcn": "Vaulter\\Modules\\NullPluginActivationResolver",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Modules\\NullPluginActivationResolver",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Modules\\NullPluginActivationResolver"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Modules/OffersModules.php",
             "fqcn": "Vaulter\\Modules\\OffersModules",
             "kind": "trait",
@@ -16558,6 +16782,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Security\\TenancyInvariant",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Security\\TenancyInvariant"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Support/CheckedStream.php",
+            "fqcn": "Vaulter\\Support\\CheckedStream",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Support\\CheckedStream",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Support\\CheckedStream"
         },
         {
             "action": "keep",

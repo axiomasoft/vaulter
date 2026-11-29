@@ -44,6 +44,7 @@
                 "packages/core/tests/Feature/NodeCommentFeatureOffTest.php",
                 "packages/core/tests/Providers/BindingsRegistrarTest.php",
                 "packages/core/tests/Providers/EventsRegistrarTest.php",
+                "packages/core/tests/Support/CheckedStreamFlushTest.php",
                 "packages/core/tests/Support/TenantFootgunGuardTest.php",
                 "packages/core/tests/Tenancy",
                 "packages/core/tests/Unit/IdentityFitsKeyTest.php",
@@ -65,7 +66,8 @@
                 "packages/core/tests/Modules/ExtensionSeamsContractTest.php",
                 "packages/core/tests/Modules/InvalidModuleGraphHttpTest.php",
                 "packages/core/tests/Modules/ModuleKernelBootTest.php",
-                "packages/core/tests/Modules/SealTest.php"
+                "packages/core/tests/Modules/SealTest.php",
+                "packages/core/tests/Modules/TenantPluginActivationGateTest.php"
             ],
             "uses": [
                 "core-kernel"
@@ -714,6 +716,7 @@
         "packages/drive/tests/Concurrency",
         "packages/drive/tests/Content/ScanEvidenceBoundaryTest.php",
         "packages/drive/tests/Drive/DrivePurgeTest.php",
+        "packages/drive/tests/Drive/PurgeDriveLegalHoldForceRlsTest.php",
         "packages/drive/tests/Feature/ExactListingTest.php",
         "packages/drive/tests/Feature/PurgeTrashTest.php",
         "packages/drive/tests/Feature/QuotaReserveTest.php",
@@ -760,6 +763,7 @@
         "packages/media/tests/Cas/MutationContractsTest.php",
         "packages/media/tests/Cas/PinSweepRaceTest.php",
         "packages/media/tests/Cas/ReconcileBlobsOrphanCommandTest.php",
+        "packages/media/tests/Cas/S3ConditionalProbeAndGc217Test.php",
         "packages/media/tests/Cas/ScopeKeyReconcileTest.php",
         "packages/media/tests/Cas/SweepPendingSerializableTest.php",
         "packages/media/tests/Feature/PackmanConsumerBootTest.php",

@@ -16,7 +16,7 @@
         "source": "https://github.com/axiomasoft/vaulter"
     },
     "require": {
-        "php": ">=8.4 <8.6",
+        "php": ">=8.4 <8.7",
         "axiomasoft/packman": "^0.1",
         "axiomasoft/packman-plugins": "^0.1",
         "axiomasoft/packman-schema": "^0.1",
@@ -35,7 +35,7 @@
         "orchestra/testbench": "^11.3",
         "pestphp/pest": "^5.2",
         "pestphp/pest-plugin-type-coverage": "^5.1",
-        "phpstan/phpstan": "^2.3.6",
+        "phpstan/phpstan": "^2.3",
         "spatie/laravel-permission": "^8.0"
     },
     "autoload": {
@@ -105,10 +105,10 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "axiomasoft/packman": "0.1.1",
-                    "axiomasoft/packman-plugins": "0.1.1",
-                    "axiomasoft/packman-schema": "0.1.1",
-                    "axiomasoft/packman-testkit": "0.1.1"
+                    "axiomasoft/packman": "0.1.2",
+                    "axiomasoft/packman-plugins": "0.1.2",
+                    "axiomasoft/packman-schema": "0.1.2",
+                    "axiomasoft/packman-testkit": "0.1.2"
                 }
             }
         },

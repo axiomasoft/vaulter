@@ -80,6 +80,13 @@
                         }
                     },
                     "additionalProperties": false
+                },
+                "subject_enumerator": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
                 }
             },
             "additionalProperties": false

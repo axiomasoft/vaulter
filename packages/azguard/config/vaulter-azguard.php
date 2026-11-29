@@ -36,6 +36,7 @@ return [
     |
     */
     'guard' => null,
+    'subject_enumerator' => null,
 
     // A role is granted only when every ability of its registered version has a mapping
     // and the actor holds every mapped permission. Missing mappings never imply permission.

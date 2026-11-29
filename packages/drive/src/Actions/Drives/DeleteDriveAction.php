@@ -6,6 +6,8 @@ namespace Vaulter\Drive\Actions\Drives;
 
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
 use Vaulter\Drive\Enums\DriveStatus;
 use Vaulter\Drive\Enums\Events\DriveEventType;
 use Vaulter\Drive\Events\Access\EffectivePermissionsChanged;
@@ -25,7 +27,13 @@ use Vaulter\Events\EventRecorder;
 #[Internal]
 final readonly class DeleteDriveAction
 {
-    public function __construct(private VaulterDatabase $database, private DriveStoreRepository $drives, private EventRecorder $recorder, private AggregateVersion $versions) {}
+    public function __construct(
+        private VaulterDatabase $database,
+        private DriveStoreRepository $drives,
+        private EventRecorder $recorder,
+        private AggregateVersion $versions,
+        private NodeDeletionGuard $deletionGuard,
+    ) {}
 
     /** @param int|null $expectedVersion the drive's version the caller read (If-Match); compared under the row lock, null skips it */
     public function execute(DriveContext $context, ?int $expectedVersion = null): Drive
@@ -34,6 +42,12 @@ final readonly class DeleteDriveAction
             $this->database->lockAggregate('drives', $context->driveId());
             $drive = $this->drives->lock($context->driveId());
             $this->versions->assertExpected($drive, 'version', $expectedVersion, AggregateVersion::DRIVE);
+            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+                tenantId: $drive->tenant_id,
+                driveId: $drive->id,
+                nodeIds: [],
+                operation: 'drive.delete',
+            ));
             if ($drive->status !== DriveStatus::Deleting) {
                 $drive = $this->drives->setStatus($drive, DriveStatus::Deleting);
                 $this->versions->bump($drive, 'version', AggregateVersion::DRIVE);
@@ -41,8 +55,9 @@ final readonly class DeleteDriveAction
                 $this->recorder->record(EffectivePermissionsChanged::forDrive(drive: $drive, reason: DriveEventType::DriveDeleted->value, actor: $context->actor->ref(), correlationId: $context->correlationId));
             }
             $driveId = $drive->id;
-            $this->database->afterCommit(static function () use ($driveId): void {
-                dispatch(new PurgeDriveJob($driveId));
+            $tenantId = $drive->tenant_id;
+            $this->database->afterCommit(static function () use ($driveId, $tenantId): void {
+                dispatch(new PurgeDriveJob($driveId, $tenantId));
             });
 
             return $drive;

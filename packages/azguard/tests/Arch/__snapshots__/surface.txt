@@ -25,12 +25,22 @@ Vaulter\AzGuard\Configuration\AzGuardOptions api since 1.0 final readonly class 
   public function guard(): ?string
   public function panelId(): ?string
   public function permissions(): array
+  public function subjectEnumerator(): ?string
 
 Vaulter\AzGuard\Contracts\AzGuardBackedUser spi:implement since 1.0 interface extends AzGuard\Contracts\Subjects\AzGuardSubject
 
 Vaulter\AzGuard\Contracts\AzGuardGuard spi:implement since 1.0 interface
   public function hasPermissionIn(Illuminate\Contracts\Auth\Access\Authorizable $actor, string $contextType, int|string $contextId, string $permission): bool
   public function hasScopedPermission(Illuminate\Contracts\Auth\Access\Authorizable $actor, string $permission, object $entity): bool
+
+Vaulter\AzGuard\Contracts\SubjectEnumerator spi:implement since 1.0 interface
+  public function subjectsFor(Illuminate\Contracts\Auth\Access\Authorizable $actor): array
+
+Vaulter\AzGuard\EnumeratingAzGuardPermissionDriver api since 1.0 final class implements Vaulter\Drive\Contracts\Access\EnumeratesRoleSubjects, Vaulter\Drive\Contracts\Access\PermissionDriver
+  public function canCreateIn(Illuminate\Contracts\Auth\Access\Authorizable $actor, Vaulter\Drive\Access\ValueObjects\AccessScope $scope): bool
+  public function override(Illuminate\Contracts\Auth\Access\Authorizable $actor, Vaulter\Drive\Access\ValueObjects\AccessScope $scope): ?Vaulter\Drive\Enums\Access\Effect
+  public function resolve(Vaulter\Drive\Access\ValueObjects\Subject $subject, Illuminate\Contracts\Auth\Access\Authorizable $actor, Vaulter\Drive\Access\ValueObjects\AccessScope $scope): ?Vaulter\Drive\Access\ValueObjects\Decision
+  public function subjectsFor(Illuminate\Contracts\Auth\Access\Authorizable $actor): array
 
 Vaulter\AzGuard\Providers\AzGuardPackageRegistrar spi:call since 1.0 final class implements Packman\Foundation\Contracts\PackageRegistrar
   public function boot(Illuminate\Contracts\Foundation\Application $app): void

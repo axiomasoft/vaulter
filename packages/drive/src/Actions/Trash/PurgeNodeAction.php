@@ -10,6 +10,8 @@ use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Access\OperationGuard;
 use Vaulter\Drive\Content\FileContentLifecycle;
 use Vaulter\Drive\Content\NodeContentLifecycleRegistry;
+use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Data\Trash\PurgeNodeInput;
 use Vaulter\Drive\Enums\Events\DriveEventType;
@@ -42,6 +44,7 @@ final readonly class PurgeNodeAction
         private DriveLifecycle $lifecycle,
         private EventRecorder $recorder,
         private NodeSnapshotMapper $snapshots,
+        private NodeDeletionGuard $deletionGuard,
     ) {}
 
     public function execute(DriveContext $context, PurgeNodeInput $data): void
@@ -69,6 +72,12 @@ final readonly class PurgeNodeAction
                     $this->lifecycles->forKind($member->kind);
                 }
             }
+            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+                tenantId: $context->drive->tenant_id,
+                driveId: $context->driveId(),
+                nodeIds: $ids,
+                operation: 'node.purge',
+            ));
             // Every retained revision of every purged file leaves the quota.
             $freedBytes = app(FileContentLifecycle::class)->preparePurge($locked);
             if ($freedBytes > 0) {

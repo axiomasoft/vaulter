@@ -15,6 +15,7 @@ use Vaulter\Drive\Exceptions\InvalidDriveStateException;
 use Vaulter\Drive\Exceptions\Nodes\InvalidDestinationException;
 use Vaulter\Drive\Exceptions\Nodes\InvalidNodeNameException;
 use Vaulter\Drive\Exceptions\Nodes\InvalidPropertiesException;
+use Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException;
 use Vaulter\Drive\Exceptions\Nodes\NodeNameConflictException;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotTrashedException;
@@ -77,6 +78,7 @@ final class DriveSliceProblemCodes implements ProblemCodeSource
             'invalid_drive_state' => new ProblemSpec(409, InvalidDriveStateException::class, receipt: ReceiptPolicy::Cacheable),
             'invalid_node_name' => new ProblemSpec(422, InvalidNodeNameException::class, receipt: ReceiptPolicy::Cacheable),
             'invalid_properties' => new ProblemSpec(422, InvalidPropertiesException::class, receipt: ReceiptPolicy::Cacheable),
+            'node_deletion_blocked' => new ProblemSpec(423, NodeDeletionBlockedException::class),
             'node_name_conflict' => new ProblemSpec(409, NodeNameConflictException::class, receipt: ReceiptPolicy::Cacheable),
             'node_not_found' => new ProblemSpec(404, NodeNotFoundException::class),
             'node_not_trashed' => new ProblemSpec(409, NodeNotTrashedException::class, receipt: ReceiptPolicy::Cacheable),

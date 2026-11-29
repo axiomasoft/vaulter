@@ -6,6 +6,12 @@ Vaulter\Drive\Contracts\Access\AccessOperations
   restrictInheritance(\Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, \Vaulter\Drive\Enums\Access\InheritanceRestriction $mode = Vaulter\Drive\Enums\Access\InheritanceRestriction::Empty, ?int $expectedAccessVersion = null): \Vaulter\Drive\Data\Snapshots\NodeSnapshot
   revoke(\Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, \Vaulter\Drive\Data\Snapshots\GrantSnapshot|int|string $grant, ?int $expectedAccessVersion = null): void
 
+Vaulter\Drive\Contracts\Access\BreakGlassAuditSink
+  record(\Vaulter\Drive\Events\Access\BreakGlassAccessed $event): void
+
+Vaulter\Drive\Contracts\Access\BreakGlassPolicy
+  resolve(\Illuminate\Contracts\Auth\Access\Authorizable $actor, \Vaulter\Drive\Access\ValueObjects\AccessScope $scope, ?\Vaulter\Drive\Data\Snapshots\NodeSnapshot $node = null): ?\Vaulter\Drive\Access\ValueObjects\Decision
+
 Vaulter\Drive\Contracts\Access\EnumeratesRoleSubjects
 
 
@@ -21,6 +27,12 @@ Vaulter\Drive\Contracts\Access\PermissionDriver
 Vaulter\Drive\Contracts\Activity\ActivityOperations
   forDrive(?\Vaulter\Drive\Data\ListOptions $options = null): \Vaulter\Data\Page
   forNode(\Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, ?\Vaulter\Drive\Data\ListOptions $options = null): \Vaulter\Data\Page
+
+Vaulter\Drive\Contracts\Deletion\DriveContext
+  __construct(int|null|string $tenantId, int|string $driveId, array $nodeIds, string $operation)
+
+Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard
+  assertCanDelete(\Vaulter\Drive\Contracts\Deletion\DriveContext $context): void
 
 Vaulter\Drive\Contracts\DownloadGuard
   check(\Vaulter\Drive\Data\Snapshots\ShareLinkSnapshot|\Vaulter\Drive\Operations\DriveContext $context, \Vaulter\Drive\Data\Snapshots\NodeSnapshot $node, \Vaulter\Drive\Data\Snapshots\FileRevisionSnapshot $revision): void
@@ -141,12 +153,17 @@ Vaulter\Drive\Contracts\Uploads\UploadProtocolHandler
   protocol(): \Vaulter\Drive\Enums\Uploads\UploadProtocol
 
 Vaulter\Drive\Configuration\AccessOptions
-  __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team')
+  __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team', ?string $subjectEnumerator = null, ?string $breakGlassPolicy = null, ?string $breakGlassAuditSink = null)
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
 
 Vaulter\Drive\Configuration\ChangesOptions
   __construct(int $retentionDays = self::DEFAULT_RETENTION_DAYS, int $maxPageSize = self::DEFAULT_MAX_PAGE_SIZE, int $keyGeneration = self::DEFAULT_KEY_GENERATION, int $cursorMaxAgeSeconds = self::DEFAULT_CURSOR_MAX_AGE_SECONDS)
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
+
+Vaulter\Drive\Configuration\DeletionOptions
+  __construct(?string $guard = null)
+  fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
+  guardClass(): string
 
 Vaulter\Drive\Configuration\DownloadsOptions
   __construct(string $deliveryMode = 'strict', int $directTtlSeconds = 60, array $inlineMimeTypes = self::DEFAULT_INLINE_MIME_WHITELIST)
@@ -161,7 +178,7 @@ Vaulter\Drive\Configuration\DriveModelsOptions
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
 
 Vaulter\Drive\Configuration\DriveOptions
-  __construct(\Vaulter\Drive\Configuration\ProfilesOptions $profiles = Vaulter\Drive\Configuration\ProfilesOptions, \Vaulter\Drive\Configuration\ScanOptions $scan = Vaulter\Drive\Configuration\ScanOptions, \Vaulter\Drive\Configuration\DriveFeaturesOptions $features = Vaulter\Drive\Configuration\DriveFeaturesOptions, \Vaulter\Drive\Configuration\DrivesOptions $drives = Vaulter\Drive\Configuration\DrivesOptions, \Vaulter\Drive\Configuration\AccessOptions $access = Vaulter\Drive\Configuration\AccessOptions, \Vaulter\Drive\Configuration\ListingOptions $listing = Vaulter\Drive\Configuration\ListingOptions, \Vaulter\Drive\Configuration\SharingOptions $sharing = Vaulter\Drive\Configuration\SharingOptions, \Vaulter\Drive\Configuration\DownloadsOptions $downloads = Vaulter\Drive\Configuration\DownloadsOptions, \Vaulter\Drive\Configuration\ChangesOptions $changes = Vaulter\Drive\Configuration\ChangesOptions, array $handlers = [], \Vaulter\Drive\Configuration\UploadsOptions $uploads = Vaulter\Drive\Configuration\UploadsOptions, \Vaulter\Drive\Configuration\TrashOptions $trash = Vaulter\Drive\Configuration\TrashOptions, \Vaulter\Drive\Configuration\QuotaOptions $quota = Vaulter\Drive\Configuration\QuotaOptions, \Vaulter\Drive\Configuration\DriveScheduleOptions $schedule = Vaulter\Drive\Configuration\DriveScheduleOptions, \Vaulter\Drive\Configuration\DriveModelsOptions $models = Vaulter\Drive\Configuration\DriveModelsOptions)
+  __construct(\Vaulter\Drive\Configuration\ProfilesOptions $profiles = Vaulter\Drive\Configuration\ProfilesOptions, \Vaulter\Drive\Configuration\ScanOptions $scan = Vaulter\Drive\Configuration\ScanOptions, \Vaulter\Drive\Configuration\DriveFeaturesOptions $features = Vaulter\Drive\Configuration\DriveFeaturesOptions, \Vaulter\Drive\Configuration\DrivesOptions $drives = Vaulter\Drive\Configuration\DrivesOptions, \Vaulter\Drive\Configuration\DeletionOptions $deletion = Vaulter\Drive\Configuration\DeletionOptions, \Vaulter\Drive\Configuration\AccessOptions $access = Vaulter\Drive\Configuration\AccessOptions, \Vaulter\Drive\Configuration\ListingOptions $listing = Vaulter\Drive\Configuration\ListingOptions, \Vaulter\Drive\Configuration\SharingOptions $sharing = Vaulter\Drive\Configuration\SharingOptions, \Vaulter\Drive\Configuration\DownloadsOptions $downloads = Vaulter\Drive\Configuration\DownloadsOptions, \Vaulter\Drive\Configuration\ChangesOptions $changes = Vaulter\Drive\Configuration\ChangesOptions, array $handlers = [], \Vaulter\Drive\Configuration\UploadsOptions $uploads = Vaulter\Drive\Configuration\UploadsOptions, \Vaulter\Drive\Configuration\TrashOptions $trash = Vaulter\Drive\Configuration\TrashOptions, \Vaulter\Drive\Configuration\QuotaOptions $quota = Vaulter\Drive\Configuration\QuotaOptions, \Vaulter\Drive\Configuration\DriveScheduleOptions $schedule = Vaulter\Drive\Configuration\DriveScheduleOptions, \Vaulter\Drive\Configuration\DriveModelsOptions $models = Vaulter\Drive\Configuration\DriveModelsOptions)
   featureEnabled(string $feature): bool
   fromArray(array $config, string $path = 'vaulter-drive'): \self
 
@@ -214,6 +231,15 @@ Vaulter\Drive\Configuration\UploadsScanOptions
   __construct(?bool $required = null, ?\Vaulter\Media\Enums\Cas\ScanMode $mode = null, ?string $scanner = null, ?string $scannerKey = null, ?string $scannerVersion = null, ?string $policyVersion = null, ?string $rolloutKey = null, string $queue = 'default', int $leaseSeconds = 120, int $scannerTimeoutSeconds = 60, int $maxAttempts = 5, int $publishCooldownSeconds = 30, int $recoveryBatch = 100, int $cleanupBatch = 100)
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
   workValue(string $key): int
+
+Vaulter\Drive\Events\Access\BreakGlassAccessed
+  __construct(\Vaulter\Drive\Access\ValueObjects\Subject $subject, \Vaulter\Drive\Access\ValueObjects\AccessScope $scope, int|string $nodeId, string $reason, \DateTimeInterface $expiresAt, \Carbon\CarbonImmutable $occurredAt)
+  readonly \Carbon\CarbonImmutable $occurredAt
+  readonly \DateTimeInterface $expiresAt
+  readonly \Vaulter\Drive\Access\ValueObjects\AccessScope $scope
+  readonly \Vaulter\Drive\Access\ValueObjects\Subject $subject
+  readonly int|string $nodeId
+  readonly string $reason
 
 Vaulter\Drive\Events\Access\EffectivePermissionsChanged
   activityContext(): array

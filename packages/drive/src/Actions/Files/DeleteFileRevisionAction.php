@@ -7,6 +7,8 @@ namespace Vaulter\Drive\Actions\Files;
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Content\RevisionBlobLinks;
+use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Events\Files\FileRevisionDeleted;
 use Vaulter\Drive\Exceptions\CannotDeleteHeadRevisionException;
@@ -50,6 +52,7 @@ final readonly class DeleteFileRevisionAction
         private DriveLifecycle $lifecycle,
         private EventRecorder $recorder,
         private NodeSnapshotMapper $nodeSnapshots,
+        private NodeDeletionGuard $deletionGuard,
     ) {}
 
     public function execute(DriveContext $context, Node $node, FileRevision|int|string $revision): void
@@ -80,6 +83,13 @@ final readonly class DeleteFileRevisionAction
             if ($locked->keep_forever) {
                 throw RevisionPinnedException::forRevision($locked->id);
             }
+
+            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+                tenantId: $context->drive->tenant_id,
+                driveId: $context->driveId(),
+                nodeIds: [$node->id],
+                operation: 'revision.delete',
+            ));
 
             if ($locked->size_bytes > 0) {
                 $this->drives->adjustUsedBytes(storage: $context->drive, delta: -$locked->size_bytes);

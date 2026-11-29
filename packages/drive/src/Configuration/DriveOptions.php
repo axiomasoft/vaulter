@@ -41,6 +41,7 @@ final readonly class DriveOptions implements OptionsFactory
         public ScanOptions $scan = new ScanOptions,
         public DriveFeaturesOptions $features = new DriveFeaturesOptions,
         public DrivesOptions $drives = new DrivesOptions,
+        public DeletionOptions $deletion = new DeletionOptions,
         public AccessOptions $access = new AccessOptions,
         public ListingOptions $listing = new ListingOptions,
         public SharingOptions $sharing = new SharingOptions,
@@ -64,6 +65,7 @@ final readonly class DriveOptions implements OptionsFactory
             'scan',
             'features',
             'drives',
+            'deletion',
             'access',
             'listing',
             'sharing',
@@ -80,6 +82,7 @@ final readonly class DriveOptions implements OptionsFactory
         $profiles = ProfilesOptions::fromArray($config['profiles'] ?? [], $path.'.profiles', $validator);
         $features = DriveFeaturesOptions::fromArray($config['features'] ?? [], $path.'.features', $validator);
         $drives = DrivesOptions::fromArray($config['drives'] ?? [], $path.'.drives', $validator);
+        $deletion = DeletionOptions::fromArray($config['deletion'] ?? [], $path.'.deletion', $validator);
         $access = AccessOptions::fromArray($config['access'] ?? [], $path.'.access', $validator);
         $listing = ListingOptions::fromArray($config['listing'] ?? [], $path.'.listing', $validator);
         $sharing = SharingOptions::fromArray($config['sharing'] ?? [], $path.'.sharing', $validator);
@@ -108,6 +111,7 @@ final readonly class DriveOptions implements OptionsFactory
             scan: $scan,
             features: $features,
             drives: $drives,
+            deletion: $deletion,
             access: $access,
             listing: $listing,
             sharing: $sharing,

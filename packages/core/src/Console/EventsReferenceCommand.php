@@ -7,6 +7,7 @@ namespace Vaulter\Console;
 use Illuminate\Console\Command;
 use Packman\Attributes\Internal;
 use Vaulter\Events\EventsReference;
+use Vaulter\Support\CheckedStream;
 
 /**
  * Regenerates the event catalogue table of the reference docs from the EventSpec of
@@ -51,7 +52,7 @@ final class EventsReferenceCommand extends Command
 
                 continue;
             }
-            file_put_contents($path, $next);
+            CheckedStream::writeFile($path, $next);
             $this->components->info('Updated '.$path);
         }
 

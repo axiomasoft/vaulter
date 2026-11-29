@@ -29,6 +29,9 @@ final readonly class AccessExplanation
     /** An explicit system actor: the ACL does not apply. */
     public const string REASON_SYSTEM = 'system';
 
+    /** Audited, TTL-bounded read-only break-glass grant. */
+    public const string REASON_BREAK_GLASS_READ_ONLY = 'break_glass_read_only';
+
     /** The restriction code of a PermissionDriver::override() Deny. */
     public const string RESTRICTION_OVERRIDE_DENY = 'administrative_block';
 

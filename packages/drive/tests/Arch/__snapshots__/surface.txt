@@ -35,6 +35,7 @@ Vaulter\Drive\Access\Roles\RoleRegistry api since 1.0 final class
 
 Vaulter\Drive\Access\ValueObjects\AccessExplanation api since 1.0 final readonly class
   public const string REASON_ALLOW = 'allow'
+  public const string REASON_BREAK_GLASS_READ_ONLY = 'break_glass_read_only'
   public const string REASON_NO_GRANT = 'no_grant'
   public const string REASON_OVERRIDE_ALLOW = 'override_allow'
   public const string REASON_OVERRIDE_DENY = 'override_deny'
@@ -66,8 +67,15 @@ Vaulter\Drive\Access\ValueObjects\AccessSource api since 1.0 final readonly clas
   public function __construct(int|null|string $grantId, Vaulter\Drive\Access\ValueObjects\Subject $subject, string $role, int $roleVersion, int|null|string $originNodeId, bool $inherited, ?Illuminate\Support\Carbon $expiresAt)
 
 Vaulter\Drive\Access\ValueObjects\Decision api since 1.0 final readonly class
+  public const int READ_ONLY_BITS = \Vaulter\Drive\Enums\Access\Permission::View->value | \Vaulter\Drive\Enums\Access\Permission::Download->value
+  public ?string $breakGlassReason
+  public ?DateTimeInterface $expiresAt
+  public bool $readOnly
   public Vaulter\Drive\Access\Roles\Role $role
-  public function __construct(Vaulter\Drive\Access\Roles\Role $role)
+  public function __construct(Vaulter\Drive\Access\Roles\Role $role, bool $readOnly = false, ?DateTimeInterface $expiresAt = null, ?string $breakGlassReason = null)
+  public static function allowReadOnlyBreakGlass(DateTimeInterface $expiresAt, string $reason, ?Vaulter\Drive\Access\Roles\Role $role = null): self
+  public function effectiveBits(): int
+  public function isExpired(): bool
   public static function union(array $roles): ?self
 
 Vaulter\Drive\Access\ValueObjects\GrantSet api since 1.0 final readonly class
@@ -102,6 +110,8 @@ Vaulter\Drive\Concerns\HasDrives api since 1.0 trait
 Vaulter\Drive\Configuration\AccessOptions api since 1.0 final readonly class
   public const string PERMISSION_DRIVERS_KEY = 'vaulter-drive.access.permission_drivers'
   public const string PERMISSION_DRIVER_KEY = 'vaulter-drive.access.permission_driver'
+  public ?string $breakGlassAuditSink
+  public ?string $breakGlassPolicy
   public array $gateAbilities
   public string $gateCreateAbility
   public string $gateSuperAbility
@@ -113,7 +123,8 @@ Vaulter\Drive\Configuration\AccessOptions api since 1.0 final readonly class
   public string $spatieSuperPermission
   public string $spatieTeamSubjectType
   public bool $spatieTeams
-  public function __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team')
+  public ?string $subjectEnumerator
+  public function __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team', ?string $subjectEnumerator = null, ?string $breakGlassPolicy = null, ?string $breakGlassAuditSink = null)
   public static function fromArray(mixed $raw, string $path, Packman\Config\Laravel\ConfigurationValidator $validator): self
 
 Vaulter\Drive\Configuration\ChangesOptions api since 1.0 final readonly class
@@ -123,6 +134,12 @@ Vaulter\Drive\Configuration\ChangesOptions api since 1.0 final readonly class
   public int $retentionDays
   public function __construct(int $retentionDays = self::DEFAULT_RETENTION_DAYS, int $maxPageSize = self::DEFAULT_MAX_PAGE_SIZE, int $keyGeneration = self::DEFAULT_KEY_GENERATION, int $cursorMaxAgeSeconds = self::DEFAULT_CURSOR_MAX_AGE_SECONDS)
   public static function fromArray(mixed $raw, string $path, Packman\Config\Laravel\ConfigurationValidator $validator): self
+
+Vaulter\Drive\Configuration\DeletionOptions api since 1.0 final readonly class
+  public ?string $guard
+  public function __construct(?string $guard = null)
+  public static function fromArray(mixed $raw, string $path, Packman\Config\Laravel\ConfigurationValidator $validator): self
+  public function guardClass(): string
 
 Vaulter\Drive\Configuration\DownloadsOptions api since 1.0 final readonly class
   public string $deliveryMode
@@ -147,6 +164,7 @@ Vaulter\Drive\Configuration\DriveModelsOptions api since 1.0 final readonly clas
 Vaulter\Drive\Configuration\DriveOptions api since 1.0 final readonly class implements Packman\Config\Contracts\OptionsFactory
   public Vaulter\Drive\Configuration\AccessOptions $access
   public Vaulter\Drive\Configuration\ChangesOptions $changes
+  public Vaulter\Drive\Configuration\DeletionOptions $deletion
   public Vaulter\Drive\Configuration\DownloadsOptions $downloads
   public Vaulter\Drive\Configuration\DrivesOptions $drives
   public Vaulter\Drive\Configuration\DriveFeaturesOptions $features
@@ -160,7 +178,7 @@ Vaulter\Drive\Configuration\DriveOptions api since 1.0 final readonly class impl
   public Vaulter\Drive\Configuration\SharingOptions $sharing
   public Vaulter\Drive\Configuration\TrashOptions $trash
   public Vaulter\Drive\Configuration\UploadsOptions $uploads
-  public function __construct(Vaulter\Drive\Configuration\ProfilesOptions $profiles = new \Vaulter\Drive\Configuration\ProfilesOptions(), Vaulter\Drive\Configuration\ScanOptions $scan = new \Vaulter\Drive\Configuration\ScanOptions(), Vaulter\Drive\Configuration\DriveFeaturesOptions $features = new \Vaulter\Drive\Configuration\DriveFeaturesOptions(), Vaulter\Drive\Configuration\DrivesOptions $drives = new \Vaulter\Drive\Configuration\DrivesOptions(), Vaulter\Drive\Configuration\AccessOptions $access = new \Vaulter\Drive\Configuration\AccessOptions(), Vaulter\Drive\Configuration\ListingOptions $listing = new \Vaulter\Drive\Configuration\ListingOptions(), Vaulter\Drive\Configuration\SharingOptions $sharing = new \Vaulter\Drive\Configuration\SharingOptions(), Vaulter\Drive\Configuration\DownloadsOptions $downloads = new \Vaulter\Drive\Configuration\DownloadsOptions(), Vaulter\Drive\Configuration\ChangesOptions $changes = new \Vaulter\Drive\Configuration\ChangesOptions(), array $handlers = [], Vaulter\Drive\Configuration\UploadsOptions $uploads = new \Vaulter\Drive\Configuration\UploadsOptions(), Vaulter\Drive\Configuration\TrashOptions $trash = new \Vaulter\Drive\Configuration\TrashOptions(), Vaulter\Drive\Configuration\QuotaOptions $quota = new \Vaulter\Drive\Configuration\QuotaOptions(), Vaulter\Drive\Configuration\DriveScheduleOptions $schedule = new \Vaulter\Drive\Configuration\DriveScheduleOptions(), Vaulter\Drive\Configuration\DriveModelsOptions $models = new \Vaulter\Drive\Configuration\DriveModelsOptions())
+  public function __construct(Vaulter\Drive\Configuration\ProfilesOptions $profiles = new \Vaulter\Drive\Configuration\ProfilesOptions(), Vaulter\Drive\Configuration\ScanOptions $scan = new \Vaulter\Drive\Configuration\ScanOptions(), Vaulter\Drive\Configuration\DriveFeaturesOptions $features = new \Vaulter\Drive\Configuration\DriveFeaturesOptions(), Vaulter\Drive\Configuration\DrivesOptions $drives = new \Vaulter\Drive\Configuration\DrivesOptions(), Vaulter\Drive\Configuration\DeletionOptions $deletion = new \Vaulter\Drive\Configuration\DeletionOptions(), Vaulter\Drive\Configuration\AccessOptions $access = new \Vaulter\Drive\Configuration\AccessOptions(), Vaulter\Drive\Configuration\ListingOptions $listing = new \Vaulter\Drive\Configuration\ListingOptions(), Vaulter\Drive\Configuration\SharingOptions $sharing = new \Vaulter\Drive\Configuration\SharingOptions(), Vaulter\Drive\Configuration\DownloadsOptions $downloads = new \Vaulter\Drive\Configuration\DownloadsOptions(), Vaulter\Drive\Configuration\ChangesOptions $changes = new \Vaulter\Drive\Configuration\ChangesOptions(), array $handlers = [], Vaulter\Drive\Configuration\UploadsOptions $uploads = new \Vaulter\Drive\Configuration\UploadsOptions(), Vaulter\Drive\Configuration\TrashOptions $trash = new \Vaulter\Drive\Configuration\TrashOptions(), Vaulter\Drive\Configuration\QuotaOptions $quota = new \Vaulter\Drive\Configuration\QuotaOptions(), Vaulter\Drive\Configuration\DriveScheduleOptions $schedule = new \Vaulter\Drive\Configuration\DriveScheduleOptions(), Vaulter\Drive\Configuration\DriveModelsOptions $models = new \Vaulter\Drive\Configuration\DriveModelsOptions())
   public function featureEnabled(string $feature): bool
   public static function fromArray(array $config, string $path = 'vaulter-drive'): self
 
@@ -287,6 +305,12 @@ Vaulter\Drive\Contracts\Access\AccessOperations api since 1.0 interface
   public function restrictInheritance(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, Vaulter\Drive\Enums\Access\InheritanceRestriction $mode = \Vaulter\Drive\Enums\Access\InheritanceRestriction::Empty, ?int $expectedAccessVersion = null): Vaulter\Drive\Data\Snapshots\NodeSnapshot
   public function revoke(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, Vaulter\Drive\Data\Snapshots\GrantSnapshot|int|string $grant, ?int $expectedAccessVersion = null): void
 
+Vaulter\Drive\Contracts\Access\BreakGlassAuditSink spi:implement since 1.0 interface
+  public function record(Vaulter\Drive\Events\Access\BreakGlassAccessed $event): void
+
+Vaulter\Drive\Contracts\Access\BreakGlassPolicy spi:implement since 1.0 interface
+  public function resolve(Illuminate\Contracts\Auth\Access\Authorizable $actor, Vaulter\Drive\Access\ValueObjects\AccessScope $scope, ?Vaulter\Drive\Data\Snapshots\NodeSnapshot $node = null): ?Vaulter\Drive\Access\ValueObjects\Decision
+
 Vaulter\Drive\Contracts\Access\EnumeratesRoleSubjects spi:implement since 1.0 interface
 
 Vaulter\Drive\Contracts\Access\GrantAuthoritativeDriver spi:implement since 1.0 interface
@@ -301,6 +325,16 @@ Vaulter\Drive\Contracts\Access\PermissionDriver spi:implement since 1.0 interfac
 Vaulter\Drive\Contracts\Activity\ActivityOperations api since 1.0 interface
   public function forDrive(?Vaulter\Drive\Data\ListOptions $options = null): Vaulter\Data\Page
   public function forNode(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, ?Vaulter\Drive\Data\ListOptions $options = null): Vaulter\Data\Page
+
+Vaulter\Drive\Contracts\Deletion\DriveContext api since 1.0 final readonly class
+  public int|string $driveId
+  public array $nodeIds
+  public string $operation
+  public int|null|string $tenantId
+  public function __construct(int|null|string $tenantId, int|string $driveId, array $nodeIds, string $operation)
+
+Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard spi:implement since 1.0 interface
+  public function assertCanDelete(Vaulter\Drive\Contracts\Deletion\DriveContext $context): void
 
 Vaulter\Drive\Contracts\DownloadGuard spi:implement since 1.0 interface
   public function check(Vaulter\Drive\Data\Snapshots\ShareLinkSnapshot|Vaulter\Drive\Operations\DriveContext $context, Vaulter\Drive\Data\Snapshots\NodeSnapshot $node, Vaulter\Drive\Data\Snapshots\FileRevisionSnapshot $revision): void
@@ -963,6 +997,7 @@ Vaulter\Drive\Errors\DriveErrorCode api since 1.0 enum: string implements Packma
   case InvalidProfile = 'drive.invalid_profile'
   case InvalidProperties = 'drive.invalid_properties'
   case MissingPermissionDriver = 'drive.missing_permission_driver'
+  case NodeDeletionBlocked = 'drive.node_deletion_blocked'
   case NodeMoveCycle = 'drive.node_move_cycle'
   case NodeNameConflict = 'drive.node_name_conflict'
   case NodeNotFound = 'drive.node_not_found'
@@ -996,6 +1031,15 @@ Vaulter\Drive\Errors\DriveErrorCode api since 1.0 enum: string implements Packma
 
 Vaulter\Drive\Errors\DriveProblemDefinitions spi:call since 1.0 final class implements Packman\Errors\Contracts\ProblemDefinitionProvider
   public function definitions(): iterable
+
+Vaulter\Drive\Events\Access\BreakGlassAccessed api since 1.0 final readonly class
+  public DateTimeInterface $expiresAt
+  public int|string $nodeId
+  public Carbon\CarbonImmutable $occurredAt
+  public string $reason
+  public Vaulter\Drive\Access\ValueObjects\AccessScope $scope
+  public Vaulter\Drive\Access\ValueObjects\Subject $subject
+  public function __construct(Vaulter\Drive\Access\ValueObjects\Subject $subject, Vaulter\Drive\Access\ValueObjects\AccessScope $scope, int|string $nodeId, string $reason, DateTimeInterface $expiresAt, Carbon\CarbonImmutable $occurredAt)
 
 Vaulter\Drive\Events\Access\EffectivePermissionsChanged api since 1.0 final readonly class extends Vaulter\Drive\Events\DriveEvent
   public const string REASON_PATTERN = '/^[a-z][a-z0-9_.:-]{0,63}$/'
@@ -1411,6 +1455,12 @@ Vaulter\Drive\Exceptions\Nodes\InvalidPropertiesException api since 1.0 final cl
 Vaulter\Drive\Exceptions\Nodes\NodeCycleException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
   public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
   public static function forMove(int|string $nodeId, int|string $intoId): self
+  public function httpStatus(): int
+  public function problemCode(): string
+
+Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
+  public static function forOperation(string $operation, ?string $reason = null): self
   public function httpStatus(): int
   public function problemCode(): string
 

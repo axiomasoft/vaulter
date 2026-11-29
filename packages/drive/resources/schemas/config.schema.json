@@ -9,6 +9,20 @@
                 "access": {
                     "type": "object",
                     "properties": {
+                        "break_glass_audit_sink": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
+                        },
+                        "break_glass_policy": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
+                        },
                         "gate": {
                             "type": "object",
                             "properties": {
@@ -162,6 +176,13 @@
                                 }
                             },
                             "additionalProperties": false
+                        },
+                        "subject_enumerator": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
                         }
                     },
                     "additionalProperties": false
@@ -184,6 +205,19 @@
                         "retention_days": {
                             "type": "integer",
                             "default": 30
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "deletion": {
+                    "type": "object",
+                    "properties": {
+                        "guard": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
                         }
                     },
                     "additionalProperties": false

@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Access;
 
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use LogicException;
 use Packman\Attributes\Internal;
 use RuntimeException;
 use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Drive\Access\Drivers\NullBreakGlassPolicy;
 use Vaulter\Drive\Access\ValueObjects\AccessExplanation;
 use Vaulter\Drive\Access\ValueObjects\AccessScope;
 use Vaulter\Drive\Access\ValueObjects\AccessSource;
@@ -19,10 +24,14 @@ use Vaulter\Drive\Access\ValueObjects\GrantSet;
 use Vaulter\Drive\Access\ValueObjects\NodeAbilities;
 use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Configuration\DriveOptions;
+use Vaulter\Drive\Contracts\Access\BreakGlassAuditSink;
+use Vaulter\Drive\Contracts\Access\BreakGlassPolicy;
 use Vaulter\Drive\Contracts\Access\PermissionDriver;
+use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Enums\Access\Effect;
+use Vaulter\Drive\Events\Access\BreakGlassAccessed;
 use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
@@ -31,7 +40,9 @@ use Vaulter\Drive\Repositories\Access\GrantReadRepository;
 use Vaulter\Drive\Repositories\DriveReadRepository;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
+use Vaulter\Exceptions\Support\InvalidExtensionResult;
 use Vaulter\Support\Identity;
+use Vaulter\ValueObjects\Access\Actor;
 
 /**
  * The Vaulter-OWNED, NON-swappable effective-access engine. It combines the
@@ -64,6 +75,10 @@ final class AccessResolver
         private readonly TenancyOptions $tenancy,
         private readonly TenancyBoundary $boundary,
         private readonly ProfilePolicy $profilePolicy,
+        private readonly ?BreakGlassPolicy $breakGlass = null,
+        private readonly ?BreakGlassAuditSink $breakGlassAudit = null,
+        private readonly ?Dispatcher $events = null,
+        private readonly ?NodeSnapshotMapper $nodeSnapshots = null,
     ) {}
 
     /**
@@ -98,8 +113,9 @@ final class AccessResolver
             $bits |= $grant->role()->bits;
         }
         foreach ($this->decisions($driver, $actor, $scope, $subjects) as [, $decision]) {
-            $bits |= $decision->role->bits;
+            $bits |= $this->decisionBits($actor, $scope, $node->id, $decision, audit: true);
         }
+        $bits |= $this->breakGlassBits($actor, $scope, $node, audit: true);
 
         return new GrantSet(allowedBits: $bits);
     }
@@ -154,10 +170,16 @@ final class AccessResolver
         $subjects = $this->drivers->subjectsFor($driver, $actor, $scope);
         $roleBits = 0;
         foreach ($this->decisions($driver, $actor, $scope, $subjects) as [, $decision]) {
-            $roleBits |= $decision->role->bits;
+            $roleBits |= $this->decisionBits($actor, $scope, $drive->id, $decision, audit: true);
         }
         if ($subjects === [] || !$this->profilePolicy->featureEnabledForKey($drive->profile, 'grants')) {
-            return array_fill_keys(array_map(static fn (Node $node): string => Identity::stringify($node->id), $nodes), new GrantSet(allowedBits: $roleBits));
+            $sets = [];
+            foreach ($nodes as $node) {
+                $bgBits = $this->breakGlassBits($actor, $scope, $node, audit: true);
+                $sets[Identity::stringify($node->id)] = new GrantSet(allowedBits: $roleBits | $bgBits);
+            }
+
+            return $sets;
         }
 
         $parentIds = [];
@@ -198,7 +220,8 @@ final class AccessResolver
             $chain = $chains[$parentKey] ?? [];
             $sameDrive = $chain !== [] && Identity::stringify($chain[0]->drive_id) === Identity::stringify($node->drive_id);
             $bits = $this->bitsOf($byNode[Identity::stringify($node->id)] ?? [], subtreeOnly: false)
-                | ($node->inherit_grants && $sameDrive ? $inherited[$parentKey] : 0);
+                | ($node->inherit_grants && $sameDrive ? $inherited[$parentKey] : 0)
+                | $this->breakGlassBits($actor, $scope, $node, audit: true);
             $sets[Identity::stringify($node->id)] = new GrantSet(allowedBits: $bits | $roleBits);
         }
 
@@ -280,16 +303,48 @@ final class AccessResolver
                 originNodeId: $grant->node_id, inherited: $inherited, expiresAt: $grant->expires_at);
         }
         foreach ($this->decisions($driver, $actor, $scope, $subjects) as [$subject, $decision]) {
-            $bits |= $decision->role->bits;
-            $sources[] = new AccessSource(grantId: null, subject: $subject, role: $decision->role->key, roleVersion: $decision->role->version,
-                originNodeId: null, inherited: false, expiresAt: null);
+            $decisionBits = $this->decisionBits($actor, $scope, $node->id, $decision, audit: false);
+            $bits |= $decisionBits;
+            if ($decisionBits !== 0) {
+                $sources[] = new AccessSource(
+                    grantId: null,
+                    subject: $subject,
+                    role: $decision->role->key,
+                    roleVersion: $decision->role->version,
+                    originNodeId: null,
+                    inherited: false,
+                    expiresAt: $decision->expiresAt !== null ? Carbon::instance($decision->expiresAt) : null,
+                );
+            }
+        }
+        $baseAllowed = new GrantSet(allowedBits: $bits)->allows($ability);
+        $bgDecision = $this->resolveBreakGlass($actor, $scope, $node);
+        $bgAllowed = false;
+        if ($bgDecision !== null) {
+            $bgBits = $this->decisionBits($actor, $scope, $node->id, $bgDecision, audit: false);
+            $bits |= $bgBits;
+            if ($bgBits !== 0 && $bgDecision->expiresAt !== null) {
+                $bgAllowed = new GrantSet(allowedBits: $bgBits)->allows($ability);
+                $sources[] = new AccessSource(
+                    grantId: null,
+                    subject: $this->actorSubject($actor),
+                    role: $bgDecision->role->key,
+                    roleVersion: $bgDecision->role->version,
+                    originNodeId: $node->id,
+                    inherited: false,
+                    expiresAt: Carbon::instance($bgDecision->expiresAt),
+                );
+            }
         }
         $allowed = new GrantSet(allowedBits: $bits)->allows($ability);
+        $reason = $allowed
+            ? (!$baseAllowed && $bgAllowed ? AccessExplanation::REASON_BREAK_GLASS_READ_ONLY : AccessExplanation::REASON_ALLOW)
+            : AccessExplanation::REASON_NO_GRANT;
 
         return new AccessExplanation(
             allowed: $allowed,
             ability: $ability,
-            reason: $allowed ? AccessExplanation::REASON_ALLOW : AccessExplanation::REASON_NO_GRANT,
+            reason: $reason,
             sources: $sources,
             restrictions: [],
             boundaryNodeId: $applicable['boundary'],
@@ -548,5 +603,75 @@ final class AccessResolver
         }
 
         return $storage;
+    }
+
+    private function breakGlassBits(Authorizable $actor, AccessScope $scope, Node $node, bool $audit): int
+    {
+        $decision = $this->resolveBreakGlass($actor, $scope, $node);
+        if ($decision === null) {
+            return 0;
+        }
+
+        return $this->decisionBits($actor, $scope, $node->id, $decision, $audit);
+    }
+
+    private function resolveBreakGlass(Authorizable $actor, AccessScope $scope, Node $node): ?Decision
+    {
+        if ($this->breakGlass === null || $this->breakGlass instanceof NullBreakGlassPolicy) {
+            return null;
+        }
+
+        $snapshot = $this->nodeSnapshots?->facts($node);
+        $decision = $this->breakGlass->resolve($actor, $scope, $snapshot);
+        if ($decision === null) {
+            return null;
+        }
+
+        if (!$decision->readOnly || $decision->breakGlassReason === null || $decision->expiresAt === null) {
+            throw InvalidExtensionResult::reservedKey('break_glass_policy', 'write');
+        }
+
+        return $decision->isExpired() ? null : $decision;
+    }
+
+    private function decisionBits(Authorizable $actor, AccessScope $scope, int|string $nodeId, Decision $decision, bool $audit): int
+    {
+        $bits = $decision->effectiveBits();
+        if ($audit && $decision->readOnly && $bits !== 0 && $decision->expiresAt !== null && $decision->breakGlassReason !== null) {
+            $this->auditBreakGlass($actor, $scope, $nodeId, $decision->breakGlassReason, $decision->expiresAt);
+        }
+
+        return $bits;
+    }
+
+    private function auditBreakGlass(
+        Authorizable $actor,
+        AccessScope $scope,
+        int|string $nodeId,
+        string $reason,
+        DateTimeInterface $expiresAt,
+    ): void {
+        $event = new BreakGlassAccessed(
+            subject: $this->actorSubject($actor),
+            scope: $scope,
+            nodeId: $nodeId,
+            reason: $reason,
+            expiresAt: $expiresAt,
+            occurredAt: CarbonImmutable::now(),
+        );
+
+        $this->events?->dispatch($event);
+        $this->breakGlassAudit?->record($event);
+    }
+
+    private function actorSubject(Authorizable $actor): Subject
+    {
+        if ($actor instanceof Model) {
+            return Subject::ofModel($actor);
+        }
+
+        $ref = Actor::user($actor)->ref();
+
+        return new Subject(type: $ref->type ?? 'user', id: $ref->id ?? '0');
     }
 }

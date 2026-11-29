@@ -39,15 +39,16 @@ final class PurgeDrivesCommand extends Command
         $failed = false;
         $done = 0;
 
-        $drives = Tenancy::without(fn (): array => $config->model('drive')::query()
+        $drives = Tenancy::without(static fn (): array => $config->model('drive')::query()
             ->where('status', DriveStatus::Deleting->value)
             ->when($only !== [], static fn (Builder $query): Builder => $query->whereKey($only))
-            ->orderBy('id')->pluck('id')->all());
-        foreach ($drives as $id) {
-            $key = Identity::key($id);
+            ->orderBy('id')->get(['id', 'tenant_id'])->all());
+        foreach ($drives as $row) {
+            $key = Identity::key($row->id);
             if ($key === null) {
                 continue;
             }
+            $tenantKey = Identity::key($row->tenant_id);
             if ($dryRun) {
                 $nodes = Tenancy::without(fn (): int => $config->model('node')::query()->where('drive_id', $key)->count());
                 $this->line(sprintf('Drive %s: %d node%s would be purged.', Identity::stringify($key), $nodes, $nodes === 1 ? '' : 's'));
@@ -56,11 +57,11 @@ final class PurgeDrivesCommand extends Command
             }
             try {
                 if ($sync) {
-                    while (!$step->execute($key)) {
+                    while (!$step->execute($key, $tenantKey)) {
                         // One batch per turn; the purge converges.
                     }
                 } else {
-                    dispatch(new PurgeDriveJob($key));
+                    dispatch(new PurgeDriveJob($key, $tenantKey));
                 }
                 $done++;
             } catch (Throwable $exception) {

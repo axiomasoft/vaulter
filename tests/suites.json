@@ -114,9 +114,11 @@
             "packages/core/tests/Feature/NodeCommentFeatureOffTest.php",
             "packages/core/tests/Http/PreconditionsTest.php",
             "packages/core/tests/Idempotency/IdempotencyContractTest.php",
+            "packages/core/tests/Modules/TenantPluginActivationGateTest.php",
             "packages/core/tests/Operations/OperationRunnerContractTest.php",
             "packages/core/tests/Providers/BindingsRegistrarTest.php",
             "packages/core/tests/Providers/EventsRegistrarTest.php",
+            "packages/core/tests/Support/CheckedStreamFlushTest.php",
             "packages/core/tests/Support/TenantFootgunGuardTest.php"
           ]
         },
@@ -777,6 +779,7 @@
             "packages/media/tests/Cas/MutationContractsTest.php",
             "packages/media/tests/Cas/OrphanGraceConfigTest.php",
             "packages/media/tests/Cas/ReconcileBlobsOrphanCommandTest.php",
+            "packages/media/tests/Cas/S3ConditionalProbeAndGc217Test.php",
             "packages/media/tests/Cas/SweepPendingSerializableTest.php",
             "packages/media/tests/Doctor/BlobIntegrityCheckTest.php",
             "packages/media/tests/Doctor/BlobPinsCheckTest.php",
@@ -993,6 +996,7 @@
             "packages/drive/tests/Access/AccessAwareListingTest.php",
             "packages/drive/tests/Access/AccessModelV1Test.php",
             "packages/drive/tests/Access/AccessResolverTest.php",
+            "packages/drive/tests/Access/BreakGlassReadOnlyTest.php",
             "packages/drive/tests/Access/DatabaseDriverTest.php",
             "packages/drive/tests/Access/EffectivePermissionsChangedTest.php",
             "packages/drive/tests/Access/EvaluateManyEquivalenceTest.php",
@@ -1027,6 +1031,7 @@
             "packages/drive/tests/Drive/HasDrivesTest.php",
             "packages/drive/tests/Drive/MoveRenameTest.php",
             "packages/drive/tests/Drive/NodeStarPropertiesTest.php",
+            "packages/drive/tests/Drive/PurgeDriveLegalHoldForceRlsTest.php",
             "packages/drive/tests/Drive/QuotaLedgerTest.php",
             "packages/drive/tests/Drive/R07CommandActivityContractsTest.php",
             "packages/drive/tests/Drive/RecountDrivesTest.php",
@@ -1877,6 +1882,7 @@
           ],
           "files": [
             "packages/azguard/tests/Access/AzGuardDriverTest.php",
+            "packages/azguard/tests/Access/EnumeratingAzGuardDriverTest.php",
             "packages/azguard/tests/Access/PermissionDriverContractTest.php"
           ]
         },
