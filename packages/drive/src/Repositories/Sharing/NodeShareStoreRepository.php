@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Repositories\Sharing;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Packman\Attributes\Internal;
 use Vaulter\Drive\Access\Roles\Role;
@@ -134,7 +135,7 @@ final class NodeShareStoreRepository
 
         // The budget is the row's, not the copy the visitor resolved. A null
         // max_uses is unlimited; a cap that landed after resolve still applies.
-        $query->where(static function ($budget): void {
+        $query->where(static function (Builder $budget): void {
             $budget->whereNull('max_uses')->orWhereColumn('use_count', '<', 'max_uses');
         });
 
