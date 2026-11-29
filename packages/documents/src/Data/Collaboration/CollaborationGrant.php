@@ -23,5 +23,16 @@ final readonly class CollaborationGrant
         public string $protocol,
         public string $stateFormat,
         public int $notAfter,
+        public ?string $clientBuild = null,
     ) {}
+
+    /** Bind the authorized grant to a build already checked by the host. */
+    public function forClientBuild(string $clientBuild): self
+    {
+        return new self(
+            $this->nodeId, $this->driveId, $this->tenant, $this->principal, $this->mode,
+            $this->generation, $this->schemaVersion, $this->documentType, $this->protocol,
+            $this->stateFormat, $this->notAfter, $clientBuild,
+        );
+    }
 }

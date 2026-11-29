@@ -144,7 +144,7 @@ final readonly class DocumentOperations implements DriveExtension
     ) {}
 
     /** Issue a protocol-neutral session after the shared live access policy. */
-    public function collaborationSession(NodeSnapshot|string|int $document, ?int $clientSchemaVersion = null): CollaborationSession
+    public function collaborationSession(NodeSnapshot|string|int $document, ?int $clientSchemaVersion = null, ?string $clientBuild = null): CollaborationSession
     {
         [$decision, $node, $aggregate] = $this->collaborationPolicy->evaluateForSession($this->context, $document, $clientSchemaVersion);
         if ($decision->grant->mode === CollaborationMode::Write) {
@@ -155,7 +155,7 @@ final readonly class DocumentOperations implements DriveExtension
                 ));
             }
         }
-        $grant = $decision->grant;
+        $grant = $clientBuild === null ? $decision->grant : $decision->grant->forClientBuild($clientBuild);
         $driver = $this->kernel->extensions()->handler(CollaborationProtocolDriver::class, $grant->protocol);
         if ($driver->protocol() !== $grant->protocol) {
             throw new CollaborationProtocolContractException;

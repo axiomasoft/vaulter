@@ -20,12 +20,20 @@ use Vaulter\Drive\Http\Support\HttpResourceResolver;
 #[Internal]
 final readonly class CreateCollaborationSessionController
 {
+    /** Trusted request attribute set by a host compatibility gate after checking the build. */
+    public const string VERIFIED_CLIENT_BUILD = 'vaulter.collaboration.verified_client_build';
+
     public function __construct(private HttpResourceResolver $resolver, private HttpOperationContextFactory $contexts) {}
 
     public function __invoke(CreateCollaborationSessionRequest $request, string $node): JsonResponse
     {
         $drive = $this->contexts->forDrive($request, $this->resolver->driveOfNode($node));
-        $session = $drive->extension(DocumentOperations::class)->collaborationSession($node, $request->clientSchemaVersion());
+        $build = $request->attributes->get(self::VERIFIED_CLIENT_BUILD);
+        $session = $drive->extension(DocumentOperations::class)->collaborationSession(
+            $node,
+            $request->clientSchemaVersion(),
+            is_string($build) ? $build : null,
+        );
 
         return new CollaborationSessionResource($session)->response()->setStatusCode(201);
     }

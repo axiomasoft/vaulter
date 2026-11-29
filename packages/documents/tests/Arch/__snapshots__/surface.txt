@@ -212,6 +212,7 @@ Vaulter\Documents\Data\Collaboration\CollaborationAccessDecision api since 1.0 f
   public function __construct(Vaulter\Documents\Data\Collaboration\CollaborationGrant $grant, Vaulter\Drive\Enums\Access\Ability $ability, bool $driveActive = false)
 
 Vaulter\Documents\Data\Collaboration\CollaborationGrant api since 1.0 final readonly class
+  public ?string $clientBuild
   public string $documentType
   public string $driveId
   public int $generation
@@ -223,7 +224,8 @@ Vaulter\Documents\Data\Collaboration\CollaborationGrant api since 1.0 final read
   public int $schemaVersion
   public string $stateFormat
   public ?string $tenant
-  public function __construct(string $nodeId, string $driveId, ?string $tenant, Vaulter\ValueObjects\Access\ActorRef $principal, Vaulter\Documents\Data\Collaboration\CollaborationMode $mode, int $generation, int $schemaVersion, string $documentType, string $protocol, string $stateFormat, int $notAfter)
+  public function __construct(string $nodeId, string $driveId, ?string $tenant, Vaulter\ValueObjects\Access\ActorRef $principal, Vaulter\Documents\Data\Collaboration\CollaborationMode $mode, int $generation, int $schemaVersion, string $documentType, string $protocol, string $stateFormat, int $notAfter, ?string $clientBuild = null)
+  public function forClientBuild(string $clientBuild): self
 
 Vaulter\Documents\Data\Collaboration\CollaborationMode api since 1.0 enum: string
   case Read = 'read'
@@ -670,7 +672,7 @@ Vaulter\Documents\Operations\CommentOperations api since 1.0 final readonly clas
   public function resolve(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, Vaulter\Documents\Data\Snapshots\CommentSnapshot|int|string $comment, ?int $expectedVersion = null): Vaulter\Documents\Data\Snapshots\CommentSnapshot
 
 Vaulter\Documents\Operations\DocumentOperations api since 1.0 final readonly class implements Vaulter\Drive\Contracts\DriveExtension
-  public function collaborationSession(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $document, ?int $clientSchemaVersion = null): Vaulter\Documents\Data\Collaboration\CollaborationSession
+  public function collaborationSession(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $document, ?int $clientSchemaVersion = null, ?string $clientBuild = null): Vaulter\Documents\Data\Collaboration\CollaborationSession
   public function content(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $document, Vaulter\Documents\Data\Snapshots\DocumentRevisionSnapshot|int|null|string $revision = null): Vaulter\Documents\Data\Snapshots\DocumentSnapshot
   public function create(string $name, ?string $type = null, ?array $content = null, Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null, ?Vaulter\Drive\Data\CreateFolderOptions $options = null): Vaulter\Drive\Data\Snapshots\NodeSnapshot
   public function export(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $document, string $format, Vaulter\Documents\Data\Snapshots\DocumentRevisionSnapshot|int|null|string $revision = null): Vaulter\Documents\ValueObjects\DocumentExport
