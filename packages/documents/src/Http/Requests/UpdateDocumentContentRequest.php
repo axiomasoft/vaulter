@@ -6,6 +6,7 @@ namespace Vaulter\Documents\Http\Requests;
 
 use Illuminate\Support\Str;
 use Packman\Attributes\Internal;
+use Vaulter\Documents\Content\TipTap\BlockIdentity;
 use Vaulter\Http\Requests\VaulterFormRequest;
 
 /**
@@ -51,18 +52,66 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
             }
         }
 
-        // Insertions and removals can shift the remaining children to different indices.
-        if (is_array($node['content'] ?? null) && is_array($rawNode['content'] ?? null)
-            && array_keys($node['content']) === array_keys($rawNode['content'])) {
-            foreach ($node['content'] as $index => $child) {
-                $rawChild = $rawNode['content'][$index] ?? null;
-                if (is_array($child) && is_array($rawChild)) {
-                    $node['content'][$index] = $this->restoreTextWhitespace($child, $rawChild);
+        $children = $node['content'] ?? null;
+        $rawChildren = $rawNode['content'] ?? null;
+        if (!is_array($children) || !is_array($rawChildren)) {
+            return $node;
+        }
+
+        $blocks = $this->blocksById($children);
+        $rawBlocks = $this->blocksById($rawChildren);
+        $matchingKeys = array_keys($children) === array_keys($rawChildren);
+
+        foreach ($children as $index => $child) {
+            $blockId = $this->blockId($child);
+            if ($blockId !== null && array_key_exists($blockId, $rawBlocks)) {
+                $rawChild = $rawBlocks[$blockId];
+            } else {
+                // Keep positional matching for unkeyed children and in-place ID rewrites.
+                // A raw block whose ID survived is reserved for that block.
+                $rawChild = $rawChildren[$index] ?? null;
+                $rawBlockId = $this->blockId($rawChild);
+                if (!$matchingKeys || ($rawBlockId !== null && array_key_exists($rawBlockId, $blocks))) {
+                    continue;
                 }
+            }
+
+            if (is_array($child) && is_array($rawChild)) {
+                $node['content'][$index] = $this->restoreTextWhitespace($child, $rawChild);
             }
         }
 
         return $node;
+    }
+
+    /**
+     * @param  array<array-key, mixed>                        $children
+     * @return array<array-key, array<array-key, mixed>|null>
+     */
+    private function blocksById(array $children): array
+    {
+        $blocks = [];
+        foreach ($children as $child) {
+            if (!is_array($child)) {
+                continue;
+            }
+
+            $blockId = $this->blockId($child);
+            if ($blockId !== null) {
+                // Duplicate IDs cannot identify a single source block.
+                $blocks[$blockId] = array_key_exists($blockId, $blocks) ? null : $child;
+            }
+        }
+
+        return $blocks;
+    }
+
+    private function blockId(mixed $node): ?string
+    {
+        $attrs = is_array($node) ? ($node['attrs'] ?? null) : null;
+        $blockId = is_array($attrs) ? ($attrs[BlockIdentity::ATTR_KEY] ?? null) : null;
+
+        return is_string($blockId) && $blockId !== '' ? $blockId : null;
     }
 
     /**

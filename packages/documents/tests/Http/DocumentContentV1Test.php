@@ -214,6 +214,41 @@ it('preserves text whitespace and the block ID set by host middleware', function
         ->assertJsonPath('data.content.content.0.content', $runs);
 });
 
+it('preserves whitespace in identified blocks when host middleware removes an empty paragraph', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $this->app->instance('host.remove-trailing-empty-paragraph', new class
+    {
+        public function handle(Request $request, Closure $next): Response
+        {
+            $blocks = $request->json('content.content');
+            array_pop($blocks);
+            $request->merge(['content.content' => $blocks]);
+
+            return $next($request);
+        }
+    });
+    $this->app['router']->getRoutes()->getByName('vaulter.v1.documents.content.update')->middleware('host.remove-trailing-empty-paragraph');
+
+    $blocks = [
+        ['type' => 'paragraph', 'attrs' => ['blockId' => 'p42'], 'content' => [
+            ['type' => 'text', 'text' => '🧾 Срок оплаты — '],
+            ['type' => 'text', 'text' => '15', 'marks' => [['type' => 'bold']]],
+            ['type' => 'text', 'text' => ' рабочих дней.'],
+        ]],
+        ['type' => 'paragraph', 'attrs' => ['blockId' => 'p71'], 'content' => [
+            ['type' => 'text', 'text' => 'Также см. '],
+            ['type' => 'text', 'text' => 'приложение', 'marks' => [['type' => 'italic']]],
+            ['type' => 'text', 'text' => ' к договору.'],
+        ]],
+    ];
+    $content = ['type' => 'doc', 'content' => [...$blocks, ['type' => 'paragraph']]];
+    $path = 'data.content.content';
+
+    Docs::put($id, $content)->assertOk()->assertJsonPath($path, $blocks);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, $blocks);
+});
+
 it('keeps the surviving bold run unchanged when host middleware removes the first text run', function (): void {
     [, $id] = sharedDocument();
     $this->actingAs(AccessTestHelpers::user(1));
