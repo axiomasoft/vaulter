@@ -24,7 +24,7 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
 
         $content = $this->json('content');
         $body = json_decode($this->getContent(), associative: true);
-        if (is_array($content) && is_array($body['content'] ?? null)) {
+        if (is_array($content) && is_array($body) && is_array($body['content'] ?? null)) {
             $this->merge(['content' => $this->restoreTextWhitespace($content, $body['content'])]);
         }
     }
@@ -77,9 +77,11 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
             }
 
             if (is_array($child) && is_array($rawChild)) {
-                $node['content'][$index] = $this->restoreTextWhitespace($child, $rawChild);
+                $children[$index] = $this->restoreTextWhitespace($child, $rawChild);
             }
         }
+
+        $node['content'] = $children;
 
         return $node;
     }
