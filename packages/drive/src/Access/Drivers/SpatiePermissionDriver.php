@@ -233,6 +233,10 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
             return false;
         }
 
+        // hasPermissionTo() reloads these under the team withTeam() just selected.
+        // Put the caller's relations back, the same way subjectsForIn does, so a
+        // later host gate in this request does not keep the drive team's roles.
+        $relations = $actor->getRelations();
         $actor->unsetRelation('roles')->unsetRelation('permissions');
 
         try {
@@ -241,6 +245,8 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
             // An undefined permission name (PermissionDoesNotExist) or any spatie
             // lookup failure is "no grant", never a fatal into the resolver.
             return false;
+        } finally {
+            $actor->setRelations($relations);
         }
     }
 

@@ -69,6 +69,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/core/database/migrations/0001_01_01_000006_add_typed_request_hash_to_v_idempotency_keys_table.php",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/documents/config/vaulter-documents.php",
             "note": null,
             "owner": "documents",
@@ -133,6 +142,15 @@
         {
             "action": "keep",
             "file": "packages/documents/database/migrations/0001_01_01_000307_create_v_document_revision_sync_states_table.php",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
+            "file": "packages/documents/database/migrations/0001_01_01_000308_add_write_mode_to_v_document_revisions_table.php",
             "note": null,
             "owner": "documents",
             "package": "documents",
@@ -2442,6 +2460,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\Contracts\\",
             "surface": "Spi:Implement",
             "target_fqcn": "Vaulter\\Documents\\Contracts\\ManagedDocumentCodec"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Contracts/ReportsExportLoss.php",
+            "fqcn": "Vaulter\\Documents\\Contracts\\ReportsExportLoss",
+            "kind": "interface",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Documents\\Contracts\\ReportsExportLoss"
         },
         {
             "action": "keep",
@@ -14496,6 +14528,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Idempotency\\IdempotentWrite",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Idempotency\\IdempotentWrite"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Idempotency/LegacyRequestHash.php",
+            "fqcn": "Vaulter\\Idempotency\\LegacyRequestHash",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:prefix:Vaulter\\Idempotency\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Idempotency\\LegacyRequestHash"
         },
         {
             "action": "keep",

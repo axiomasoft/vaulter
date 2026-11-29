@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
@@ -162,6 +164,113 @@ it('refuses a PUT after another writer landed between the read and the write', f
         ->assertStatus(412)
         ->assertJsonPath('code', 'document_state_mismatch');
     expect(Granted::aggregate($node)->payload?->content['content'][0]['content'][0]['text'])->toBe('From another writer');
+});
+
+it('preserves JSON whitespace at formatting boundaries through a full PUT', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $path = 'data.content.content.0.content';
+    $runs = [
+        ['type' => 'text', 'text' => '🧾 Срок оплаты — '],
+        ['type' => 'text', 'text' => '15', 'marks' => [['type' => 'bold']]],
+        ['type' => 'text', 'text' => ' рабочих дней.'],
+        ['type' => 'text', 'text' => ' ', 'marks' => [['type' => 'italic']]],
+    ];
+    $content = Docs::doc();
+    $content['content'][0]['content'] = $runs;
+
+    Docs::put($id, $content)->assertOk()->assertJsonPath($path, $runs);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, $runs);
+});
+
+it('preserves text whitespace and the block ID set by host middleware', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $this->app->instance('host.rewrite-document-block-id', new class
+    {
+        public function handle(Request $request, Closure $next): Response
+        {
+            $request->merge(['content.content.0.attrs.blockId' => 'p71']);
+
+            return $next($request);
+        }
+    });
+    $this->app['router']->getRoutes()->getByName('vaulter.v1.documents.content.update')->middleware('host.rewrite-document-block-id');
+
+    $runs = [
+        ['type' => 'text', 'text' => 'A '],
+        ['type' => 'text', 'text' => '15', 'marks' => [['type' => 'bold']]],
+        ['type' => 'text', 'text' => ' B'],
+    ];
+    $content = Docs::doc();
+    $content['content'][0]['attrs'] = ['blockId' => 'p42'];
+    $content['content'][0]['content'] = $runs;
+
+    Docs::put($id, $content)->assertOk()
+        ->assertJsonPath('data.content.content.0.attrs.blockId', 'p71')
+        ->assertJsonPath('data.content.content.0.content', $runs);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()
+        ->assertJsonPath('data.content.content.0.attrs.blockId', 'p71')
+        ->assertJsonPath('data.content.content.0.content', $runs);
+});
+
+it('preserves whitespace in identified blocks when host middleware removes an empty paragraph', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $this->app->instance('host.remove-trailing-empty-paragraph', new class
+    {
+        public function handle(Request $request, Closure $next): Response
+        {
+            $blocks = $request->json('content.content');
+            array_pop($blocks);
+            $request->merge(['content.content' => $blocks]);
+
+            return $next($request);
+        }
+    });
+    $this->app['router']->getRoutes()->getByName('vaulter.v1.documents.content.update')->middleware('host.remove-trailing-empty-paragraph');
+
+    $blocks = [
+        ['type' => 'paragraph', 'attrs' => ['blockId' => 'p42'], 'content' => [
+            ['type' => 'text', 'text' => '🧾 Срок оплаты — '],
+            ['type' => 'text', 'text' => '15', 'marks' => [['type' => 'bold']]],
+            ['type' => 'text', 'text' => ' рабочих дней.'],
+        ]],
+        ['type' => 'paragraph', 'attrs' => ['blockId' => 'p71'], 'content' => [
+            ['type' => 'text', 'text' => 'Также см. '],
+            ['type' => 'text', 'text' => 'приложение', 'marks' => [['type' => 'italic']]],
+            ['type' => 'text', 'text' => ' к договору.'],
+        ]],
+    ];
+    $content = ['type' => 'doc', 'content' => [...$blocks, ['type' => 'paragraph']]];
+    $path = 'data.content.content';
+
+    Docs::put($id, $content)->assertOk()->assertJsonPath($path, $blocks);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, $blocks);
+});
+
+it('keeps the surviving bold run unchanged when host middleware removes the first text run', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $this->app->instance('host.remove-first-document-run', new class
+    {
+        public function handle(Request $request, Closure $next): Response
+        {
+            $runs = $request->json('content.content.0.content');
+            $request->merge(['content.content.0.content' => array_slice($runs, 1)]);
+
+            return $next($request);
+        }
+    });
+    $this->app['router']->getRoutes()->getByName('vaulter.v1.documents.content.update')->middleware('host.remove-first-document-run');
+
+    $bold = ['type' => 'text', 'text' => 'A', 'marks' => [['type' => 'bold']]];
+    $content = Docs::doc();
+    $content['content'][0]['content'] = [['type' => 'text', 'text' => 'A '], $bold];
+    $path = 'data.content.content.0.content';
+
+    Docs::put($id, $content)->assertOk()->assertJsonPath($path, [$bold]);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, [$bold]);
 });
 
 it('lets a previewer read the content and refuses its write before any tag is compared', function (): void {

@@ -2941,6 +2941,32 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "method:markdownlosesblockstructure": {
+                    "kind": "method",
+                    "name": "markdownLosesBlockStructure",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "content",
+                            "type": "Vaulter\\Documents\\Content\\TipTap\\TipTapContent",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "method:tohtml": {
                     "kind": "method",
                     "name": "toHtml",
@@ -4178,6 +4204,64 @@
                 }
             }
         },
+        "Vaulter\\Documents\\Contracts\\ReportsExportLoss": {
+            "kind": "interface",
+            "surface": "Spi:Implement",
+            "since": "1.0",
+            "modifiers": {
+                "abstract": false,
+                "final": false,
+                "readonly": false
+            },
+            "backing": null,
+            "extends": [],
+            "implements": [],
+            "traits": [],
+            "adaptations": [],
+            "attributes": [
+                "Packman\\Attributes\\Spi(\\Packman\\Attributes\\SpiKind::Implement)"
+            ],
+            "deprecated": false,
+            "doc_internal": false,
+            "doc": [],
+            "members": {
+                "method:islossy": {
+                    "kind": "method",
+                    "name": "isLossy",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": true,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "content",
+                            "type": "Vaulter\\Documents\\Contracts\\DocumentContent",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "type",
+                            "type": "Vaulter\\Documents\\Contracts\\DocumentType",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                }
+            }
+        },
         "Vaulter\\Documents\\Contracts\\RequiresCommandWrite": {
             "kind": "interface",
             "surface": "Spi:Implement",
@@ -4750,9 +4834,63 @@
                             "by_ref": false,
                             "promoted": true,
                             "attributes": []
+                        },
+                        {
+                            "name": "clientBuild",
+                            "type": "null|string",
+                            "default": "null",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": true,
+                            "attributes": []
                         }
                     ],
                     "return": null,
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:forclientbuild": {
+                    "kind": "method",
+                    "name": "forClientBuild",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "clientBuild",
+                            "type": "string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Documents\\Data\\Collaboration\\CollaborationGrant",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "property:clientBuild": {
+                    "kind": "property",
+                    "name": "clientBuild",
+                    "visibility": "public",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": true,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "null|string",
+                    "default": null,
+                    "hooks": [],
                     "attributes": [],
                     "deprecated": false,
                     "doc_internal": false,
@@ -12726,7 +12864,8 @@
             "backing": null,
             "extends": [],
             "implements": [
-                "Vaulter\\Documents\\Contracts\\DocumentExporter"
+                "Vaulter\\Documents\\Contracts\\DocumentExporter",
+                "Vaulter\\Documents\\Contracts\\ReportsExportLoss"
             ],
             "traits": [],
             "adaptations": [],
@@ -12841,6 +12980,41 @@
                     "by_ref": false,
                     "params": [],
                     "return": "string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:islossy": {
+                    "kind": "method",
+                    "name": "isLossy",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "content",
+                            "type": "Vaulter\\Documents\\Contracts\\DocumentContent",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "type",
+                            "type": "Vaulter\\Documents\\Contracts\\DocumentType",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "bool",
                     "attributes": [],
                     "deprecated": false,
                     "doc_internal": false,
@@ -13218,6 +13392,15 @@
                         {
                             "name": "clientSchemaVersion",
                             "type": "int|null",
+                            "default": "null",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "clientBuild",
+                            "type": "null|string",
                             "default": "null",
                             "variadic": false,
                             "by_ref": false,

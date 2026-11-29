@@ -660,6 +660,24 @@
           "files": [
             "tests/Integration/IdStrategy/Uuid7/DriveMigrationsUuid7Test.php"
           ]
+        },
+        {
+          "key": "FilamentAzGuardTestCase+RefreshDatabase",
+          "fingerprint": "e7a9c4b18d02",
+          "lifecycle": "refresh",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql",
+            "mysql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "tests/Integration/Authorization/FilamentAzGuardTenantTest.php"
+          ]
         }
       ]
     },

@@ -33,6 +33,7 @@ use Vaulter\Http\Middleware\VaulterThrottledRouteMap;
 use Vaulter\Idempotency\IdempotencyClaim;
 use Vaulter\Idempotency\IdempotencyOutcome;
 use Vaulter\Idempotency\IdempotencyStore;
+use Vaulter\Idempotency\LegacyRequestHash;
 use Vaulter\Kernel;
 use Vaulter\Modules\ModuleBindings;
 use Vaulter\Observability\NullMetricsRecorder;
@@ -112,6 +113,7 @@ final class BindingsRegistrar implements ModuleBindings
         $app->scoped(OperationClaim::class, IdempotencyClaim::class);
         $app->scoped(IdempotencyOutcome::class);
         $app->scoped(IdempotencyStore::class);
+        $app->scoped(LegacyRequestHash::class);
         $app->scoped(WriteScope::class);
         $app->scoped(IdStrategyResolver::class);
 

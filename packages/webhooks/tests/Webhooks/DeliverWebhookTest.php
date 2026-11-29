@@ -36,8 +36,7 @@ use Vaulter\Webhooks\WebhookSigner;
  */
 function runDeliver(WebhookDelivery $delivery): void
 {
-    new DeliverWebhook(deliveryId: (string) $delivery->getKey())
-        ->handle(signer: app(WebhookSigner::class), urlGuard: app(OutboundUrlGuard::class), webhooksConfig: app(WebhooksOptions::class), database: app(VaulterDatabase::class));
+    WebhookTestHelpers::deliver($delivery);
 }
 
 // ─────────────── 2xx — delivered, signed, endpoint touched ───────────────
@@ -102,6 +101,48 @@ it('signs with the per-endpoint secret and binds id and timestamp (replay-resist
 
         return $valid && $replayBroken && $idBroken;
     });
+});
+
+it('does not post a queued job that starts during the backoff', function (): void {
+    Http::fake(['https://hooks.test/*' => Http::response('boom', 500)]);
+    $delivery = WebhookTestHelpers::delivery(WebhookTestHelpers::endpoint());
+    runDeliver($delivery);
+
+    new DeliverWebhook(deliveryId: (string) $delivery->getKey())
+        ->handle(signer: app(WebhookSigner::class), urlGuard: app(OutboundUrlGuard::class), webhooksConfig: app(WebhooksOptions::class), database: app(VaulterDatabase::class));
+
+    expect($delivery->refresh()->attempts)->toBe(1);
+    Http::assertSentCount(1);
+});
+
+it('runs a delivery queued before retry reservations existed', function (): void {
+    Http::fake(['https://hooks.test/*' => Http::response('', 200)]);
+    $delivery = WebhookTestHelpers::delivery(WebhookTestHelpers::endpoint());
+    $job = (new ReflectionClass(DeliverWebhook::class))->newInstanceWithoutConstructor();
+    $job->__unserialize(["\0".DeliverWebhook::class."\0deliveryId" => (string) $delivery->getKey()]);
+    app()->call([$job, 'handle']);
+
+    expect($delivery->refresh()->status)->toBe('delivered');
+    Http::assertSentCount(1);
+});
+
+it('lets the retry sweep job claim its window only once even when the next backoff has the same timestamp', function (): void {
+    Bus::fake();
+    Http::fake(['https://hooks.test/*' => Http::response('', 500)]);
+    config()->set('vaulter-webhooks.retry_claim_seconds', 60);
+    config()->set('vaulter-webhooks.retry_schedule', [60, 60, 60]);
+    config()->set('vaulter-webhooks.retry_jitter', 0);
+    $this->freezeTime();
+    $delivery = WebhookTestHelpers::delivery(WebhookTestHelpers::endpoint(), [
+        'status' => 'failed', 'attempts' => 1, 'next_retry_at' => now(),
+    ]);
+    expect(app(WebhookRetryDispatcher::class)->redispatchDue())->toBe(1);
+    $job = Bus::dispatched(DeliverWebhook::class)->sole();
+    app()->call([$job, 'handle']);
+    app()->call([$job, 'handle']);
+
+    expect($delivery->refresh()->attempts)->toBe(2);
+    Http::assertSentCount(1);
 });
 
 // ─────────────── non-2xx — failed, attempts++, backoff ───────────────
@@ -172,6 +213,7 @@ it('uses the configured retry schedule for next_retry_at', function (): void {
         expect($delivery->refresh()->next_retry_at->format('Y-m-d H:i:s'))
             ->toBe(now()->addSeconds(10)->format('Y-m-d H:i:s'));
 
+        $this->travelTo($delivery->refresh()->next_retry_at);
         runDeliver($delivery);
 
         // Attempt #2 uses schedule[1] = 30s.
@@ -194,9 +236,11 @@ it('parks the delivery dead after the last scheduled retry and extends the endpo
     runDeliver($delivery);
     expect($delivery->refresh()->status)->toBe('failed');
 
+    $this->travelTo($delivery->next_retry_at);
     runDeliver($delivery);
     expect($delivery->refresh()->status)->toBe('failed');
 
+    $this->travelTo($delivery->next_retry_at);
     runDeliver($delivery);
 
     $delivery->refresh();
@@ -279,7 +323,7 @@ it('keeps an active attempt out of the retry sweep and recovers an expired worke
 
     $this->travel(61)->seconds();
     expect(app(WebhookRetryDispatcher::class)->redispatchDue())->toBe(1);
-    runDeliver($delivery);
+    app()->call([Bus::dispatched(DeliverWebhook::class)->sole(), 'handle']);
 
     expect($delivery->refresh()->status)->toBe('delivered')
         ->and($delivery->attempts)->toBe(1)

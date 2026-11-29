@@ -632,7 +632,7 @@ renders one checkpoint instead of the working state.
 **Gate:** `download` and content egress. **Response:** the exporter's bytes as an attachment
 (`Content-Disposition`, `X-Content-Type-Options: nosniff`,
 `Content-Security-Policy: sandbox; default-src 'none'`, `Cache-Control: private, no-store`,
-`Content-Length`); `X-Vaulter-Export-Lossy: 1` marks content its type could only read in part.
+`Content-Length`); `X-Vaulter-Export-Lossy: 1` signals a partial read or a loss reported by the exporter.
 A format the type has no exporter for is `422 unknown_export_format` with `meta.allowed`. See
 [Export](/guides/export).
 

@@ -129,11 +129,12 @@ export function useNodes(
 
   async function loadMore(): Promise<Node[]> {
     const next = cursor.value?.next_cursor
-    if (next == null || moreInFlight) {
+    // A refresh already in flight still holds the previous cursor. Sharing its listSeq would
+    // append that old page after the new first page lands.
+    if (next == null || moreInFlight || inflight > 0) {
       return nodes.value
     }
-    // A reload that starts meanwhile bumps `listSeq`, which makes this page history; a reload
-    // already in flight is not cancelled by it.
+    // A reload that starts meanwhile bumps `listSeq`, which makes this page history.
     const seq = listSeq
     const startedAt = clock
     moreInFlight = true

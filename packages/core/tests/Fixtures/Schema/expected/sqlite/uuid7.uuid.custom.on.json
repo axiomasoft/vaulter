@@ -1111,6 +1111,14 @@
                     "default": null,
                     "pk": 0,
                     "hidden": 0
+                },
+                {
+                    "name": "write_mode",
+                    "type": "VARCHAR(16)",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
                 }
             ],
             "indexes": {
@@ -1244,7 +1252,7 @@
                     "match": "NONE"
                 }
             },
-            "create_sql": "CREATE TABLE \"custom_document_revisions\" (\"id\" varchar not null, \"tenant_id\" varchar, \"document_id\" varchar not null, \"number\" integer not null, \"type\" varchar not null, \"collab_epoch\" BIGINT CHECK(typeof(collab_epoch) = 'integer' AND collab_epoch >= 0) not null default '0', \"schema_version\" INTEGER CONSTRAINT custom_document_revisions_schema_version_positive CHECK(typeof(schema_version) = 'integer' AND schema_version >= 1) not null, \"state_version\" BIGINT CHECK(typeof(state_version) = 'integer' AND state_version >= 0) not null default '0', \"label\" varchar, \"is_autosave\" tinyint(1) not null default '0', \"keep_forever\" tinyint(1) not null default '0', \"status\" varchar not null default 'committed', \"restored_from_revision_id\" varchar, \"created_by\" varchar, \"created_at\" datetime, foreign key(\"document_id\") references \"custom_documents\"(\"id\") on delete cascade, foreign key(\"restored_from_revision_id\") references \"custom_document_revisions\"(\"id\") on delete set null, primary key (\"id\"))"
+            "create_sql": "CREATE TABLE \"custom_document_revisions\" (\"id\" varchar not null, \"tenant_id\" varchar, \"document_id\" varchar not null, \"number\" integer not null, \"type\" varchar not null, \"collab_epoch\" BIGINT CHECK(typeof(collab_epoch) = 'integer' AND collab_epoch >= 0) not null default '0', \"schema_version\" INTEGER CONSTRAINT custom_document_revisions_schema_version_positive CHECK(typeof(schema_version) = 'integer' AND schema_version >= 1) not null, \"state_version\" BIGINT CHECK(typeof(state_version) = 'integer' AND state_version >= 0) not null default '0', \"label\" varchar, \"is_autosave\" tinyint(1) not null default '0', \"keep_forever\" tinyint(1) not null default '0', \"status\" varchar not null default 'committed', \"restored_from_revision_id\" varchar, \"created_by\" varchar, \"created_at\" datetime, \"write_mode\" VARCHAR(16) CHECK(write_mode IN ('snapshot', 'journal')), foreign key(\"document_id\") references \"custom_documents\"(\"id\") on delete cascade, foreign key(\"restored_from_revision_id\") references \"custom_document_revisions\"(\"id\") on delete set null, primary key (\"id\"))"
         },
         "custom_document_sync_states": {
             "columns": [
@@ -3109,6 +3117,14 @@
                     "default": null,
                     "pk": 0,
                     "hidden": 0
+                },
+                {
+                    "name": "request_hash_v2",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
                 }
             ],
             "indexes": {
@@ -3153,7 +3169,7 @@
                 }
             },
             "foreign_keys": [],
-            "create_sql": "CREATE TABLE \"custom_idempotency_keys\" (\"id\" varchar not null, \"scope_digest\" varchar not null, \"tenant_kind\" varchar not null, \"tenant_id\" varchar, \"scope_kind\" varchar not null, \"scope_id\" varchar not null, \"actor_kind\" varchar not null, \"actor_id\" varchar, \"operation\" varchar not null, \"idempotency_key\" varchar not null, \"request_hash\" varchar not null, \"status\" varchar not null, \"receipt_kind\" varchar, \"codec_version\" integer, \"receipt_body\" text, \"http_code\" integer, \"receipt_headers\" text, \"resource_kind\" varchar, \"resource_id\" varchar, \"auth_scope_kind\" varchar, \"auth_scope_id\" varchar, \"created_at\" datetime not null, \"completed_at\" datetime, \"expires_at\" datetime not null, primary key (\"id\"))"
+            "create_sql": "CREATE TABLE \"custom_idempotency_keys\" (\"id\" varchar not null, \"scope_digest\" varchar not null, \"tenant_kind\" varchar not null, \"tenant_id\" varchar, \"scope_kind\" varchar not null, \"scope_id\" varchar not null, \"actor_kind\" varchar not null, \"actor_id\" varchar, \"operation\" varchar not null, \"idempotency_key\" varchar not null, \"request_hash\" varchar not null, \"status\" varchar not null, \"receipt_kind\" varchar, \"codec_version\" integer, \"receipt_body\" text, \"http_code\" integer, \"receipt_headers\" text, \"resource_kind\" varchar, \"resource_id\" varchar, \"auth_scope_kind\" varchar, \"auth_scope_id\" varchar, \"created_at\" datetime not null, \"completed_at\" datetime, \"expires_at\" datetime not null, \"request_hash_v2\" varchar, primary key (\"id\"))"
         },
         "custom_node_comments": {
             "columns": [

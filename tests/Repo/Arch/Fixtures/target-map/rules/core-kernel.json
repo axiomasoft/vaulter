@@ -1676,6 +1676,14 @@
             "why": "architecture#persistence + O-06: PostgreSQL autovacuum tuning for v_outbox and v_outbox_deliveries owned by core"
         },
         {
+            "match": "file",
+            "value": "packages/core/database/migrations/0001_01_01_000006_add_typed_request_hash_to_v_idempotency_keys_table.php",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "ADR-0029: core owns request fingerprints and the idempotency receipt schema"
+        },
+        {
             "match": "fqcn",
             "value": "Vaulter\\Contracts\\Routing\\RouteLabelSource",
             "owner": "core",

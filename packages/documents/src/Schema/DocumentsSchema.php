@@ -72,6 +72,36 @@ final class DocumentsSchema implements ModuleSchema
         $this->afterCreate(entity: $entity);
     }
 
+    public function addRevisionWriteMode(): void
+    {
+        $schema = $this->helpers->schemaConnection();
+        $name = $this->helpers->table('document_revisions');
+        if ($schema->hasColumn($name, 'write_mode')) {
+            return;
+        }
+
+        // Omit the default so older checkpoints stay NULL. MariaDB rejects a NULL modifier after an inline CHECK.
+        $connection = $this->helpers->dbConnection();
+        $grammar = $connection->getQueryGrammar();
+        $connection->statement(sprintf('ALTER TABLE %s ADD COLUMN %s %s', $grammar->wrapTable($name), $grammar->wrap('write_mode'), $this->writeModeDefinition()));
+    }
+
+    private function writeModeDefinition(): string
+    {
+        $check = $this->driver() === 'mysql'
+            ? "CAST(write_mode AS BINARY) IN (_binary'snapshot', _binary'journal')"
+            : "write_mode IN ('snapshot', 'journal')";
+
+        return "VARCHAR(16) CHECK({$check})";
+    }
+
+    public function dropRevisionWriteMode(): void
+    {
+        $this->helpers->schemaConnection()->table($this->helpers->table('document_revisions'), static function (Blueprint $table): void {
+            $table->dropColumn('write_mode');
+        });
+    }
+
     public function drop(string $entity): void
     {
         // A document and its revisions reference each other (head FK one way, owner FK the other), so the head FK goes
@@ -174,8 +204,7 @@ final class DocumentsSchema implements ModuleSchema
 
         $table->string('type', 64);
         $this->defineSchemaVersion($table);
-        $mode = $this->driver() === 'mysql' ? 'CAST(write_mode AS BINARY)' : 'write_mode';
-        $table->rawColumn('write_mode', "VARCHAR(16) CHECK({$mode} IN ('snapshot', 'journal'))")->default('snapshot');
+        $table->rawColumn('write_mode', $this->writeModeDefinition())->default('snapshot');
         $ids->reference(table: $table, column: 'current_revision_id', nullable: true);
         // Monotonic: pruning old checkpoints never hands a number out twice.
         $table->integer('revision_count')->default(0);
@@ -368,6 +397,7 @@ final class DocumentsSchema implements ModuleSchema
     {
         if ($entity === 'document_revisions') {
             $this->helpers->addHeadForeignKey(aggregate: 'documents', revisions: 'document_revisions', owner: 'document_id');
+            $this->addRevisionWriteMode();
         }
 
         $connection = $this->helpers->dbConnection();

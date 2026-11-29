@@ -27,6 +27,7 @@ CREATE TABLE v_idempotency_keys (
     created_at timestamp(0) without time zone NOT NULL,
     completed_at timestamp(0) without time zone,
     expires_at timestamp(0) without time zone NOT NULL,
+    request_hash_v2 character(64),
     CONSTRAINT v_idempotency_keys_pkey PRIMARY KEY (id),
     CONSTRAINT v_idempotency_keys_scope_unique UNIQUE (scope_digest)
 );

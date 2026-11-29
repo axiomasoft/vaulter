@@ -17,10 +17,8 @@ use Packman\Attributes\Api;
  * own. A checkpoint is identified by `sourceRevisionId` and its own `sourceStateVersion`;
  * the epoch then only tells which room generation was current when it was rendered.
  *
- * `lossy` is true when the stored content could not be read whole — a document written
- * by a newer schema, or content its type reads only partly — so the bytes are what the
- * type could read, not necessarily everything that is stored. A host should not cache
- * or archive such a render as the document's export.
+ * `lossy` is true for a partial read or a loss the exporter reports while rendering.
+ * A host should not archive such a render as a faithful copy of the document.
  */
 #[Api]
 final readonly class DocumentExport

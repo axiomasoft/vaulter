@@ -74,6 +74,7 @@ final class DeliverWebhook implements ShouldQueue
 
     public function __construct(
         private readonly string $deliveryId,
+        private readonly ?string $reservationToken = null,
     ) {}
 
     public function handle(WebhookSigner $signer, OutboundUrlGuard $urlGuard, WebhooksOptions $webhooksConfig, VaulterDatabase $database): void
@@ -479,11 +480,19 @@ final class DeliverWebhook implements ShouldQueue
         // Leave room for DNS/transport setup and settlement beyond the HTTP limit.
         $until = now()->addSeconds(max($this->webhooksConfig->retryClaimSeconds(), $this->webhooksConfig->timeout() + 30));
 
+        // Jobs serialized before reservations were added carry only the delivery ID.
+        $reservation = $this->reservationToken ?? null;
         $claimed = $delivery->newQuery()
             ->whereKey($delivery->getKey())
             ->whereIn('status', ['pending', 'failed'])
             ->where('attempts', $delivery->attempts)
             ->where(static fn (Builder $query): Builder => $query->whereNull('claim_until')->orWhere('claim_until', '<=', now()))
+            ->where(static function (Builder $query) use ($reservation): void {
+                $query->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now());
+                if ($reservation !== null) {
+                    $query->orWhere('claim_token', $reservation);
+                }
+            })
             ->update(['claim_token' => $token, 'claim_until' => $until]);
 
         if ($claimed !== 1) {

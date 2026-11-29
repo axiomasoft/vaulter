@@ -61,6 +61,11 @@ key derived from the application key: a body may carry a secret (a share passwor
 must not let a reader of the receipts table test guesses of it without that key. Rotating the application key
 turns a retry within the TTL into `idempotency_key_reused`.
 
+A migrated worker preserves JSON object and array types. It stores this fingerprint in `request_hash_v2` and
+continues to write the original `request_hash` for older workers. A receipt written before the migration or by
+an older worker during rollout has a null `request_hash_v2` and uses its original comparison until it expires.
+Apply the additive migration before deploying new workers. Old workers retain their original replay rules.
+
 **7. Retention.** A receipt lives `vaulter.idempotency.ttl_seconds` (24 hours); for replay. For the following seven days, a retry returns `410 idempotency_key_expired`.
 `vaulter:idempotency:prune` (scheduled daily) clears the stored response at active expiry and deletes the tombstone after seven more days.
 

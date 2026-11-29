@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Enums\Documents\DocumentWriteMode;
+use Vaulter\Documents\Models\Revisions\DocumentRevision;
 use Vaulter\Documents\Tests\Fixtures\Collaboration\AcmeDriver;
 use Vaulter\Documents\Tests\Fixtures\Collaboration\WithAcme;
 use Vaulter\Documents\Tests\Fixtures\GrantedDocuments as Granted;
@@ -48,6 +50,34 @@ it('issues a neutral opaque session without the commercial module and never cach
         ->assertJsonPath('retryable', 'never');
     $this->postJson($url)->assertCreated()->assertJsonPath('data.generation', $after->collab_epoch);
     expect(Granted::aggregate($node)->state_version)->toBe($after->state_version);
+});
+
+it('restores the write mode of each checkpoint even when both bindings have empty state', function (): void {
+    $node = Granted::document(type: 'acme/ot');
+    $id = (string) $node->getKey();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $base = Docs::url('documents/'.$id);
+    $snapshot = Granted::aggregate($node)->current_revision_id;
+    $this->postJson($base.'/collaboration/session')->assertCreated();
+    $journal = $this->postJson($base.'/revisions', ['label' => 'journal'])->assertCreated()->json('data.id');
+
+    $this->postJson($base.'/revisions/'.$snapshot.'/restore', [], ['If-Match' => Docs::etag($id)])->assertOk();
+    Docs::put($id, ['columns' => []], Docs::etag($id))->assertOk();
+    $this->postJson($base.'/revisions/'.$journal.'/restore', [], ['If-Match' => Docs::etag($id)])->assertOk();
+    Docs::put($id, ['columns' => []], Docs::etag($id))->assertConflict()->assertJsonPath('code', 'document_command_required');
+});
+
+it('preserves journal writes when restoring a bound checkpoint saved by an older writer', function (): void {
+    $node = Granted::document(type: 'acme/ot');
+    $id = (string) $node->getKey();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $base = Docs::url('documents/'.$id);
+    $snapshot = Granted::aggregate($node)->current_revision_id;
+    app(VaulterDatabase::class)->write(fn () => DocumentRevision::query()->whereKey($snapshot)->update(['write_mode' => null]));
+
+    $this->postJson($base.'/collaboration/session')->assertCreated();
+    $this->postJson($base.'/revisions/'.$snapshot.'/restore', [], ['If-Match' => Docs::etag($id)])->assertOk();
+    Docs::put($id, ['columns' => []], Docs::etag($id))->assertConflict()->assertJsonPath('code', 'document_command_required');
 });
 
 it('narrows readers and mismatching client schemas without changing the stored schema', function (?int $schema, string $role): void {

@@ -212,7 +212,7 @@ describe('VaulterDocumentNode', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('autosaves with the loaded ETag and reports a lost race (412) through the conflict slot and event', async () => {
+  it('autosaves with the loaded ETag and keeps the local draft when a 412 refreshes the head', async () => {
     const { client, update, contentFn } = docClient()
     const stale = new VaulterApiError({ status: 412, code: 'document_state_mismatch', title: 'Document changed' })
     update.mockRejectedValueOnce(stale)
@@ -222,7 +222,12 @@ describe('VaulterDocumentNode', () => {
     const presentation = makePresentation({ key: 'vaulter/tiptap', documentType: 'richtext', handler: null })
     const wrapper = mount(VaulterDocumentNode, {
       props: { node: makeDocument({ id: '20', presentation }), debounceMs: 0 },
-      slots: { default: `<template #default="{ setContent }"><button class="type" @click="setContent({ type: 'doc', mine: true })">x</button></template>` },
+      slots: {
+        default: `<template #default="{ content, setContent }">
+          <button class="type" @click="setContent({ type: 'doc', mine: true })">x</button>
+          <output class="draft">{{ JSON.stringify(content) }}</output>
+        </template>`,
+      },
       ...withClient(client),
     })
     await flushAll()
@@ -232,6 +237,9 @@ describe('VaulterDocumentNode', () => {
     await flushAll()
 
     expect(update).toHaveBeenCalledWith('20', { type: 'doc', mine: true }, { etag: '"20.0.1"' })
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(contentFn).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('.draft').text()).toBe(JSON.stringify({ type: 'doc', mine: true }))
     expect(wrapper.get('.vaulter-document-node__conflict').text()).toContain('Someone saved this document first')
     expect(wrapper.find('.vaulter-document-node__error').exists()).toBe(false)
   })

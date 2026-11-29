@@ -67,7 +67,7 @@ final readonly class IdempotencyClaim implements OperationClaim
 
         $receipt = $this->store->claim($tuple, $digest, $requestHash, $this->ttl());
         if ($receipt !== null) {
-            return $this->replay($operation, $idempotency, $receipt, $tuple, $requestHash);
+            return $this->replay($operation, $idempotency, $receipt, $tuple);
         }
 
         try {
@@ -111,7 +111,7 @@ final readonly class IdempotencyClaim implements OperationClaim
     /**
      * @param array<string, string|null> $tuple
      */
-    private function replay(Operation $operation, IdempotentWrite $idempotency, StoredReceipt $receipt, array $tuple, string $requestHash): mixed
+    private function replay(Operation $operation, IdempotentWrite $idempotency, StoredReceipt $receipt, array $tuple): mixed
     {
         // The digest is the same; a different stored tuple is a hash collision, and is refused like a reused key.
         foreach (StoredReceipt::TUPLE as $field) {
@@ -119,8 +119,7 @@ final readonly class IdempotencyClaim implements OperationClaim
                 throw IdempotencyKeyReusedException::forOperation($operation->spec->name);
             }
         }
-        if (base64_decode($receipt->idempotencyKey, true) !== $tuple['idempotency_key']
-            || !hash_equals($receipt->requestHash, $requestHash)) {
+        if (base64_decode($receipt->idempotencyKey, true) !== $tuple['idempotency_key']) {
             throw IdempotencyKeyReusedException::forOperation($operation->spec->name);
         }
 

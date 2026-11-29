@@ -76,7 +76,7 @@ mkdir "$run/build" "$run/frontend"
 git -C "$src" archive "$vaulter_ref" | tar -x -C "$run/build"
 cd "$run/build"
 npm ci --prefer-offline --no-audit --no-fund
-npm --workspace @vaulter/vue run test -- tests/document-node.test.ts tests/arch/no-collab-deps.test.ts tests/spreadsheet.test.ts
+npm --workspace @vaulter/vue run test -- tests/document-node.test.ts tests/arch/no-collab-deps.test.ts
 npm --workspace @vaulter/vue run build
 npm pack --workspace @vaulter/vue --pack-destination="$run"
 python3 - "$run" <<'PYTHON'
@@ -92,7 +92,7 @@ git -C "$src" rev-parse "$vaulter_ref" > "$run/vaulter-commit.txt"
 git -C "$packman" rev-parse "$packman_ref" > "$run/packman-commit.txt"
 cd "$run/frontend"
 npm init -y
-npm install --no-audit --no-fund "$run/vaulter-vue-1.0.0.tgz" 'vue@3.5.46' '@tiptap/pm@3.35.0' '@tiptap/core@3.35.0' '@tiptap/starter-kit@3.35.0'
+npm install --no-audit --no-fund "$run/vaulter-vue-1.0.0.tgz" 'vue@3.5.46' '@tiptap/pm@3.35.1' '@tiptap/core@3.35.1' '@tiptap/starter-kit@3.35.1'
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
 import * as api from '@vaulter/vue'

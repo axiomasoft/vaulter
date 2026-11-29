@@ -11,10 +11,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route;
 use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Internal;
+use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 use Vaulter\Http\Support\Preconditions;
 use Vaulter\Idempotency\IdempotencyDigest;
 use Vaulter\Idempotency\IdempotencyOutcome;
+use Vaulter\Idempotency\LegacyRequestHash;
 
 /**
  * Reads `Idempotency-Key` on the routes of operations that declare idempotency (docs/adr/0029-idempotency.md; alias
@@ -45,21 +47,25 @@ final readonly class ReadIdempotencyKey
     /** The optional precondition on a second resource of the request (the destination folder of a move). */
     private const string DESTINATION_IF_MATCH = 'X-Vaulter-Destination-If-Match';
 
-    public function __construct(private IdempotencyOutcome $outcome, private Encrypter $encrypter) {}
+    public function __construct(private IdempotencyOutcome $outcome, private Encrypter $encrypter, private LegacyRequestHash $legacyHash) {}
 
     /** @param Closure(Request): mixed $next */
     public function handle(Request $request, Closure $next): Response
     {
         $values = $request->headers->all(strtolower(self::HEADER));
-        if ($values !== []) {
-            $this->outcome->reset();
-            $request->attributes->set(self::KEY_ATTRIBUTE, self::parse($values));
-            $request->attributes->set(self::FINGERPRINT_ATTRIBUTE, $this->fingerprint($request));
+        if ($values === []) {
+            /** @var Response */
+            return $next($request);
         }
 
+        $this->outcome->reset();
+        $request->attributes->set(self::KEY_ATTRIBUTE, self::parse($values));
+        [$current, $legacy] = $this->fingerprints($request);
+        $request->attributes->set(self::FINGERPRINT_ATTRIBUTE, $current);
+
         /** @var Response $response */
-        $response = $next($request);
-        if ($values !== [] && $this->outcome->replayed()) {
+        $response = $this->legacyHash->during(IdempotencyDigest::transport($current), IdempotencyDigest::transport($legacy), fn (): mixed => $next($request));
+        if ($this->outcome->replayed()) {
             $response->headers->set(self::REPLAYED_HEADER, 'true');
         }
 
@@ -137,7 +143,8 @@ final readonly class ReadIdempotencyKey
         return preg_match('/^[\x21-\x2B\x2D-\x7E]+$/', $value) === 1 ? $value : null;
     }
 
-    private function fingerprint(Request $request): string
+    /** @return array{string, string} the current fingerprint and the one older workers compare */
+    private function fingerprints(Request $request): array
     {
         $route = $request->route();
         $parameters = [];
@@ -148,7 +155,7 @@ final readonly class ReadIdempotencyKey
         }
 
         $multipart = str_starts_with(strtolower($request->headers->get('Content-Type') ?? ''), 'multipart/form-data');
-        $canonical = IdempotencyDigest::canonicalJson([
+        $fields = [
             'method' => $request->getMethod(),
             'route' => $route instanceof Route ? (string) $route->getName() : $request->path(),
             'parameters' => $parameters,
@@ -157,9 +164,54 @@ final readonly class ReadIdempotencyKey
             'if_match' => Preconditions::ifMatch($request),
             'destination_if_match' => $request->headers->get(self::DESTINATION_IF_MATCH),
             ...($multipart ? ['files' => self::fileDigests($request->allFiles())] : []),
-        ]);
+        ];
+        $key = hash_hmac('sha256', 'vaulter.idempotency-request', $this->encrypter->getKey(), true);
+        $legacy = hash_hmac('sha256', IdempotencyDigest::canonicalJson($fields), $key);
+        if (!$request->isJson()) {
+            return [$legacy, $legacy];
+        }
 
-        return hash_hmac('sha256', $canonical, hash_hmac('sha256', 'vaulter.idempotency-request', $this->encrypter->getKey(), true));
+        $raw = $request->getContent();
+        $wire = json_decode($raw);
+        $prefix = '';
+        if (json_last_error() === JSON_ERROR_INVALID_PROPERTY_NAME) {
+            // PHP objects cannot hold NUL-leading names. Prefix each JSON string token before decoding the shape.
+            $prefix = '#';
+            $escaped = preg_replace('~"((?:[^"\\\\]++|\\\\.)*+)"~s', '"#$1"', $raw);
+            $wire = json_decode($escaped ?? '');
+            $fields['json_property_prefix'] = $prefix;
+        }
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return [$legacy, $legacy];
+        }
+        $fields['body'] = $wire instanceof stdClass || is_array($wire)
+            ? self::jsonContainers($wire, $fields['body'], $prefix)
+            : ($fields['body'] === [] ? null : reset($fields['body']));
+
+        return [hash_hmac('sha256', IdempotencyDigest::canonicalJson($fields, jsonObjects: true), $key), $legacy];
+    }
+
+    /** Restore the wire container types around the input values after Laravel's request middleware has normalized them. */
+    private static function jsonContainers(mixed $wire, mixed $input, string $prefix): mixed
+    {
+        if (!is_array($input)) {
+            return $input;
+        }
+        if ($wire instanceof stdClass) {
+            $object = new stdClass;
+            foreach ($input as $key => $value) {
+                $property = $prefix.$key;
+                $object->{$property} = self::jsonContainers($wire->{$property} ?? null, $value, $prefix);
+            }
+
+            return $object;
+        }
+        $children = is_array($wire) ? $wire : [];
+        foreach ($input as $key => $value) {
+            $input[$key] = self::jsonContainers($children[$key] ?? null, $value, $prefix);
+        }
+
+        return $input;
     }
 
     /**

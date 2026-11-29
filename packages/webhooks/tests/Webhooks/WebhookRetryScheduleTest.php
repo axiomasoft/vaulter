@@ -28,6 +28,7 @@ it('arms next_retry_at from the default schedule and dies on the tenth failed at
             expect($delivery->status)->toBe('failed')
                 ->and($delivery->attempts)->toBe($index + 1)
                 ->and($delivery->next_retry_at->getTimestamp())->toBe(now()->addSeconds($delay)->getTimestamp());
+            $this->travelTo($delivery->next_retry_at);
         }
 
         WebhookTestHelpers::deliver($delivery);

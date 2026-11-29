@@ -8,6 +8,7 @@ use Packman\Attributes\Internal;
 use Vaulter\Contracts\Observability\MetricsRecorder;
 use Vaulter\Documents\Content\ContentDecoder;
 use Vaulter\Documents\Contracts\ExportFilenameResolver;
+use Vaulter\Documents\Contracts\ReportsExportLoss;
 use Vaulter\Documents\Data\Export\ExportDocumentInput;
 use Vaulter\Documents\Export\DocumentExporterRegistry;
 use Vaulter\Documents\Queries\DocumentQuery;
@@ -84,7 +85,7 @@ final readonly class ExportDocumentAction
                     sourceEpoch: $document->collab_epoch,
                     sourceStateVersion: $revision->state_version ?? $document->state_version,
                     sourceRevisionId: $revision === null ? null : Identity::stringify($revision->getKey()),
-                    lossy: !$read->lossless,
+                    lossy: !$read->lossless || ($exporter instanceof ReportsExportLoss && $exporter->isLossy($read->content, $type)),
                 );
             },
             labels: [

@@ -28,12 +28,14 @@ use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Operations\ShareOperations;
 use Vaulter\Drive\Profiles\Profile;
 use Vaulter\Drive\Profiles\ProfileRegistry;
+use Vaulter\Drive\Repositories\Sharing\NodeShareStoreRepository;
 use Vaulter\Drive\Sharing\ShareResolution;
 use Vaulter\Drive\Sharing\ShareResolver;
 use Vaulter\Drive\Sharing\ShareSession;
 use Vaulter\Drive\Sharing\ShareTokenMinter;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
+use Vaulter\Drive\Testing\Sharing\ShareTestHelpers;
 use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Testing\Fixtures\TestUser;
 use Vaulter\Testing\Tenancy\MutableTenantResolver;
@@ -104,6 +106,20 @@ it('keeps archived shares readable but hides deleting drives from new and existi
         }
     }
     expect(fn () => $resolver->refresh($resolved))->toThrow(NotFoundHttpException::class);
+});
+
+it('redeems a visit against the row budget, not the budget the visitor resolved', function (): void {
+    $repo = app(NodeShareStoreRepository::class);
+
+    $capped = ShareTestHelpers::share($this->node, token: 'cap-token', maxUses: 1, useCount: 1);
+    $capped->max_uses = null;
+    expect($repo->consumeUse($capped))->toBeFalse()
+        ->and($capped->fresh()->use_count)->toBe(1);
+
+    $open = ShareTestHelpers::share($this->node, token: 'open-token');
+    $open->max_uses = 1;
+    expect($repo->consumeUse($open))->toBeTrue()
+        ->and($open->fresh()->use_count)->toBe(1);
 });
 
 it('lets a visit that already redeemed keep working once max_uses is reached, and refuses new visits', function (): void {

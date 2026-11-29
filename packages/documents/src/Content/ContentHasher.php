@@ -44,11 +44,22 @@ final class ContentHasher
 
     private static function canonical(mixed $value): mixed
     {
+        if ($value instanceof \stdClass) {
+            $object = [];
+            foreach (get_object_vars($value) as $key => $item) {
+                $object[$key] = self::canonical($item);
+            }
+            ksort($object, SORT_STRING);
+
+            return (object) $object;
+        }
         if (!is_array($value)) {
             return $value;
         }
 
-        $value = array_map(self::canonical(...), $value);
+        foreach ($value as $key => $item) {
+            $value[$key] = self::canonical($item);
+        }
         if (!array_is_list($value)) {
             ksort($value, SORT_STRING);
         }

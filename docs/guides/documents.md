@@ -64,7 +64,7 @@ deleting it (SQLite: see [Database compatibility](/reference/compatibility)).
 | `created_by`, `updated_by`, timestamps | | Audit. |
 
 `v_document_revisions` columns: `id`, `tenant_id`, `document_id` (FK, cascade), `number`
-(unique per document), source `type`, `collab_protocol`, `collab_state_format`, `collab_epoch`, `schema_version`, `content`, `content_hash`, `content_size`, `collab_state`,
+(unique per document), source `type`, `write_mode`, `collab_protocol`, `collab_state_format`, `collab_epoch`, `schema_version`, `content`, `content_hash`, `content_size`, `collab_state`,
 `collab_state_size`, `state_version` (the working state version captured), `label`, `is_autosave`,
 `keep_forever`, `status` (`committed`), `restored_from_revision_id` (FK, set null) and
 `created_by`/`created_at`.
@@ -450,6 +450,13 @@ interface DocumentRevision {
 A restore is **copy-forward**: it never mutates the source checkpoint — its content and Yjs
 state become the working state and a fresh checkpoint records `restored_from_revision_id`, so
 the history stays an immutable, auditable log.
+
+New checkpoints record the write mode. Restoring a snapshot checkpoint permits content PUT again
+for types that support snapshot writes. Types that require document commands keep that requirement.
+Opening its first write session starts a new journal generation. Restoring a journal checkpoint
+continues to require document commands. For checkpoints saved before the mode was recorded,
+restore keeps the current mode when the checkpoint has a protocol binding and uses snapshot mode
+when it has none.
 
 ::: code-group
 

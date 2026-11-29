@@ -20333,7 +20333,7 @@
       ]
     },
     "integration": {
-      "count": 39,
+      "count": 40,
       "names": [
         "P\\Tests\\Integration\\Arch\\ArchTest::__pest_evaluable_production_invariant_failures_remain_bootstrap_errors_outside_the_HTTP_problem_contract",
         "P\\Tests\\Integration\\Arch\\PublicApiReturnTypesTest::__pest_evaluable_it_keeps_Eloquent_out_of_every_supported_type__the_Operations__the_SPI__the_snapshots__the_events_and_the_testkit",
@@ -20341,6 +20341,7 @@
         "P\\Tests\\Integration\\Arch\\TestingBoundaryTest::__pest_evaluable_Vaulter_Errors_never_uses_the_Testing_namespaces",
         "P\\Tests\\Integration\\Arch\\TestingBoundaryTest::__pest_evaluable_Vaulter_Laravel_never_uses_the_Testing_namespaces",
         "P\\Tests\\Integration\\Arch\\TestingBoundaryTest::__pest_evaluable_Vaulter_Security_never_uses_the_Testing_namespaces",
+        "P\\Tests\\Integration\\Authorization\\FilamentAzGuardTenantTest::__pest_evaluable_it_scopes_Filament_listings_to_the_AzGuard_granted_workspace_and_blocks_stale_actions_after_revocation",
         "P\\Tests\\Integration\\Doctor\\CoreDoctorChecksTest::__pest_evaluable_it_reports_production_invariants_as_unaccepted__accepted_or_satisfied_under_the_core_production__invariants_check",
         "P\\Tests\\Integration\\Modules\\AcmeModuleContractTest::__pest_evaluable_it_executes_imperative_ExtensionPlugin__register___operation_middleware_from_a_third_party_dotted_plugin_in_OperationRunner",
         "P\\Tests\\Integration\\Modules\\ActivationMatrixTest::__pest_evaluable_it_applies_a_host_veto_to_the_domain_graph_and_keeps_installed_schema_under_host_control\"(false)\"",

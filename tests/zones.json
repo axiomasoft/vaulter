@@ -664,6 +664,12 @@
             "zones": [
                 "integration"
             ]
+        },
+        {
+            "path": "tests/Integration/Authorization/FilamentAzGuardTestCase.php",
+            "zones": [
+                "integration"
+            ]
         }
     ],
     "database": [
@@ -802,7 +808,8 @@
         "tests/Integration/Schema/SchemaSnapshotTest.php",
         "tests/Integration/TablePrefix/TablePrefixTest.php",
         "tests/Integration/Ulid/UlidModeTest.php",
-        "tests/Integration/Unit/DatabaseSchemaReuseTest.php"
+        "tests/Integration/Unit/DatabaseSchemaReuseTest.php",
+        "tests/Integration/Authorization/FilamentAzGuardTenantTest.php"
     ],
     "tail": [
         "plans/**",
