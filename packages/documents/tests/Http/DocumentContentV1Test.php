@@ -214,6 +214,30 @@ it('preserves text whitespace and the block ID set by host middleware', function
         ->assertJsonPath('data.content.content.0.content', $runs);
 });
 
+it('keeps the surviving bold run unchanged when host middleware removes the first text run', function (): void {
+    [, $id] = sharedDocument();
+    $this->actingAs(AccessTestHelpers::user(1));
+    $this->app->instance('host.remove-first-document-run', new class
+    {
+        public function handle(Request $request, Closure $next): Response
+        {
+            $runs = $request->json('content.content.0.content');
+            $request->merge(['content.content.0.content' => array_slice($runs, 1)]);
+
+            return $next($request);
+        }
+    });
+    $this->app['router']->getRoutes()->getByName('vaulter.v1.documents.content.update')->middleware('host.remove-first-document-run');
+
+    $bold = ['type' => 'text', 'text' => 'A', 'marks' => [['type' => 'bold']]];
+    $content = Docs::doc();
+    $content['content'][0]['content'] = [['type' => 'text', 'text' => 'A '], $bold];
+    $path = 'data.content.content.0.content';
+
+    Docs::put($id, $content)->assertOk()->assertJsonPath($path, [$bold]);
+    $this->getJson(Docs::url('documents/'.$id.'/content'))->assertOk()->assertJsonPath($path, [$bold]);
+});
+
 it('lets a previewer read the content and refuses its write before any tag is compared', function (): void {
     $node = Granted::document(level: RoleRegistry::PREVIEWER, actorId: 3);
     $id = (string) $node->getKey();

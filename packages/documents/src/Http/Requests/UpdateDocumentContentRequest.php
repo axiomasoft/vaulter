@@ -35,8 +35,14 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
      */
     private function restoreTextWhitespace(array $node, array $rawNode): array
     {
+        $type = $node['type'] ?? null;
+        if ($type !== ($rawNode['type'] ?? null)) {
+            return $node;
+        }
+
         $rawText = $rawNode['text'] ?? null;
-        if (($node['type'] ?? null) === 'text' && ($rawNode['type'] ?? null) === 'text'
+        if ($type === 'text' && ($node['marks'] ?? null) === ($rawNode['marks'] ?? null)
+            && ($node['attrs'] ?? null) === ($rawNode['attrs'] ?? null)
             && is_string($rawText) && array_key_exists('text', $node)) {
             // TrimStrings uses Str::trim(), and ConvertEmptyStringsToNull can then null a whitespace-only run.
             $trimmed = Str::trim($rawText);
@@ -45,7 +51,9 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
             }
         }
 
-        if (is_array($node['content'] ?? null) && is_array($rawNode['content'] ?? null)) {
+        // Insertions and removals can shift the remaining children to different indices.
+        if (is_array($node['content'] ?? null) && is_array($rawNode['content'] ?? null)
+            && array_keys($node['content']) === array_keys($rawNode['content'])) {
             foreach ($node['content'] as $index => $child) {
                 $rawChild = $rawNode['content'][$index] ?? null;
                 if (is_array($child) && is_array($rawChild)) {
