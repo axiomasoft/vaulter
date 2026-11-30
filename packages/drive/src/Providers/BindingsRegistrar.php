@@ -40,6 +40,7 @@ use Vaulter\Drive\Content\NodeContentLifecycleRegistry;
 use Vaulter\Drive\Contracts\Content\ScanPolicyResolver;
 use Vaulter\Drive\Contracts\Content\ScanWorkSettings;
 use Vaulter\Drive\Contracts\NodeContentLifecycle;
+use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
 use Vaulter\Drive\Contracts\Uploads\MultipartUploadPort;
 use Vaulter\Drive\DriveModule;
 use Vaulter\Drive\DriveProvisioner;
@@ -66,6 +67,14 @@ final class BindingsRegistrar implements ModuleBindings
 {
     public function register(Application $app): void
     {
+        $app->bindIf(NodeDeletionGuard::class, static function (Container $app): NodeDeletionGuard {
+            $guard = $app->make($app->make(AccessOptions::class)->deletionGuard);
+            if (!$guard instanceof NodeDeletionGuard) {
+                throw new InvalidConfigurationException('vaulter-drive.access.deletion_guard must resolve to a NodeDeletionGuard.');
+            }
+
+            return $guard;
+        });
         $app->bindIf(MultipartUploadPort::class, S3MultipartUploadPort::class);
         $app->when(DirectMultipartUpload::class)->needs(Closure::class)->give(
             static fn (Container $app): Closure => static fn (): ContentScanner => $app->make(ContentScanner::class),

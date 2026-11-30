@@ -112,6 +112,7 @@ Vaulter\Drive\Configuration\AccessOptions api since 1.0 final readonly class
   public const string PERMISSION_DRIVER_KEY = 'vaulter-drive.access.permission_driver'
   public ?string $breakGlassAuditSink
   public ?string $breakGlassPolicy
+  public string $deletionGuard
   public array $gateAbilities
   public string $gateCreateAbility
   public string $gateSuperAbility
@@ -124,7 +125,7 @@ Vaulter\Drive\Configuration\AccessOptions api since 1.0 final readonly class
   public string $spatieTeamSubjectType
   public bool $spatieTeams
   public ?string $subjectEnumerator
-  public function __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team', ?string $subjectEnumerator = null, ?string $breakGlassPolicy = null, ?string $breakGlassAuditSink = null)
+  public function __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team', ?string $subjectEnumerator = null, ?string $breakGlassPolicy = null, ?string $breakGlassAuditSink = null, string $deletionGuard = \Vaulter\Drive\Security\AllowNodeDeletionGuard::class)
   public static function fromArray(mixed $raw, string $path, Packman\Config\Laravel\ConfigurationValidator $validator): self
 
 Vaulter\Drive\Configuration\ChangesOptions api since 1.0 final readonly class
@@ -426,6 +427,9 @@ Vaulter\Drive\Contracts\Profiles\ProfileOption spi:implement since 1.0 interface
   public function name(): string
   public function validate(Vaulter\Drive\Profiles\Profile $profile): void
 
+Vaulter\Drive\Contracts\Security\NodeDeletionGuard spi:implement since 1.0 interface
+  public function assertDeletable(Vaulter\Drive\Data\Security\NodeDeletionCheck $check): void
+
 Vaulter\Drive\Contracts\Sharing\ShareOperations api since 1.0 interface
   public function create(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, Vaulter\Drive\Data\Sharing\ShareLinkInput $input): Vaulter\Drive\Data\Snapshots\MintedShareLink
   public function list(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node): array
@@ -568,6 +572,20 @@ Vaulter\Drive\Data\SearchOptions api since 1.0 final readonly class
   public static function make(): self
   public function perPage(int $perPage): self
   public function within(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $within): self
+
+Vaulter\Drive\Data\Security\NodeDeletionCheck api since 1.0 final readonly class
+  public string $actorRef
+  public array $affectedFileIds
+  public array $affectedNodeIds
+  public array $affectedRevisionIds
+  public array $ancestorNodeIds
+  public string $driveId
+  public ?string $fileId
+  public ?string $nodeId
+  public string $operation
+  public ?string $revisionId
+  public ?string $tenantId
+  public function __construct(string $operation, ?string $tenantId, string $driveId, ?string $nodeId, array $ancestorNodeIds, ?string $fileId, ?string $revisionId, string $actorRef, array $affectedNodeIds = [], array $affectedFileIds = [], array $affectedRevisionIds = [])
 
 Vaulter\Drive\Data\Sharing\ShareLinkInput api since 1.0 final readonly class
   public Vaulter\Drive\Enums\Sharing\ShareAudience $audience
@@ -1587,6 +1605,14 @@ Vaulter\Drive\Exceptions\Quota\QuotaExceededException api since 1.0 final class 
 Vaulter\Drive\Exceptions\RevisionPinnedException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
   public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
   public static function forRevision(int|string $revisionId): self
+  public function httpStatus(): int
+  public function problemCode(): string
+
+Vaulter\Drive\Exceptions\Security\NodeDeletionBlockedException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public readonly ?DateTimeImmutable $holdUntil
+  public readonly string $reason
+  public function __construct(string $reason, ?DateTimeImmutable $holdUntil = null)
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
   public function httpStatus(): int
   public function problemCode(): string
 

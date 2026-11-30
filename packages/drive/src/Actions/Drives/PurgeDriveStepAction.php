@@ -18,7 +18,9 @@ use Vaulter\Drive\Actions\Trash\PurgeNodeAction;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Content\RevisionBlobLinks;
 use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
-use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard as LegacyDeletionGuard;
+use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
+use Vaulter\Drive\Data\Security\NodeDeletionCheck;
 use Vaulter\Drive\Data\Trash\PurgeNodeInput;
 use Vaulter\Drive\Enums\DriveStatus;
 use Vaulter\Drive\Events\Drives\DriveDeleted;
@@ -62,6 +64,7 @@ final readonly class PurgeDriveStepAction
         private ChangeHeadRepository $heads,
         private RevisionBlobLinks $links,
         private OperationRunner $runner,
+        private LegacyDeletionGuard $legacyGuard,
         private NodeDeletionGuard $deletionGuard,
         private TenancyOptions $tenancyOptions,
         private Container $container,
@@ -85,7 +88,7 @@ final readonly class PurgeDriveStepAction
                     return null;
                 }
 
-                $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+                $this->legacyGuard->assertCanDelete(new DeletionDriveContext(
                     tenantId: $drive->tenant_id,
                     driveId: $drive->id,
                     nodeIds: [],
@@ -163,7 +166,17 @@ final readonly class PurgeDriveStepAction
             if (!$drive instanceof Drive || $drive->status !== DriveStatus::Deleting) {
                 return true;
             }
-            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+            $this->deletionGuard->assertDeletable(new NodeDeletionCheck(
+                operation: 'purge_drive_finish',
+                tenantId: $drive->tenant_id === null ? null : (string) $drive->tenant_id,
+                driveId: (string) $drive->id,
+                nodeId: null,
+                ancestorNodeIds: [],
+                fileId: null,
+                revisionId: null,
+                actorRef: NodeDeletionCheck::actorReference($context->actor->ref()),
+            ));
+            $this->legacyGuard->assertCanDelete(new DeletionDriveContext(
                 tenantId: $drive->tenant_id,
                 driveId: $drive->id,
                 nodeIds: [],

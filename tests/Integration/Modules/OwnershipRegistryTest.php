@@ -52,7 +52,7 @@ const I5_UNMOUNTED_ROUTES = [];
  *
  * @var array<string, array<string, int>>
  */
-const I5_OUTSIDE_THIS_SUITE = ['azguard' => ['config' => 15], 'filament' => ['config' => 6]];
+const I5_OUTSIDE_THIS_SUITE = ['azguard' => ['config' => 16], 'filament' => ['config' => 6]];
 
 function i5App(): Application
 {

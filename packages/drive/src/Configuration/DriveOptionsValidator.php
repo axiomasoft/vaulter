@@ -9,6 +9,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Packman\Attributes\Internal;
 use Vaulter\Drive\Access\PermissionDriverCatalog;
 use Vaulter\Drive\Contracts\Access\PermissionDriver;
+use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
 use Vaulter\Drive\Exceptions\Profiles\InvalidProfileException;
 use Vaulter\Drive\Profiles\ProfilePolicy;
 use Vaulter\Drive\Profiles\ProfileRegistry;
@@ -26,6 +27,7 @@ final readonly class DriveOptionsValidator
     public function validate(DriveOptions $options, Application $app): void
     {
         $access = $options->access;
+        self::assertImplements('vaulter-drive.access.deletion_guard', $access->deletionGuard, NodeDeletionGuard::class);
         $key = $access->permissionDriver;
         $kernel = $app->make(Kernel::class);
         $drivers = new PermissionDriverCatalog($access, $kernel)->classes();

@@ -83,6 +83,7 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 | [`method_not_allowed`](#method_not_allowed) | 405 | core | `never` | `never` | `Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException` |
 | [`module_graph_invalid`](#module_graph_invalid) | 503 | core | `never` | `never` | `Vaulter\Modules\ModuleGraphException` |
 | [`module_not_ready`](#module_not_ready) | 503 | core | `never` | `never` | `Vaulter\Exceptions\Modules\ModuleNotReadyException` |
+| [`node_deletion_blocked`](#node_deletion_blocked) | 423 | drive | `never` | `never` | `Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException` |
 | [`node_move_cycle`](#node_move_cycle) | 409 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\Nodes\NodeCycleException` |
 | [`node_name_conflict`](#node_name_conflict) | 409 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\Nodes\NodeNameConflictException` |
 | [`node_not_found`](#node_not_found) | 404 | drive | `never` | `never` | `Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException` |
@@ -122,6 +123,7 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 | [`upload_offset_mismatch`](#upload_offset_mismatch) | 409 | drive | `after_refetch` | `never` | `Vaulter\Drive\Exceptions\Uploads\OffsetMismatchException` |
 | [`upload_rejected`](#upload_rejected) | 422 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\Files\UploadRejectedException` |
 | [`validation_failed`](#validation_failed) | 422 | core | `never` | `never` | `Illuminate\Validation\ValidationException` |
+| [`vaulter.drive.deletion_blocked_by_hold`](#vaulter.drive.deletion_blocked_by_hold) | 423 | drive | `never` | `never` | `Vaulter\Drive\Exceptions\Security\NodeDeletionBlockedException` |
 | [`weak_etag_not_allowed`](#weak_etag_not_allowed) | 412 | core | `after_refetch` | `never` | `Vaulter\Exceptions\Http\WeakEtagNotAllowedException` |
 | [`webhook_delivery_not_found`](#webhook_delivery_not_found) | 404 | webhooks | `never` | `never` | `Vaulter\Webhooks\Exceptions\WebhookDeliveryNotFoundException` |
 | [`webhook_delivery_not_redeliverable`](#webhook_delivery_not_redeliverable) | 409 | webhooks | `never` | `cacheable` | `Vaulter\Webhooks\Exceptions\WebhookDeliveryNotRedeliverableException` |
@@ -362,6 +364,12 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 
 **Module not ready** — The module serving this operation is inactive or its schema is not installed yet.
 
+### `node_deletion_blocked`
+
+**423** · drive · retryable `never` · receipt `never`
+
+**Deletion blocked** — An active deletion guard prevents this node or drive from being deleted.
+
 ### `node_move_cycle`
 
 **409** · drive · retryable `never` · receipt `cacheable`
@@ -595,6 +603,12 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 **422** · core · retryable `never` · receipt `never`
 
 **Validation failed** — The request data is invalid; see the errors field.
+
+### `vaulter.drive.deletion_blocked_by_hold`
+
+**423** · drive · retryable `never` · receipt `never`
+
+**Deletion blocked by hold** — An active hold prevents deletion.
 
 ### `weak_etag_not_allowed`
 

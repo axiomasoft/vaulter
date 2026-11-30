@@ -11,14 +11,13 @@ use Packman\Attributes\Internal;
 use Throwable;
 use Vaulter\Console\Concerns\OpensWriteScope;
 use Vaulter\Contracts\Observability\MetricsRecorder;
-use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Actions\Trash\PurgeNodeAction;
 use Vaulter\Drive\Configuration\DriveOptions;
-use Vaulter\Drive\Data\Trash\PurgeNodeInput;
+use Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException as LegacyDeletionBlocked;
+use Vaulter\Drive\Exceptions\Security\NodeDeletionBlockedException;
 use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Profiles\ProfileRegistry;
 use Vaulter\Drive\Repositories\NodeReadRepository;
-use Vaulter\Drive\Repositories\NodeStoreRepository;
 use Vaulter\Exceptions\Contracts\ProblemException;
 use Vaulter\Modules\ModuleId;
 use Vaulter\Operations\OperationRunner;
@@ -36,7 +35,6 @@ final class PurgeTrashCommand extends Command
     protected $description = 'Permanently delete trashed nodes whose retention window has elapsed.';
 
     public function __construct(
-        private readonly VaulterDatabase $database,
         private readonly ProfileRegistry $profiles,
     ) {
         parent::__construct();
@@ -44,18 +42,16 @@ final class PurgeTrashCommand extends Command
 
     public function handle(
         NodeReadRepository $nodes,
-        NodeStoreRepository $store,
         PurgeNodeAction $purge,
         MetricsRecorder $metrics,
         OperationRunner $runner,
         DriveOptions $driveOptions,
     ): int {
-        return Tenancy::without(fn (): int => $this->runMaintenance($nodes, $store, $purge, $metrics, $runner, $driveOptions));
+        return Tenancy::without(fn (): int => $this->runMaintenance($nodes, $purge, $metrics, $runner, $driveOptions));
     }
 
     private function runMaintenance(
         NodeReadRepository $nodes,
-        NodeStoreRepository $store,
         PurgeNodeAction $purge,
         MetricsRecorder $metrics,
         OperationRunner $runner,
@@ -66,7 +62,7 @@ final class PurgeTrashCommand extends Command
         $skipped = 0;
         $failed = false;
         $metrics->timing(name: 'vaulter_purge_duration_seconds', operation: function () use (
-            $nodes, $store, $purge, $metrics, $runner, $driveOptions, &$purgedRoots, &$purgedNodeCount, &$skipped, &$failed,
+            $nodes, $purge, $metrics, $runner, $driveOptions, &$purgedRoots, &$purgedNodeCount, &$skipped, &$failed,
         ): void {
             $candidates = $nodes->trashedBefore(Carbon::now())->get();
             foreach ($candidates as $node) {
@@ -82,22 +78,22 @@ final class PurgeTrashCommand extends Command
                     $threshold = Carbon::now()->subDays($days);
                     // Each root is one root operation `drive.trash.purge`: the documents drain runs before its
                     // transaction, and a root that stays refused (document_state_pending) rolls back only itself.
-                    $purged = $runner->write(new OperationSpec('drive.trash.purge', new ModuleId('drive')), $context->operation, function () use ($node, $context, $threshold, $nodes, $store, $purge): int {
-                        $this->database->lockAggregate('drives', $context->driveId());
-                        $locked = $store->lockTrashedRoot(Identity::key($node->getKey()), $threshold);
-                        if ($locked === null) {
-                            return 0;
-                        }
-                        $count = $nodes->subtree($locked)->count();
-                        $purge->execute(context: $context, data: new PurgeNodeInput(node: $locked));
-
-                        return $count;
-                    });
+                    $purged = $runner->write(
+                        new OperationSpec('drive.trash.purge', new ModuleId('drive')),
+                        $context->operation,
+                        fn (): int => $purge->purgeExpired($context, $node, $threshold),
+                    );
                     if ($purged > 0) {
                         $purgedRoots++;
                         $purgedNodeCount += $purged;
                         $metrics->histogram(name: 'vaulter_purge_batch_nodes', value: $purged);
                     }
+                } catch (NodeDeletionBlockedException|LegacyDeletionBlocked $exception) {
+                    $skipped++;
+                    Log::info('Vaulter retention skipped a held trash root.', [
+                        'root_id' => $node->id,
+                        'code' => $exception->problemCode(),
+                    ]);
                 } catch (Throwable $exception) {
                     $failed = true;
                     $skipped++;

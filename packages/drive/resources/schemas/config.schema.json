@@ -23,6 +23,17 @@
                             ],
                             "default": null
                         },
+                        "deletion_guard": {
+                            "type": [
+                                "string",
+                                "integer",
+                                "number",
+                                "boolean",
+                                "array",
+                                "object",
+                                "null"
+                            ]
+                        },
                         "gate": {
                             "type": "object",
                             "properties": {

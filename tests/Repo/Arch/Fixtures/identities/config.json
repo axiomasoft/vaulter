@@ -1478,6 +1478,17 @@
             }
         },
         {
+            "default": "Vaulter\\Drive\\Security\\AllowNodeDeletionGuard",
+            "id": "config:vaulter-drive.access.deletion_guard",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": "vaulter.comment",
             "id": "config:vaulter-drive.access.gate.abilities.commenter",
             "owner": "drive",

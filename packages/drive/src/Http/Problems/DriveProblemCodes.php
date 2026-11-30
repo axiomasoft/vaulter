@@ -8,6 +8,7 @@ use Packman\Attributes\Internal;
 use Vaulter\Drive\Exceptions\Files\UploadRejectedException;
 use Vaulter\Drive\Exceptions\Nodes\CrossDriveOperationException;
 use Vaulter\Drive\Exceptions\Nodes\NodeCycleException;
+use Vaulter\Drive\Exceptions\Security\NodeDeletionBlockedException;
 use Vaulter\Drive\Exceptions\Uploads\OffsetMismatchException;
 use Vaulter\Drive\Exceptions\Uploads\UploadConflictException;
 use Vaulter\Http\Problems\ProblemCodeSource;
@@ -37,6 +38,7 @@ final class DriveProblemCodes implements ProblemCodeSource
             'upload_not_found' => new ProblemSpec(404),
             'upload_offset_mismatch' => new ProblemSpec(409, OffsetMismatchException::class, Retryable::AfterRefetch),
             'upload_rejected' => new ProblemSpec(422, UploadRejectedException::class, receipt: ReceiptPolicy::Cacheable),
+            'vaulter.drive.deletion_blocked_by_hold' => new ProblemSpec(423, NodeDeletionBlockedException::class),
         ];
     }
 }

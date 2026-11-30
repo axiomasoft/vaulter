@@ -464,6 +464,17 @@
         },
         {
             "count": 1,
+            "file": "packages/drive/src/Configuration/AccessOptions.php",
+            "kind": "probe",
+            "symbol": "Vaulter\\Drive\\Configuration\\AccessOptions::fromArray",
+            "target": "$deletionGuard",
+            "view": "current",
+            "category": "config-validation",
+            "reason": "Validate the configured deletion guard class before constructing the drive access options.",
+            "removed_in": "never"
+        },
+        {
+            "count": 1,
             "file": "packages/drive/src/Configuration/DriveModelsOptions.php",
             "kind": "probe",
             "symbol": "Vaulter\\Drive\\Configuration\\DriveModelsOptions::fromArray",

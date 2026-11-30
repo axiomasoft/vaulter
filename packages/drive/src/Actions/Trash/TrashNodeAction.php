@@ -7,7 +7,9 @@ namespace Vaulter\Drive\Actions\Trash;
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
-use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard as LegacyDeletionGuard;
+use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
+use Vaulter\Drive\Data\Security\NodeDeletionCheck;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Data\Trash\TrashNodeInput;
 use Vaulter\Drive\Enums\Events\DriveEventType;
@@ -36,6 +38,7 @@ final readonly class TrashNodeAction
         private DriveLifecycle $lifecycle,
         private EventRecorder $recorder,
         private NodeSnapshotMapper $nodeSnapshots,
+        private LegacyDeletionGuard $legacyGuard,
         private NodeDeletionGuard $deletionGuard,
     ) {}
 
@@ -46,7 +49,8 @@ final readonly class TrashNodeAction
         return $this->database->transaction(function () use ($node, $data, $context): Node {
             $this->database->lockAggregate('drives', $context->driveId());
             $this->lifecycle->assertWritable($context);
-            $locked = $this->tree->lock(array_values($this->nodes->subtree($node)->modelKeys()));
+            $ids = array_values($this->nodes->subtree($node)->modelKeys());
+            [$locked, $ancestors] = NodeDeletionCheck::lockNodes($this->tree, $this->nodes, $node, $ids);
             $current = $this->tree->locked($locked, $node->id);
             $this->sequence->assertExpected(locked: $current, expected: $data->expectedSequence);
             $this->tree->assertNotRoot(node: $current, operation: 'trash');
@@ -59,7 +63,8 @@ final readonly class TrashNodeAction
                     throw InvalidDestinationException::otherDrive($member, $context->driveId());
                 }
             }
-            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+            $this->deletionGuard->assertDeletable(NodeDeletionCheck::forSubtree('trash_node', $context, $current, $locked, $ancestors));
+            $this->legacyGuard->assertCanDelete(new DeletionDriveContext(
                 tenantId: $context->drive->tenant_id,
                 driveId: $context->driveId(),
                 nodeIds: array_values($changed->map(static fn (Node $member): int|string => $member->id)->all()),

@@ -7,7 +7,9 @@ namespace Vaulter\Drive\Actions\Drives;
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
-use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard as LegacyDeletionGuard;
+use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
+use Vaulter\Drive\Data\Security\NodeDeletionCheck;
 use Vaulter\Drive\Enums\DriveStatus;
 use Vaulter\Drive\Enums\Events\DriveEventType;
 use Vaulter\Drive\Events\Access\EffectivePermissionsChanged;
@@ -32,6 +34,7 @@ final readonly class DeleteDriveAction
         private DriveStoreRepository $drives,
         private EventRecorder $recorder,
         private AggregateVersion $versions,
+        private LegacyDeletionGuard $legacyGuard,
         private NodeDeletionGuard $deletionGuard,
     ) {}
 
@@ -42,7 +45,17 @@ final readonly class DeleteDriveAction
             $this->database->lockAggregate('drives', $context->driveId());
             $drive = $this->drives->lock($context->driveId());
             $this->versions->assertExpected($drive, 'version', $expectedVersion, AggregateVersion::DRIVE);
-            $this->deletionGuard->assertCanDelete(new DeletionDriveContext(
+            $this->deletionGuard->assertDeletable(new NodeDeletionCheck(
+                operation: 'delete_drive',
+                tenantId: $drive->tenant_id === null ? null : (string) $drive->tenant_id,
+                driveId: (string) $drive->id,
+                nodeId: null,
+                ancestorNodeIds: [],
+                fileId: null,
+                revisionId: null,
+                actorRef: NodeDeletionCheck::actorReference($context->actor->ref()),
+            ));
+            $this->legacyGuard->assertCanDelete(new DeletionDriveContext(
                 tenantId: $drive->tenant_id,
                 driveId: $drive->id,
                 nodeIds: [],

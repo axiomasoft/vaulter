@@ -6692,6 +6692,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Contracts/Security/NodeDeletionGuard.php",
+            "fqcn": "Vaulter\\Drive\\Contracts\\Security\\NodeDeletionGuard",
+            "kind": "interface",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Drive\\Contracts\\Security\\NodeDeletionGuard"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Contracts/Sharing/ShareOperations.php",
             "fqcn": "Vaulter\\Drive\\Contracts\\Sharing\\ShareOperations",
             "kind": "interface",
@@ -7136,6 +7150,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\Data\\",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Drive\\Data\\SearchOptions"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Data/Security/NodeDeletionCheck.php",
+            "fqcn": "Vaulter\\Drive\\Data\\Security\\NodeDeletionCheck",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Data\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Data\\Security\\NodeDeletionCheck"
         },
         {
             "action": "keep",
@@ -9152,6 +9180,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\Exceptions\\",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Drive\\Exceptions\\RevisionPinnedException"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Exceptions/Security/NodeDeletionBlockedException.php",
+            "fqcn": "Vaulter\\Drive\\Exceptions\\Security\\NodeDeletionBlockedException",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Exceptions\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Exceptions\\Security\\NodeDeletionBlockedException"
         },
         {
             "action": "keep",
@@ -12218,6 +12260,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\",
             "surface": "Spi:Call",
             "target_fqcn": "Vaulter\\Drive\\Schema\\DriveSchemaSets"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Security/AllowNodeDeletionGuard.php",
+            "fqcn": "Vaulter\\Drive\\Security\\AllowNodeDeletionGuard",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Security\\AllowNodeDeletionGuard"
         },
         {
             "action": "keep",

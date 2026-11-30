@@ -125,6 +125,9 @@ Vaulter\Drive\Contracts\Profiles\ProfileOption
   name(): string
   validate(\Vaulter\Drive\Profiles\Profile $profile): void
 
+Vaulter\Drive\Contracts\Security\NodeDeletionGuard
+  assertDeletable(\Vaulter\Drive\Data\Security\NodeDeletionCheck $check): void
+
 Vaulter\Drive\Contracts\Sharing\ShareOperations
   create(\Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, \Vaulter\Drive\Data\Sharing\ShareLinkInput $input): \Vaulter\Drive\Data\Snapshots\MintedShareLink
   list(\Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node): array
@@ -153,7 +156,7 @@ Vaulter\Drive\Contracts\Uploads\UploadProtocolHandler
   protocol(): \Vaulter\Drive\Enums\Uploads\UploadProtocol
 
 Vaulter\Drive\Configuration\AccessOptions
-  __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team', ?string $subjectEnumerator = null, ?string $breakGlassPolicy = null, ?string $breakGlassAuditSink = null)
+  __construct(string $permissionDriver = 'database', array $permissionDrivers = self::DEFAULT_PERMISSION_DRIVERS, array $gateAbilities = self::DEFAULT_ROLE_ABILITIES, string $gateSuperAbility = 'vaulter.super', string $gateCreateAbility = 'vaulter.create', array $spatiePermissions = self::DEFAULT_ROLE_ABILITIES, string $spatieSuperPermission = 'vaulter.super', string $spatieCreatePermission = 'vaulter.create', bool $spatieTeams = false, string $spatieRoleSubjectType = 'role', string $spatieTeamSubjectType = 'team', ?string $subjectEnumerator = null, ?string $breakGlassPolicy = null, ?string $breakGlassAuditSink = null, string $deletionGuard = 'Vaulter\Drive\Security\AllowNodeDeletionGuard')
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
 
 Vaulter\Drive\Configuration\ChangesOptions

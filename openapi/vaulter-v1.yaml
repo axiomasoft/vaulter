@@ -1448,6 +1448,8 @@ paths:
           $ref: '#/components/responses/ProblemIdempotencyExpired'
         '422':
           $ref: '#/components/responses/Problem422'
+        '423':
+          $ref: '#/components/responses/Problem423'
         '428':
           $ref: '#/components/responses/Problem428'
         '500':
@@ -1737,6 +1739,8 @@ paths:
           $ref: '#/components/responses/ProblemIdempotencyExpired'
         '422':
           $ref: '#/components/responses/Problem422'
+        '423':
+          $ref: '#/components/responses/Problem423'
         '500':
           $ref: '#/components/responses/Problem500'
   /drives/{drive}/folders:
@@ -2051,6 +2055,8 @@ paths:
           $ref: '#/components/responses/ProblemIdempotencyExpired'
         '422':
           $ref: '#/components/responses/Problem422'
+        '423':
+          $ref: '#/components/responses/Problem423'
         '500':
           $ref: '#/components/responses/Problem500'
   /nodes/{node}/properties:
@@ -2369,6 +2375,8 @@ paths:
           $ref: '#/components/responses/ProblemIdempotencyExpired'
         '422':
           $ref: '#/components/responses/Problem422'
+        '423':
+          $ref: '#/components/responses/Problem423'
         '500':
           $ref: '#/components/responses/Problem500'
   /nodes/{node}/restore:
@@ -2887,6 +2895,8 @@ paths:
           $ref: '#/components/responses/ProblemIdempotencyExpired'
         '422':
           $ref: '#/components/responses/Problem422'
+        '423':
+          $ref: '#/components/responses/Problem423'
         '500':
           $ref: '#/components/responses/Problem500'
   /drives/{drive}/uploads:
@@ -4536,7 +4546,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Problem423:
-      description: Content is unavailable, for example quarantined by the scanner (content_unavailable).
+      description: Content is unavailable (content_unavailable), or an active hold prevents deletion (vaulter.drive.deletion_blocked_by_hold).
       headers:
         X-Vaulter-Api-Version:
           $ref: '#/components/headers/XVaulterApiVersion'
@@ -4667,6 +4677,7 @@ components:
           - method_not_allowed
           - module_graph_invalid
           - module_not_ready
+          - node_deletion_blocked
           - node_move_cycle
           - node_name_conflict
           - node_not_found
@@ -4706,6 +4717,7 @@ components:
           - upload_offset_mismatch
           - upload_rejected
           - validation_failed
+          - vaulter.drive.deletion_blocked_by_hold
           - weak_etag_not_allowed
           - webhook_delivery_not_found
           - webhook_delivery_not_redeliverable
@@ -4774,6 +4786,7 @@ components:
         method_not_allowed: {status: 405, retryable: never, receipt: never, module: core}
         module_graph_invalid: {status: 503, retryable: never, receipt: never, module: core}
         module_not_ready: {status: 503, retryable: never, receipt: never, module: core}
+        node_deletion_blocked: {status: 423, retryable: never, receipt: never, module: drive}
         node_move_cycle: {status: 409, retryable: never, receipt: cacheable, module: drive}
         node_name_conflict: {status: 409, retryable: never, receipt: cacheable, module: drive}
         node_not_found: {status: 404, retryable: never, receipt: never, module: drive}
@@ -4813,6 +4826,7 @@ components:
         upload_offset_mismatch: {status: 409, retryable: after_refetch, receipt: never, module: drive}
         upload_rejected: {status: 422, retryable: never, receipt: cacheable, module: drive}
         validation_failed: {status: 422, retryable: never, receipt: never, module: core}
+        vaulter.drive.deletion_blocked_by_hold: {status: 423, retryable: never, receipt: never, module: drive}
         weak_etag_not_allowed: {status: 412, retryable: after_refetch, receipt: never, module: core}
         webhook_delivery_not_found: {status: 404, retryable: never, receipt: never, module: webhooks}
         webhook_delivery_not_redeliverable: {status: 409, retryable: never, receipt: cacheable, module: webhooks}

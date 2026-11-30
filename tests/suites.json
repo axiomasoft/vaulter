@@ -1030,6 +1030,7 @@
             "packages/drive/tests/Drive/ForceDeleteTest.php",
             "packages/drive/tests/Drive/HasDrivesTest.php",
             "packages/drive/tests/Drive/MoveRenameTest.php",
+            "packages/drive/tests/Drive/NodeDeletionGuardTest.php",
             "packages/drive/tests/Drive/NodeStarPropertiesTest.php",
             "packages/drive/tests/Drive/PurgeDriveLegalHoldForceRlsTest.php",
             "packages/drive/tests/Drive/QuotaLedgerTest.php",
