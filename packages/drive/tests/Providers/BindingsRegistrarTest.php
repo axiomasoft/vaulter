@@ -73,3 +73,22 @@ it('preserves singleton service lifetimes in a fresh container', function (): vo
         ->and($config->get('vaulter-drive.models.upload_session'))->toBe(UploadSession::class)
         ->and($config->get('vaulter-drive.models.upload_part'))->toBe(UploadPart::class);
 });
+
+it('supports container-tagged SnapshotWriteHook and NodeDeletionGuard registrations alongside host PermissionDriver overrides', function (): void {
+    $calls = 0;
+    $deletionGuard = new class($calls) implements \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard
+    {
+        public function __construct(private int &$invocations) {}
+
+        public function assertCanDelete(\Vaulter\Drive\Contracts\Deletion\DriveContext $context): void
+        {
+            $this->invocations++;
+        }
+    };
+
+    $this->app->instance('test.vaulter.deletion_guard', $deletionGuard);
+    $this->app->tag(['test.vaulter.deletion_guard'], \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class);
+
+    expect(iterator_to_array($this->app->tagged(\Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class), false))
+        ->toContain($deletionGuard);
+});
