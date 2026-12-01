@@ -74,21 +74,135 @@ it('preserves singleton service lifetimes in a fresh container', function (): vo
         ->and($config->get('vaulter-drive.models.upload_part'))->toBe(UploadPart::class);
 });
 
-it('supports container-tagged SnapshotWriteHook and NodeDeletionGuard registrations alongside host PermissionDriver overrides', function (): void {
-    $calls = 0;
-    $deletionGuard = new class($calls) implements \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard
+it('composes direct and lazily-resolved tagged NodeDeletionGuards so either vetoes, preserves distinct same-class slot instances without wiping unrelated scoped services, and keeps transient host bindings transient', function (): void {
+    $app = new Application($this->app->basePath());
+    Container::setInstance($this->app);
+    $app->instance('config', new Repository([
+        'app' => ['env' => 'testing', 'key' => 'base64:'.base64_encode(str_repeat('a', 32)), 'url' => 'http://localhost'],
+        'database' => ['default' => 'sqlite', 'connections' => ['sqlite' => ['driver' => 'sqlite', 'database' => ':memory:']]],
+        'cache' => ['default' => 'array', 'stores' => ['array' => ['driver' => 'array']]],
+        'filesystems' => ['default' => 'local', 'disks' => ['local' => ['driver' => 'local', 'root' => sys_get_temp_dir()]]],
+    ]));
+    $app->register(\Illuminate\Events\EventServiceProvider::class);
+    $app->register(\Illuminate\Filesystem\FilesystemServiceProvider::class);
+    $app->register(\Illuminate\Cache\CacheServiceProvider::class);
+    $app->register(\Illuminate\Database\DatabaseServiceProvider::class);
+    $app->register(\Illuminate\Routing\RoutingServiceProvider::class);
+
+    // Unrelated scoped service resolved before Vaulter boots must NOT be wiped by slot bridging.
+    $app->scoped('host.unrelated.scoped', static fn (): stdClass => new stdClass);
+    $unrelatedScopedBefore = $app->make('host.unrelated.scoped');
+
+    // Direct host NodeDeletionGuard bound before VaulterDriveServiceProvider registers.
+    $directVeto = false;
+    $directCalls = 0;
+    $app->scoped(\Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class, static function () use (&$directVeto, &$directCalls): \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard {
+        return new class($directVeto, $directCalls) implements \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard
+        {
+            public function __construct(private bool &$veto, private int &$calls) {}
+
+            public function assertCanDelete(\Vaulter\Drive\Contracts\Deletion\DriveContext $context): void
+            {
+                $this->calls++;
+                if ($this->veto) {
+                    throw new \Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException('direct_host_veto');
+                }
+            }
+        };
+    });
+
+    // Two distinct DownloadGuard instances of the EXACT SAME class must both run without class-name deduplication.
+    $makeDownloadGuard = static fn (string $label): \Vaulter\Drive\Contracts\DownloadGuard => new readonly class($label) implements \Vaulter\Drive\Contracts\DownloadGuard
     {
-        public function __construct(private int &$invocations) {}
+        public function __construct(public string $label) {}
+
+        public function check(\Vaulter\Drive\Operations\DriveContext|\Vaulter\Drive\Data\Snapshots\ShareLinkSnapshot $context, \Vaulter\Drive\Data\Snapshots\NodeSnapshot $node, \Vaulter\Drive\Data\Snapshots\FileRevisionSnapshot $revision): void {}
+    };
+    $guardOne = $makeDownloadGuard('first');
+    $guardTwo = $makeDownloadGuard('second');
+    expect($guardOne::class)->toBe($guardTwo::class);
+    $app->instance('test.download.guard.1', $guardOne);
+    $app->instance('test.download.guard.2', $guardTwo);
+    $app->tag(['test.download.guard.1', 'test.download.guard.2'], \Vaulter\Drive\Contracts\DownloadGuard::class);
+
+    // Pre-resolved transient host MultipartUploadPort must remain transient after boot.
+    $app->bind(\Vaulter\Drive\Contracts\Uploads\MultipartUploadPort::class, static fn (): \Vaulter\Drive\Contracts\Uploads\MultipartUploadPort => new class implements \Vaulter\Drive\Contracts\Uploads\MultipartUploadPort
+    {
+        public function enabled(?string $disk): bool
+        {
+            return false;
+        }
+
+        public function initiate(?string $disk, string $key): string
+        {
+            return 'u';
+        }
+
+        public function presignPart(?string $disk, string $key, string $uploadId, int $part, int $size, DateTimeInterface $expires): string
+        {
+            return 'https://example.test';
+        }
+
+        public function complete(?string $disk, string $key, string $uploadId, int $total, int $partSize): array
+        {
+            return ['version' => '1', 'etag' => 'e'];
+        }
+
+        public function open(?string $disk, string $key, array $identity): mixed
+        {
+            return null;
+        }
+
+        public function discard(?string $disk, string $key, ?string $uploadId, ?array $identity): void {}
+    });
+    $preResolvedUploadPort = $app->make(\Vaulter\Drive\Contracts\Uploads\MultipartUploadPort::class);
+
+    $app->register(\Vaulter\VaulterServiceProvider::class);
+    $app->register(\Vaulter\Media\VaulterMediaServiceProvider::class);
+    $app->register(\Vaulter\Drive\VaulterDriveServiceProvider::class);
+    $app->boot();
+
+    // Tag a second NodeDeletionGuard AFTER boot to prove tagged guards are resolved lazily inside the scoped factory.
+    $taggedVeto = true;
+    $taggedCalls = 0;
+    $taggedGuard = new class($taggedVeto, $taggedCalls) implements \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard
+    {
+        public function __construct(private bool &$veto, private int &$calls) {}
 
         public function assertCanDelete(\Vaulter\Drive\Contracts\Deletion\DriveContext $context): void
         {
-            $this->invocations++;
+            $this->calls++;
+            if ($this->veto) {
+                throw new \Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException('tagged_guard_veto');
+            }
         }
     };
+    $app->instance('test.deletion.tagged', $taggedGuard);
+    $app->tag(['test.deletion.tagged'], \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class);
 
-    $this->app->instance('test.vaulter.deletion_guard', $deletionGuard);
-    $this->app->tag(['test.vaulter.deletion_guard'], \Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class);
+    $ctx = new \Vaulter\Drive\Contracts\Deletion\DriveContext(tenantId: 't-1', driveId: 'd-1', nodeIds: ['n-1'], operation: 'trash');
 
-    expect(iterator_to_array($this->app->tagged(\Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class), false))
-        ->toContain($deletionGuard);
+    // Tagged guard vetoes even when direct host guard allows.
+    expect(fn () => $app->make(\Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class)->assertCanDelete($ctx))
+        ->toThrow(\Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException::class)
+        ->and($directCalls)->toBe(1)
+        ->and($taggedCalls)->toBe(1);
+
+    // Direct host guard vetoes when tagged guard allows.
+    $taggedVeto = false;
+    $directVeto = true;
+    $app->forgetInstance(\Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class);
+    expect(fn () => $app->make(\Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard::class)->assertCanDelete($ctx))
+        ->toThrow(\Vaulter\Drive\Exceptions\Nodes\NodeDeletionBlockedException::class)
+        ->and($directCalls)->toBe(2)
+        ->and($taggedCalls)->toBe(1);
+
+    // Both same-class DownloadGuard instances run, unrelated scoped instance survived, and transient upload port stayed transient.
+    $resolvedDownloadGuards = $app->make(\Vaulter\Kernel::class)->extensions()->resolve(\Vaulter\Drive\Contracts\DownloadGuard::class);
+    expect($resolvedDownloadGuards)->toContain($guardOne, $guardTwo)
+        ->and($app->make('host.unrelated.scoped'))->toBe($unrelatedScopedBefore)
+        ->and($app->isShared(\Vaulter\Drive\Contracts\Uploads\MultipartUploadPort::class))->toBeFalse()
+        ->and($app->make(\Vaulter\Drive\Contracts\Uploads\MultipartUploadPort::class))->not->toBe($preResolvedUploadPort)
+        ->and($app->make(\Vaulter\Drive\Contracts\Uploads\MultipartUploadPort::class))
+        ->not->toBe($app->make(\Vaulter\Drive\Contracts\Uploads\MultipartUploadPort::class));
 });
