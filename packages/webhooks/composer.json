@@ -28,7 +28,7 @@
         "axiomasoft/vaulter-core": "self.version",
         "axiomasoft/vaulter-drive": "self.version",
         "ext-intl": "*",
-        "php": ">=8.4 <8.6"
+        "php": ">=8.4 <8.7"
     },
     "require-dev": {
         "opis/json-schema": "^2.4",

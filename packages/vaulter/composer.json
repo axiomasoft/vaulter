@@ -1,6 +1,6 @@
 {
     "name": "axiomasoft/vaulter",
-    "description": "Vaulter \u2014 embeddable file drive and documents for Laravel (core + media + drive + documents).",
+    "description": "Vaulter — embeddable file drive and documents for Laravel (core + media + drive + documents).",
     "type": "metapackage",
     "license": "MIT",
     "homepage": "https://github.com/axiomasoft/vaulter",
@@ -19,7 +19,7 @@
         "axiomasoft/vaulter-documents": "self.version",
         "axiomasoft/vaulter-drive": "self.version",
         "axiomasoft/vaulter-media": "self.version",
-        "php": ">=8.4 <8.6"
+        "php": ">=8.4 <8.7"
     },
     "extra": {
         "branch-alias": {

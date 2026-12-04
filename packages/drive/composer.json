@@ -3,7 +3,15 @@
     "description": "Drive behaviour for Vaulter — file/folder tree operations, storage manager and resumable uploads over the vaulter-core kernel and the vaulter-media CAS engine.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "drive", "file-manager", "uploads", "tus", "s3-multipart", "vaulter"],
+    "keywords": [
+        "laravel",
+        "drive",
+        "file-manager",
+        "uploads",
+        "tus",
+        "s3-multipart",
+        "vaulter"
+    ],
     "homepage": "https://github.com/axiomasoft/vaulter",
     "authors": [
         {
@@ -16,7 +24,7 @@
         "source": "https://github.com/axiomasoft/vaulter"
     },
     "require": {
-        "php": ">=8.4 <8.6",
+        "php": ">=8.4 <8.7",
         "axiomasoft/packman": "^0.1",
         "axiomasoft/packman-plugins": "^0.1",
         "axiomasoft/packman-schema": "^0.1",
