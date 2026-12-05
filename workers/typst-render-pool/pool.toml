@@ -1,0 +1,40 @@
+# Vaulter Hermetic Typst Render Pool Configuration
+# Product-neutral warm preview worker for PDF/A-2u and PDF/A-3u artifacts.
+
+[engine]
+compiler = "typst"
+version = "0.15.1"
+package_policy = "PackagePolicy::deny_all()"
+allow_package_downloads = false
+ignore_system_fonts = true
+deterministic_timestamps = true
+
+[sandbox]
+network_access = false
+private_network = true
+bubblewrap_unshare_net = true
+read_only_template_mount = true
+max_memory_mib = 256
+max_render_ms = 5000
+target_p99_ms = 30
+
+[pool]
+warm_workers = 4
+max_workers = 16
+max_jobs_per_worker = 1000
+queue_depth_limit = 256
+
+[profiles.pdf_a2u]
+pdf_standard = "a-2u"
+standard_label = "PDF/A-2u"
+embed_attachments = false
+
+[profiles.pdf_a3u]
+pdf_standard = "a-3u"
+standard_label = "PDF/A-3u"
+embed_attachments = true
+
+[paths]
+font_dir = "/var/lib/vaulter/typst/fonts"
+template_root = "/var/lib/vaulter/typst/templates"
+scratch_dir = "/tmp/vaulter-typst-scratch"

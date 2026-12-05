@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Actions\Files;
 
+use DateTimeImmutable;
 use Packman\Attributes\Internal;
+use Vaulter\Custody\NodeDeletionGuard;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Content\CopyDestinationAdmission;
 use Vaulter\Drive\Content\RevisionBlobLinks;
@@ -33,20 +35,27 @@ use Vaulter\Events\EventRecorder;
 #[Internal]
 final readonly class RestoreFileRevisionAction
 {
-    public function __construct(private VaulterDatabase $database, private TreeGuard $tree, private NodeLocator $locator, private NodeSequence $sequence, private FileStoreRepository $files, private FileRevisionStoreRepository $revisions, private NodeStoreRepository $nodes, private DriveStoreRepository $drives, private RevisionBlobLinks $links, private CopyDestinationAdmission $admission, private DrivePolicyEnforcer $policy, private DriveLifecycle $lifecycle, private EventRecorder $recorder, private NodeSnapshotMapper $nodeSnapshots, private FileRevisionSnapshotMapper $revisionSnapshots) {}
+    public function __construct(private VaulterDatabase $database, private TreeGuard $tree, private NodeLocator $locator, private NodeSequence $sequence, private FileStoreRepository $files, private FileRevisionStoreRepository $revisions, private NodeStoreRepository $nodes, private DriveStoreRepository $drives, private RevisionBlobLinks $links, private CopyDestinationAdmission $admission, private DrivePolicyEnforcer $policy, private DriveLifecycle $lifecycle, private EventRecorder $recorder, private NodeSnapshotMapper $nodeSnapshots, private FileRevisionSnapshotMapper $revisionSnapshots, private NodeDeletionGuard $custodyGuard = new NodeDeletionGuard) {}
 
-    public function execute(DriveContext $context, RestoreFileRevisionInput $data): FileRevision
+    public function execute(DriveContext $context, RestoreFileRevisionInput $data, ?DateTimeImmutable $nowUtc = null): FileRevision
     {
         $node = $this->locator->find($context, $data->node);
 
-        return $this->database->transaction(function () use ($context, $data, $node): FileRevision {
+        return $this->database->transaction(function () use ($context, $data, $node, $nowUtc): FileRevision {
             $this->database->lockAggregateShared('drives', $node->drive_id);
             $this->lifecycle->assertWritable($context);
             $node = $this->tree->locked($this->tree->lock([$node->id]), $node->id);
             $this->tree->assertLive($node);
             $this->sequence->assertExpected($node, $data->expectedSequence);
+            $custodyState = NodeDeletionGuard::extractFromProperties($node->properties);
+            if ($custodyState !== []) {
+                $this->custodyGuard->assertRevisionRestoreAllowed($custodyState, $nowUtc);
+            }
             $file = $this->files->lockForUpdate($node->file()->firstOrFail());
             $source = $file->versions()->whereKey($data->revision->getRawOriginal($data->revision->getKeyName()))->whereIn('status', ['committed', 'superseded'])->lockForUpdate()->first() ?? throw NodeNotFoundException::forId($node->id);
+            if ($node->tenant_id !== null) {
+                $source->assertClaimCheckAccess($node->tenant_id, $node->drive_id);
+            }
             // A lowered limit leaves existing files readable and shrinkable, but
             // restoring a larger payload must pass the current size admission.
             if ($source->size_bytes > $file->size_bytes) {
