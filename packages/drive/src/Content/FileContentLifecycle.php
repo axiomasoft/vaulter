@@ -6,6 +6,7 @@ namespace Vaulter\Drive\Content;
 
 use LogicException;
 use Packman\Attributes\Internal;
+use Vaulter\Custody\NodeDeletionGuard as CustodyNodeDeletionGuard;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Contracts\NodeContentLifecycle;
 use Vaulter\Drive\Data\CopyResult;
@@ -30,6 +31,7 @@ final readonly class FileContentLifecycle implements NodeContentLifecycle
         private ScanAdmission $scans,
         private ContentAvailabilityGuard $availability,
         private DriveOptions $config,
+        private CustodyNodeDeletionGuard $custodyGuard = new CustodyNodeDeletionGuard,
     ) {}
 
     public function kind(): NodeKind
@@ -162,7 +164,12 @@ final readonly class FileContentLifecycle implements NodeContentLifecycle
 
     public function purge(DriveContext $context, NodeSnapshot $node): void
     {
-        $file = $this->row($node)->file()->first();
+        $row = $this->row($node);
+        $custodyState = CustodyNodeDeletionGuard::extractFromProperties($row->properties);
+        if ($custodyState !== []) {
+            $this->custodyGuard->assertDeletable($custodyState, operation: CustodyNodeDeletionGuard::OPERATION_PURGE);
+        }
+        $file = $row->file()->first();
         if (!$file instanceof File) {
             return;
         }

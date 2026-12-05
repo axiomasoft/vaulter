@@ -19,6 +19,8 @@ use Vaulter\Drive\Access\ValueObjects\Decision;
 use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Actions\Access\GrantNodeAccessAction;
 use Vaulter\Drive\Actions\Access\RevokeNodeAccessAction;
+use Vaulter\Drive\Actions\Nodes\SetNodePropertiesAction;
+use Vaulter\Drive\Actions\Trash\PurgeNodeAction;
 use Vaulter\Drive\Configuration\AccessOptions;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Contracts\Access\BreakGlassPolicy;
@@ -26,19 +28,24 @@ use Vaulter\Drive\Contracts\Access\PermissionDriver;
 use Vaulter\Drive\Data\Access\GrantInput;
 use Vaulter\Drive\Data\Access\GrantNodeAccessInput;
 use Vaulter\Drive\Data\Access\RevokeGrantInput;
+use Vaulter\Drive\Data\Nodes\SetNodePropertiesInput;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
+use Vaulter\Drive\Data\Trash\PurgeNodeInput;
 use Vaulter\Drive\Data\UploadOptions;
 use Vaulter\Drive\Data\UploadSource;
 use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Enums\Access\Effect;
 use Vaulter\Drive\Enums\Access\GrantScope;
+use Vaulter\Drive\Exceptions\Nodes\InvalidPropertiesException;
 use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\FileRevision;
+use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Profiles\ProfilePolicy;
 use Vaulter\Drive\Repositories\Access\GrantReadRepository;
 use Vaulter\Drive\Repositories\DriveReadRepository;
 use Vaulter\Drive\Repositories\FileRevisionStoreRepository;
+use Vaulter\Drive\Security\AllowNodeDeletionGuard;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
@@ -714,4 +721,116 @@ it('ships hermetic networkless Typst 0.15.1 render pool and fails closed when bw
         }
         @rmdir($tmpDir);
     }
+});
+
+it('enforces custody transition monotonicity in SetNodePropertiesAction and blocks subtree purge with child holds under default AllowNodeDeletionGuard', function (): void {
+    DriveTestHelpers::insideOperation();
+    $drive = DriveTestHelpers::drive();
+    $driveModel = $drive->model();
+
+    $folder = $drive->folders()->create('accounting-2026');
+    $child = $drive->files()->upload(
+        UploadSource::fromString('<upd>invoice</upd>', 'invoice-2026.xml'),
+        new UploadOptions(parent: $folder),
+    );
+    $folderModel = DriveTestHelpers::model($folder);
+    $childModel = DriveTestHelpers::model($child);
+
+    $setProps = app(SetNodePropertiesAction::class);
+    $systemContext = DriveContext::system($driveModel, 'custody-policy');
+
+    // 1. System actor can establish initial custody retention via SetNodePropertiesAction.
+    $updated = $setProps->execute($systemContext, new SetNodePropertiesInput(
+        node: $childModel,
+        namespace: 'custody',
+        set: [
+            'retention_profile' => 'STD_5Y',
+            'retention_until' => '2035-12-31T23:59:59Z',
+            'litigation_hold' => 'false',
+        ],
+    ));
+    expect($updated->properties['custody']['retention_until'] ?? null)->toBe('2035-12-31T23:59:59Z');
+
+    // 2. Shortening retention_until via SetNodePropertiesAction MUST fail with HTTP 423 ERR_LEGAL_HOLD.
+    try {
+        $setProps->execute($systemContext, new SetNodePropertiesInput(
+            node: $childModel,
+            namespace: 'custody',
+            set: [
+                'retention_until' => '2030-01-01T00:00:00Z',
+            ],
+        ));
+        test()->fail('Expected SetNodePropertiesAction to reject retention shortening with HTTP 423.');
+    } catch (HttpException $e) {
+        expect($e->getStatusCode())->toBe(423)
+            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
+    }
+
+    // 3. Unsetting retention_until via SetNodePropertiesAction MUST fail with HTTP 423 ERR_LEGAL_HOLD.
+    try {
+        $setProps->execute($systemContext, new SetNodePropertiesInput(
+            node: $childModel,
+            namespace: 'custody',
+            set: [],
+            unset: ['retention_until'],
+        ));
+        test()->fail('Expected SetNodePropertiesAction to reject unsetting retention_until with HTTP 423.');
+    } catch (HttpException $e) {
+        expect($e->getStatusCode())->toBe(423)
+            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
+    }
+
+    // 4. Non-system actor cannot write custody namespace via SetNodePropertiesAction.
+    $userContext = DriveContext::for($driveModel, \Vaulter\ValueObjects\Access\Actor::user(AccessTestHelpers::user(id: 777)), 'corr-custody-user');
+    expect(fn () => $setProps->execute($userContext, new SetNodePropertiesInput(
+        node: $childModel,
+        namespace: 'custody',
+        set: ['retention_until' => '2040-12-31T23:59:59Z'],
+    )))->toThrow(InvalidPropertiesException::class);
+
+    // 5. Monotonic extension by system actor succeeds and persists.
+    $extended = $setProps->execute($systemContext, new SetNodePropertiesInput(
+        node: $childModel,
+        namespace: 'custody',
+        set: ['retention_until' => '2040-12-31T23:59:59Z'],
+    ));
+    expect($extended->properties['custody']['retention_until'] ?? null)->toBe('2040-12-31T23:59:59Z');
+
+    // 6. Default AllowNodeDeletionGuard + PurgeNodeAction MUST block trashing & purging a folder
+    // when a descendant child node holds an active retention lock, leaving rows intact.
+    expect(app(\Vaulter\Drive\Contracts\Security\NodeDeletionGuard::class))
+        ->toBeInstanceOf(AllowNodeDeletionGuard::class);
+
+    try {
+        $drive->nodes()->trash($folder);
+        test()->fail('Expected trashing a folder with a held descendant to fail with HTTP 423.');
+    } catch (HttpException $e) {
+        expect($e->getStatusCode())->toBe(423)
+            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
+    }
+
+    // Even if the parent folder is already marked trashed in DB, PurgeNodeAction MUST block physical deletion.
+    $trashedAt = Carbon::now();
+    Node::query()->whereKey($folderModel->id)->update([
+        'trashed_at' => $trashedAt,
+        'trash_root_id' => $folderModel->id,
+    ]);
+    Node::query()->whereKey($childModel->id)->update([
+        'trashed_at' => $trashedAt,
+        'trash_root_id' => $folderModel->id,
+    ]);
+
+    try {
+        app(PurgeNodeAction::class)->execute(
+            DriveContext::system($driveModel, \Vaulter\Drive\Access\OperationGuard::PURGE_REASON),
+            new PurgeNodeInput(node: $folderModel),
+        );
+        test()->fail('Expected PurgeNodeAction to block subtree purge when a child node has an active retention hold.');
+    } catch (HttpException $e) {
+        expect($e->getStatusCode())->toBe(423)
+            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
+    }
+
+    expect(Node::query()->whereKey($folderModel->id)->exists())->toBeTrue()
+        ->and(Node::query()->whereKey($childModel->id)->exists())->toBeTrue();
 });
