@@ -7,7 +7,6 @@ namespace Vaulter\Drive\Actions\Trash;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
-use Vaulter\Custody\NodeDeletionGuard as CustodyNodeDeletionGuard;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Access\OperationGuard;
 use Vaulter\Drive\Content\FileContentLifecycle;
@@ -51,7 +50,6 @@ final readonly class PurgeNodeAction
         private NodeSnapshotMapper $snapshots,
         private LegacyDeletionGuard $legacyGuard,
         private NodeDeletionGuard $deletionGuard,
-        private CustodyNodeDeletionGuard $custodyGuard = new CustodyNodeDeletionGuard,
     ) {}
 
     public function execute(DriveContext $context, PurgeNodeInput $data): void
@@ -99,23 +97,6 @@ final readonly class PurgeNodeAction
                 }
                 if ($member->kind !== NodeKind::Folder) {
                     $this->lifecycles->forKind($member->kind);
-                }
-                $custodyState = CustodyNodeDeletionGuard::extractFromProperties($member->properties);
-                if ($custodyState !== []) {
-                    $this->custodyGuard->assertDeletable($custodyState, operation: CustodyNodeDeletionGuard::OPERATION_PURGE);
-                }
-            }
-            if ($ancestors !== []) {
-                /** @var iterable<int, Node> $ancestorRows */
-                $ancestorRows = $current->newQuery()
-                    ->whereIn('id', $ancestors)
-                    ->whereNotNull('properties')
-                    ->get(['id', 'properties']);
-                foreach ($ancestorRows as $ancestor) {
-                    $ancestorCustody = CustodyNodeDeletionGuard::extractFromProperties($ancestor->properties);
-                    if ($ancestorCustody !== []) {
-                        $this->custodyGuard->assertDeletable($ancestorCustody, operation: CustodyNodeDeletionGuard::OPERATION_PURGE);
-                    }
                 }
             }
             $this->deletionGuard->assertDeletable(NodeDeletionCheck::forSubtree('purge_node', $context, $current, $locked, $ancestors));

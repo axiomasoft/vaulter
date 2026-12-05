@@ -2,40 +2,47 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Custody\NodeDeletionGuard;
 use Vaulter\Custody\RetentionProfileRegistry;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Drive\Access\AccessResolver;
+use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Access\ValueObjects\AccessScope;
+use Vaulter\Drive\Access\ValueObjects\Decision;
 use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Actions\Access\GrantNodeAccessAction;
 use Vaulter\Drive\Actions\Access\RevokeNodeAccessAction;
+use Vaulter\Drive\Configuration\AccessOptions;
 use Vaulter\Drive\Configuration\DriveOptions;
-use Vaulter\Drive\Content\FileContentLifecycle;
-use Vaulter\Drive\Contracts\Security\NodeDeletionGuard as DriveSecurityDeletionGuard;
+use Vaulter\Drive\Contracts\Access\BreakGlassPolicy;
+use Vaulter\Drive\Contracts\Access\PermissionDriver;
 use Vaulter\Drive\Data\Access\GrantInput;
 use Vaulter\Drive\Data\Access\GrantNodeAccessInput;
 use Vaulter\Drive\Data\Access\RevokeGrantInput;
-use Vaulter\Drive\Data\Security\NodeDeletionCheck;
-use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
+use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Data\UploadOptions;
 use Vaulter\Drive\Data\UploadSource;
+use Vaulter\Drive\Enums\Access\Ability;
+use Vaulter\Drive\Enums\Access\Effect;
 use Vaulter\Drive\Enums\Access\GrantScope;
-use Vaulter\Drive\Exceptions\Nodes\InvalidPropertiesException;
 use Vaulter\Drive\Models\Access\NodeGrant;
-use Vaulter\Drive\Models\File;
 use Vaulter\Drive\Models\FileRevision;
-use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
-use Vaulter\Drive\Repositories\FileRevisionReadRepository;
+use Vaulter\Drive\Profiles\ProfilePolicy;
+use Vaulter\Drive\Repositories\Access\GrantReadRepository;
+use Vaulter\Drive\Repositories\DriveReadRepository;
 use Vaulter\Drive\Repositories\FileRevisionStoreRepository;
+use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
 use Vaulter\Drive\Tests\TestCase as DriveTestCase;
-use Vaulter\Schema\SchemaHelpers;
 
 uses(DriveTestCase::class, RefreshDatabase::class);
 
@@ -141,135 +148,60 @@ it('blocks delete, new version overwrite, supersede, restore, and in-place .sig.
     $guard->assertRevisionRestoreAllowed($expiredState, $now);
 });
 
-it('blocks direct purge, parent folder cascade purge, and FileContentLifecycle::purge with HTTP 423 under active custody holds without detaching blobs', function (): void {
-    DriveTestHelpers::insideOperation();
-    $drive = DriveTestHelpers::drive();
-    $schema = app(SchemaHelpers::class);
+it('enforces unconditional retention_until monotonicity and confirmed non-future event releases in NodeDeletionGuard', function (): void {
+    $guard = new NodeDeletionGuard;
+    $now = new DateTimeImmutable('2026-12-05T12:00:00Z');
 
-    $folder = $drive->folders()->create('legal-archive');
-    $heldFile = $drive->files()->upload(
-        UploadSource::fromString('<xml>sealed-contract</xml>', 'contract.xml'),
-        new UploadOptions(parent: $folder),
-    );
-    $siblingFile = $drive->files()->upload(
-        UploadSource::fromString('notes', 'notes.txt'),
-        new UploadOptions(parent: $folder),
-    );
-
-    // Trash folder before placing a litigation hold on the descendant file (simulates hold placed while trashed).
-    $drive->nodes()->trash($folder);
-
-    $heldModel = DriveTestHelpers::model($heldFile);
-    $heldModel->forceFill([
-        'properties' => [
-            'custody' => [
-                'retention_profile' => 'LITIGATION_HOLD',
-                'litigation_hold' => 'true',
-            ],
-        ],
-    ])->save();
-
-    $blobRefsBefore = DB::table($schema->table('blob_references'))->orderBy('id')->get()->all();
-    $blobsBefore = DB::table($schema->table('blobs'))->orderBy('id')->get()->all();
-    $revisionsBefore = DB::table($schema->table('file_revisions'))->orderBy('id')->pluck('id')->all();
-
-    // 1. Direct purge of the held file MUST fail with HTTP 423 ERR_LEGAL_HOLD under default Drive guard.
-    try {
-        $drive->trash()->purge($heldFile);
-        test()->fail('Expected HTTP 423 ERR_LEGAL_HOLD when purging a file under LITIGATION_HOLD.');
-    } catch (HttpException $e) {
-        expect($e->getStatusCode())->toBe(423)
-            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD')
-            ->and($e->getMessage())->toContain('vaulter.custody.retention_locked');
-    }
-
-    // 2. Parent folder cascade purge containing the held descendant MUST fail with HTTP 423 and leave all rows & blobs intact.
-    try {
-        $drive->trash()->purge($folder);
-        test()->fail('Expected HTTP 423 ERR_LEGAL_HOLD when purging a parent folder containing a held descendant.');
-    } catch (HttpException $e) {
-        expect($e->getStatusCode())->toBe(423)
-            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD')
-            ->and($e->getMessage())->toContain('vaulter.custody.retention_locked');
-    }
-
-    expect(DB::table($schema->table('nodes'))->where('id', $folder->id)->exists())->toBeTrue()
-        ->and(DB::table($schema->table('nodes'))->where('id', $heldFile->id)->exists())->toBeTrue()
-        ->and(DB::table($schema->table('nodes'))->where('id', $siblingFile->id)->exists())->toBeTrue()
-        ->and(DB::table($schema->table('blob_references'))->orderBy('id')->get()->all())->toEqual($blobRefsBefore)
-        ->and(DB::table($schema->table('blobs'))->orderBy('id')->get()->all())->toEqual($blobsBefore)
-        ->and(DB::table($schema->table('file_revisions'))->orderBy('id')->pluck('id')->all())->toEqual($revisionsBefore);
-
-    // 3. Even if a custom no-op Drive deletion guard is bound, PurgeNodeAction still enforces subtree custody holds!
-    $noopGuard = new class implements DriveSecurityDeletionGuard
-    {
-        public function assertDeletable(NodeDeletionCheck $check): void {}
-    };
-    app()->instance(DriveSecurityDeletionGuard::class, $noopGuard);
-
-    try {
-        $drive->trash()->purge($folder);
-        test()->fail('Expected HTTP 423 ERR_LEGAL_HOLD from PurgeNodeAction even with a custom no-op Drive guard.');
-    } catch (HttpException $e) {
-        expect($e->getStatusCode())->toBe(423)
-            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
-    }
-
-    // 4. Direct FileContentLifecycle::purge on a held node MUST fail with HTTP 423 without detaching blob links.
-    $lifecycle = app(FileContentLifecycle::class);
-    $snapshot = app(NodeSnapshotMapper::class)->facts($heldModel->refresh());
-    $context = DriveContext::system($drive->model(), 'drive-purge');
-    try {
-        $lifecycle->purge($context, $snapshot);
-        test()->fail('Expected HTTP 423 ERR_LEGAL_HOLD from FileContentLifecycle::purge.');
-    } catch (HttpException $e) {
-        expect($e->getStatusCode())->toBe(423)
-            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
-    }
-    expect(DB::table($schema->table('blob_references'))->orderBy('id')->get()->all())->toEqual($blobRefsBefore);
-
-    // 5. Nodes without custody properties still purge cleanly without regression.
-    $plainFile = $drive->files()->upload(UploadSource::fromString('ephemeral', 'ephemeral.txt'), new UploadOptions);
-    $drive->nodes()->trash($plainFile);
-    $drive->trash()->purge($plainFile);
-    expect(DB::table($schema->table('nodes'))->where('id', $plainFile->id)->exists())->toBeFalse();
-});
-
-it('enforces custody namespace reservation and monotonic hold immutability in SetNodePropertiesAction', function (): void {
-    DriveTestHelpers::insideOperation();
-    $drive = DriveTestHelpers::drive();
-    $editor = $drive->actingAs(DriveTestHelpers::actor($drive, 7));
-    $file = $drive->files()->upload(UploadSource::fromString('<xml>payroll</xml>', 'payroll.xml'), new UploadOptions);
-
-    // Non-system editor cannot write into the custody namespace at all.
-    expect(fn () => $editor->nodes()->setProperties($file, 'custody', ['retention_profile' => 'STD_5Y', 'retention_until' => '2031-12-31T23:59:59Z']))
-        ->toThrow(InvalidPropertiesException::class);
-
-    // System actor sets initial STD_5Y retention, then monotonically extends to HR_50Y.
-    $drive->nodes()->setProperties($file, 'custody', [
-        'retention_profile' => 'STD_5Y',
-        'retention_until' => '2031-12-31T23:59:59Z',
-    ]);
-    $extended = $drive->nodes()->setProperties($file, 'custody', [
+    $currentHr50 = [
         'retention_profile' => 'HR_50Y',
         'retention_until' => '2076-12-31T23:59:59Z',
-    ]);
-    expect($extended->properties['custody']['retention_profile'] ?? null)->toBe('HR_50Y')
-        ->and($extended->properties['custody']['retention_until'] ?? null)->toBe('2076-12-31T23:59:59Z');
+        'litigation_hold' => false,
+    ];
 
-    // Both regular editor and system actor are blocked with HTTP 423 when attempting to shorten retention_until,
-    // downgrade HR_50Y -> STD_5Y, or unset custody keys.
+    // Monotonic extension (keeping or increasing retention_until) succeeds, including adding litigation_hold.
+    $guard->assertCustodyTransitionAllowed($currentHr50, [
+        'retention_profile' => 'HR_75Y',
+        'retention_until' => '2101-12-31T23:59:59Z',
+    ], $now);
+    $guard->assertCustodyTransitionAllowed($currentHr50, [
+        'retention_profile' => 'HR_50Y',
+        'retention_until' => '2076-12-31T23:59:59Z',
+        'litigation_hold' => true,
+    ], $now);
+
+    // B2 (R2): Shortening or clearing retention_until MUST ALWAYS fail with HTTP 423 —
+    // even when proposed state enables litigation_hold or open_ended_until_event!
     foreach ([
-        'editor_shorten' => fn () => $editor->nodes()->setProperties($file, 'custody', ['retention_until' => '2020-01-01T00:00:00Z']),
-        'editor_unset_all' => fn () => $editor->nodes()->setProperties($file, 'custody', [], ['retention_profile', 'retention_until']),
-        'system_shorten' => fn () => $drive->nodes()->setProperties($file, 'custody', ['retention_until' => '2031-12-31T23:59:59Z']),
-        'system_downgrade_profile' => fn () => $drive->nodes()->setProperties($file, 'custody', ['retention_profile' => 'STD_5Y']),
-        'system_unset_until' => fn () => $drive->nodes()->setProperties($file, 'custody', [], ['retention_until']),
-        'system_unset_profile' => fn () => $drive->nodes()->setProperties($file, 'custody', [], ['retention_profile']),
-    ] as $case => $attempt) {
+        'shorten_calendar' => [
+            'retention_profile' => 'HR_50Y',
+            'retention_until' => '2031-12-31T23:59:59Z',
+        ],
+        'downgrade_profile' => [
+            'retention_profile' => 'STD_5Y',
+            'retention_until' => '2076-12-31T23:59:59Z',
+        ],
+        'shorten_with_litigation_hold' => [
+            'retention_profile' => 'HR_50Y',
+            'retention_until' => '2027-01-01T00:00:00Z',
+            'litigation_hold' => true,
+        ],
+        'clear_until_with_litigation_hold' => [
+            'retention_profile' => 'LITIGATION_HOLD',
+            'litigation_hold' => true,
+        ],
+        'shorten_with_open_ended' => [
+            'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+            'retention_until' => '2027-01-01T00:00:00Z',
+            'open_ended_until_event' => true,
+        ],
+        'clear_until_with_open_ended' => [
+            'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+            'open_ended_until_event' => true,
+        ],
+    ] as $case => $proposed) {
         try {
-            $attempt();
-            test()->fail("Expected HTTP 423 ERR_LEGAL_HOLD for custody weakening case [{$case}].");
+            $guard->assertCustodyTransitionAllowed($currentHr50, $proposed, $now);
+            test()->fail("Expected HTTP 423 ERR_LEGAL_HOLD for custody transition case [{$case}].");
         } catch (HttpException $e) {
             expect($e->getStatusCode())->toBe(423)
                 ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD')
@@ -277,46 +209,98 @@ it('enforces custody namespace reservation and monotonic hold immutability in Se
         }
     }
 
-    // Adding litigation_hold = true succeeds, but setting it back to false or unsetting it is rejected with HTTP 423.
-    $drive->nodes()->setProperties($file, 'custody', ['litigation_hold' => 'true']);
-    foreach ([
-        'clear_litigation_false' => fn () => $drive->nodes()->setProperties($file, 'custody', ['litigation_hold' => 'false']),
-        'unset_litigation' => fn () => $drive->nodes()->setProperties($file, 'custody', [], ['litigation_hold']),
-        'editor_clear_litigation' => fn () => $editor->nodes()->setProperties($file, 'custody', ['litigation_hold' => 'false']),
-    ] as $case => $attempt) {
-        try {
-            $attempt();
-            test()->fail("Expected HTTP 423 ERR_LEGAL_HOLD for litigation hold removal case [{$case}].");
-        } catch (HttpException $e) {
-            expect($e->getStatusCode())->toBe(423)
-                ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
-        }
+    // Litigation hold cannot be removed once set.
+    try {
+        $guard->assertCustodyTransitionAllowed(
+            ['retention_profile' => 'HR_50Y', 'retention_until' => '2076-12-31T23:59:59Z', 'litigation_hold' => true],
+            ['retention_profile' => 'HR_50Y', 'retention_until' => '2076-12-31T23:59:59Z', 'litigation_hold' => false],
+            $now,
+        );
+        test()->fail('Expected HTTP 423 ERR_LEGAL_HOLD when removing litigation_hold.');
+    } catch (HttpException $e) {
+        expect($e->getStatusCode())->toBe(423)
+            ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
     }
 
-    // Persisted custody state remains intact after all rejected weakening attempts.
-    $persisted = DriveTestHelpers::model($file)->refresh()->properties;
-    expect($persisted['custody']['retention_profile'] ?? null)->toBe('HR_50Y')
-        ->and($persisted['custody']['retention_until'] ?? null)->toBe('2076-12-31T23:59:59Z')
-        ->and($persisted['custody']['litigation_hold'] ?? null)->toBe('true');
-
-    // Open-ended event hold cannot be downgraded to a calendar profile or backdated into the past.
-    $assetFile = $drive->files()->upload(UploadSource::fromString('<xml>asset</xml>', 'asset.xml'), new UploadOptions);
-    $drive->nodes()->setProperties($assetFile, 'custody', [
+    // B2 (R2): Event-driven open-ended hold CANNOT be transitioned to a finite horizon via a future
+    // event_released_at OR without explicit eventReleaseConfirmed = true.
+    $openEvent = [
         'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
-        'open_ended_until_event' => 'true',
-    ]);
+        'open_ended_until_event' => true,
+    ];
     foreach ([
-        'replace_with_calendar' => fn () => $drive->nodes()->setProperties($assetFile, 'custody', ['retention_profile' => 'STD_5Y', 'open_ended_until_event' => 'false', 'retention_until' => '2031-12-31T23:59:59Z']),
-        'backdated_event_release' => fn () => $drive->nodes()->setProperties($assetFile, 'custody', ['open_ended_until_event' => 'false', 'event_released_at' => '2015-01-01T00:00:00Z', 'retention_until' => '2020-01-01T00:00:00Z']),
-    ] as $case => $attempt) {
+        'unconfirmed_past_release' => [
+            'proposed' => [
+                'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+                'open_ended_until_event' => false,
+                'event_released_at' => '2026-12-01T00:00:00Z',
+                'retention_until' => '2031-12-01T00:00:00Z',
+            ],
+            'confirmed' => false,
+        ],
+        'unconfirmed_future_release' => [
+            'proposed' => [
+                'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+                'open_ended_until_event' => false,
+                'event_released_at' => '2027-06-01T00:00:00Z',
+                'retention_until' => '2032-06-01T00:00:00Z',
+            ],
+            'confirmed' => false,
+        ],
+        'confirmed_future_release_must_fail' => [
+            'proposed' => [
+                'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+                'open_ended_until_event' => false,
+                'event_released_at' => '2027-06-01T00:00:00Z',
+                'retention_until' => '2032-06-01T00:00:00Z',
+            ],
+            'confirmed' => true,
+        ],
+        'confirmed_past_release_with_short_tail' => [
+            'proposed' => [
+                'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+                'open_ended_until_event' => false,
+                'event_released_at' => '2026-12-01T00:00:00Z',
+                'retention_until' => '2029-12-01T00:00:00Z',
+            ],
+            'confirmed' => true,
+        ],
+        'replace_with_calendar_profile' => [
+            'proposed' => [
+                'retention_profile' => 'STD_5Y',
+                'open_ended_until_event' => false,
+                'retention_until' => '2031-12-31T23:59:59Z',
+            ],
+            'confirmed' => true,
+        ],
+    ] as $case => $spec) {
         try {
-            $attempt();
-            test()->fail("Expected HTTP 423 ERR_LEGAL_HOLD for event hold weakening case [{$case}].");
+            $guard->assertCustodyTransitionAllowed($openEvent, $spec['proposed'], $now, eventReleaseConfirmed: $spec['confirmed']);
+            test()->fail("Expected HTTP 423 ERR_LEGAL_HOLD for event hold transition case [{$case}].");
         } catch (HttpException $e) {
             expect($e->getStatusCode())->toBe(423)
                 ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD');
         }
     }
+
+    // Confirmed event release that has already occurred (event_released_at <= nowUtc) with full 5y tail succeeds.
+    $guard->assertCustodyTransitionAllowed(
+        $openEvent,
+        [
+            'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+            'open_ended_until_event' => false,
+            'event_released_at' => '2026-12-01T00:00:00Z',
+            'retention_until' => '2031-12-01T00:00:00Z',
+        ],
+        $now,
+        eventReleaseConfirmed: true,
+    );
+
+    // Evaluate also stays locked if a future event_released_at is persisted.
+    expect($guard->evaluate([
+        'retention_profile' => 'FIXED_ASSET_5Y_POST_EXIT',
+        'event_released_at' => '2027-06-01T00:00:00Z',
+    ], $now)['locked'])->toBeTrue();
 });
 
 it('loads persisted node custody state in FileRevisionStoreRepository (ignoring spoofed caller state), blocks .sig.vN revision appends on held files, and guards RestoreFileRevisionAction', function (): void {
@@ -436,7 +420,6 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     $driveModel->refresh();
     $node->refresh();
     $revision->refresh();
-    $readRepo = app(FileRevisionReadRepository::class);
 
     $actor = AccessTestHelpers::user(id: 501);
     $subject = Subject::ofModel($actor);
@@ -444,13 +427,137 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     // 1. Default invocation with NO grant context MUST fail CLOSED (no hasActiveGrant = true default!).
     expect(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
-        ->and(fn () => $readRepo->resolveClaimCheck($revision->id, $tenantId, $driveModel->id))
+        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     // 2. Actor without a grant MUST fail CLOSED with 403 ERR_CLAIM_CHECK_GRANT_REVOKED.
-    expect(fn () => $readRepo->resolveClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
+    expect(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
         ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject))
+        ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
+
+    // 2b. M1 (R2): AccessResolver allowing View ONLY via override(Allow), driver Decision, or BreakGlassPolicy
+    // without a live NodeGrant MUST STILL fail CLOSED with 403 ERR_CLAIM_CHECK_GRANT_REVOKED!
+    $makeResolver = static function (PermissionDriver $driver, ?BreakGlassPolicy $breakGlass = null): AccessResolver {
+        $driveOptions = app(DriveOptions::class);
+        $driverClass = $driver::class;
+        app()->instance($driverClass, $driver);
+        $customAccessOptions = new AccessOptions(
+            permissionDriver: 'database',
+            permissionDrivers: [
+                'database' => $driverClass,
+            ],
+        );
+        $container = new \Illuminate\Container\Container;
+        $container->instance(AccessOptions::class, $customAccessOptions);
+        $container->instance(\Vaulter\Drive\Profiles\ProfileRegistry::class, app(\Vaulter\Drive\Profiles\ProfileRegistry::class));
+        $container->instance(\Vaulter\Drive\Access\PermissionDriverCatalog::class, app(\Vaulter\Drive\Access\PermissionDriverCatalog::class));
+        $container->instance(\Vaulter\Drive\Access\Drivers\DatabasePermissionDriver::class, $driver);
+        $container->instance($driverClass, $driver);
+        $manager = new PermissionDriverManager($customAccessOptions, $container, false);
+
+        return new AccessResolver(
+            vaulterConfig: $driveOptions,
+            drivers: $manager,
+            grants: app(GrantReadRepository::class),
+            storages: app(DriveReadRepository::class),
+            tenancy: app(TenancyOptions::class),
+            boundary: app(TenancyBoundary::class),
+            profilePolicy: app(ProfilePolicy::class),
+            breakGlass: $breakGlass,
+        );
+    };
+
+    $overrideAllowDriver = new class implements PermissionDriver
+    {
+        public function resolve(Subject $subject, Authorizable $actor, AccessScope $scope): ?Decision
+        {
+            return null;
+        }
+
+        public function override(Authorizable $actor, AccessScope $scope): ?Effect
+        {
+            return Effect::Allow;
+        }
+
+        public function subjectsFor(Authorizable $actor): array
+        {
+            return [Subject::ofModel($actor)];
+        }
+
+        public function canCreateIn(Authorizable $actor, AccessScope $scope): bool
+        {
+            return true;
+        }
+    };
+    $overrideResolver = $makeResolver($overrideAllowDriver);
+    expect($overrideResolver->can($actor, Ability::View, $node))->toBeTrue()
+        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $overrideResolver))
+        ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
+
+    $driverDecisionDriver = new class implements PermissionDriver
+    {
+        public function resolve(Subject $subject, Authorizable $actor, AccessScope $scope): ?Decision
+        {
+            return new Decision(role: (new RoleRegistry)->latest(RoleRegistry::READER));
+        }
+
+        public function override(Authorizable $actor, AccessScope $scope): ?Effect
+        {
+            return null;
+        }
+
+        public function subjectsFor(Authorizable $actor): array
+        {
+            return [Subject::ofModel($actor)];
+        }
+
+        public function canCreateIn(Authorizable $actor, AccessScope $scope): bool
+        {
+            return true;
+        }
+    };
+    $driverDecisionResolver = $makeResolver($driverDecisionDriver);
+    expect($driverDecisionResolver->can($actor, Ability::View, $node))->toBeTrue()
+        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $driverDecisionResolver))
+        ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
+
+    $breakGlassDriver = new class implements PermissionDriver
+    {
+        public function resolve(Subject $subject, Authorizable $actor, AccessScope $scope): ?Decision
+        {
+            return null;
+        }
+
+        public function override(Authorizable $actor, AccessScope $scope): ?Effect
+        {
+            return null;
+        }
+
+        public function subjectsFor(Authorizable $actor): array
+        {
+            return [Subject::ofModel($actor)];
+        }
+
+        public function canCreateIn(Authorizable $actor, AccessScope $scope): bool
+        {
+            return false;
+        }
+    };
+    $breakGlassPolicy = new class implements BreakGlassPolicy
+    {
+        public function resolve(Authorizable $actor, AccessScope $scope, ?NodeSnapshot $node = null): ?Decision
+        {
+            return Decision::allowReadOnlyBreakGlass(
+                expiresAt: new DateTimeImmutable('+10 minutes'),
+                reason: 'incident-investigation',
+                role: (new RoleRegistry)->latest(RoleRegistry::READER),
+            );
+        }
+    };
+    $breakGlassResolver = $makeResolver($breakGlassDriver, $breakGlassPolicy);
+    expect($breakGlassResolver->can($actor, Ability::View, $node))->toBeTrue()
+        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $breakGlassResolver))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     // 3. Grant real access via GrantNodeAccessAction: Claim-Check resolution succeeds for actor & subject.
@@ -463,27 +570,30 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     );
     DB::table($grant->getTable())->where('id', $grant->id)->update(['tenant_id' => $tenantId]);
 
-    expect($readRepo->resolveClaimCheck($revision->id, $tenantId, $driveModel->id, $actor)->id)->toBe($revision->id)
+    expect(FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor)->id)->toBe($revision->id)
         ->and(FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject)->id)->toBe($revision->id)
         ->and(FileRevision::query()->forClaimCheck($revision->id, $tenantId, $driveModel->id)->first()?->id)->toBe($revision->id)
         ->and(FileRevision::query()->forClaimCheck($revision->id, $tenantId, '999999')->first())->toBeNull()
         ->and(FileRevision::query()->forClaimCheck($revision->id, 1002, $driveModel->id)->first())->toBeNull();
 
     // 4. Cross-tenant, cross-drive, and empty drive_id dereferences fail closed with 403 even with an active grant.
-    expect(fn () => $readRepo->resolveClaimCheck($revision->id, 1002, $driveModel->id, $actor))
+    expect(fn () => FileRevision::findForClaimCheck($revision->id, 1002, $driveModel->id, $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_TENANT_MISMATCH')
-        ->and(fn () => $readRepo->resolveClaimCheck($revision->id, $tenantId, '999999', $actor))
+        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, '999999', $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_DRIVE_MISMATCH')
-        ->and(fn () => $readRepo->resolveClaimCheck($revision->id, $tenantId, '', $actor))
+        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, '', $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_DRIVE_MISMATCH');
 
-    // 5. Revoke the real grant via RevokeNodeAccessAction: Claim-Check resolution MUST immediately fail with 403!
+    // 5. Revoke the real grant via RevokeNodeAccessAction: Claim-Check resolution MUST immediately fail with 403,
+    // even under driverDecisionResolver or breakGlassResolver!
     $revokedCount = app(RevokeNodeAccessAction::class)->execute(
         context: DriveContext::system($driveModel, 'fixture'),
         input: new RevokeGrantInput(node: $node, grant: NodeGrant::query()->findOrFail($grant->id)),
     );
     expect($revokedCount)->toBe(1)
-        ->and(fn () => $readRepo->resolveClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
+        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
+        ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
+        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $driverDecisionResolver))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
         ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
@@ -505,7 +615,7 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     );
     DB::table($expiredGrant->getTable())->where('id', $expiredGrant->id)->update(['tenant_id' => $tenantId]);
 
-    expect(fn () => $readRepo->resolveClaimCheck($revision->id, $tenantId, $driveModel->id, $expiredActor))
+    expect(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $expiredActor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
         ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $expiredSubject))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');

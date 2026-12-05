@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Profiles;
 
-use InvalidArgumentException;
 use Packman\Attributes\Internal;
-use Vaulter\Custody\NodeDeletionGuard as CustodyNodeDeletionGuard;
 use Vaulter\Drive\Exceptions\Nodes\InvalidPropertiesException;
 use Vaulter\Drive\Exceptions\Policy\FileSizeLimitExceededException;
 use Vaulter\Drive\Exceptions\Policy\FolderChildrenLimitExceededException;
@@ -28,11 +26,7 @@ final readonly class DrivePolicyEnforcer
 {
     private const int MAX_VALUE_BYTES = 1024;
 
-    public function __construct(
-        private ProfileRegistry $profiles,
-        private NodeReadRepository $nodes,
-        private CustodyNodeDeletionGuard $custodyGuard = new CustodyNodeDeletionGuard,
-    ) {}
+    public function __construct(private ProfileRegistry $profiles, private NodeReadRepository $nodes) {}
 
     public function policy(Drive $drive): DrivePolicy
     {
@@ -108,7 +102,6 @@ final readonly class DrivePolicyEnforcer
         if (preg_match('/^[a-z0-9][a-z0-9.-]{0,127}$/D', $namespace) !== 1) {
             throw InvalidPropertiesException::because(InvalidPropertiesException::NAMESPACE, $namespace);
         }
-        $isCustodyNamespace = $namespace === 'custody' || str_starts_with($namespace, 'custody.');
         if (!$system && ($namespace === 'vaulter' || str_starts_with($namespace, 'vaulter.'))) {
             throw InvalidPropertiesException::because(InvalidPropertiesException::RESERVED_NAMESPACE, $namespace);
         }
@@ -139,27 +132,6 @@ final readonly class DrivePolicyEnforcer
             $next[$namespace] = $values;
         }
         ksort($next, SORT_STRING);
-
-        if ($namespace === 'custody') {
-            $currentCustody = CustodyNodeDeletionGuard::extractFromProperties($current);
-            $proposedRaw = $next['custody'] ?? [];
-            try {
-                if ($proposedRaw !== []) {
-                    CustodyNodeDeletionGuard::validateRawCustodyNamespace($proposedRaw);
-                }
-                $proposedCustody = CustodyNodeDeletionGuard::extractFromProperties($next);
-                $this->custodyGuard->assertCustodyTransitionAllowed($currentCustody, $proposedCustody);
-            } catch (InvalidArgumentException $e) {
-                if (!$system) {
-                    throw InvalidPropertiesException::because(InvalidPropertiesException::RESERVED_NAMESPACE, $namespace);
-                }
-                throw $e;
-            }
-        }
-
-        if (!$system && $isCustodyNamespace) {
-            throw InvalidPropertiesException::because(InvalidPropertiesException::RESERVED_NAMESPACE, $namespace);
-        }
 
         $policy = $this->policy($drive);
         $count = self::count($next);

@@ -22,6 +22,8 @@ use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Custody\NodeDeletionGuard;
 use Vaulter\Drive\Access\AccessResolver;
+use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Access\ValueObjects\GrantSet;
 use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Database\Factories\FileRevisionFactory;
@@ -37,6 +39,7 @@ use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Models\Concerns\GuardsWrites;
 use Vaulter\Models\Concerns\HasVaulterKeys;
 use Vaulter\Models\Concerns\ResolvesVaulterConnection;
+use Vaulter\Support\Identity;
 
 /**
  * An immutable file version: a monotonic number per file
@@ -264,7 +267,7 @@ class FileRevision extends Model
             $grantContext instanceof Closure => $grantContext($this, $ownerNode) === true,
             $grantContext instanceof Authorizable => $ownerNode instanceof Node
                 && $ownerNode->exists
-                && ($accessResolver ?? app(AccessResolver::class))->can($grantContext, Ability::View, $ownerNode),
+                && self::hasActiveAuthorizableGrant($ownerNode, $grantContext, $accessResolver, $nowUtc),
             $grantContext instanceof Subject => $ownerNode instanceof Node
                 && $ownerNode->exists
                 && self::hasActiveSubjectGrant($ownerNode, $grantContext, $nowUtc),
@@ -301,6 +304,52 @@ class FileRevision extends Model
         );
 
         return $revision;
+    }
+
+    /**
+     * Find and authorize a Claim-Check revision reference by ID with mandatory `tenant_id`,
+     * `drive_id`, and live `NodeGrant` verification (fails closed with HTTP 403).
+     *
+     * @param  Authorizable|Subject|(Closure(self, ?Node): bool)|null  $grantContext
+     *
+     * @throws HttpException with HTTP 403 Forbidden on missing revision, tenant/drive mismatch, or missing/revoked grant.
+     */
+    public static function findForClaimCheck(
+        int|string $revisionId,
+        int|string $callerTenantId,
+        int|string $callerDriveId,
+        Authorizable|Subject|Closure|null $grantContext = null,
+        ?AccessResolver $accessResolver = null,
+        ?DateTimeImmutable $nowUtc = null,
+    ): self {
+        $modelClass = app(DriveOptions::class)->model('file_revision');
+        $query = $modelClass::query();
+        if (! Identity::fitsKey($query->getModel(), $revisionId)) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_NOT_FOUND: revision claim-check could not be resolved.',
+                code: 403,
+            );
+        }
+
+        /** @var self|null $revision */
+        $revision = $query->with('file.node')->whereKey($revisionId)->first();
+        if (! $revision instanceof self) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_NOT_FOUND: revision claim-check could not be resolved.',
+                code: 403,
+            );
+        }
+
+        return self::resolveClaimCheck(
+            revision: $revision,
+            callerTenantId: $callerTenantId,
+            callerDriveId: $callerDriveId,
+            grantContext: $grantContext,
+            accessResolver: $accessResolver,
+            nowUtc: $nowUtc,
+        );
     }
 
     /**
@@ -374,6 +423,41 @@ class FileRevision extends Model
         return null;
     }
 
+    /**
+     * Require a live, unrevoked, unexpired `NodeGrant` row (grantId !== null) permitting
+     * `Ability::View` for the `Authorizable` actor. Explicitly rejects access derived only
+     * from host `override(Allow)`, `PermissionDriver` decisions, or `breakGlass` once the
+     * last `NodeGrant` has been revoked.
+     */
+    private static function hasActiveAuthorizableGrant(
+        Node $node,
+        Authorizable $actor,
+        ?AccessResolver $accessResolver = null,
+        ?DateTimeImmutable $nowUtc = null,
+    ): bool {
+        $resolver = $accessResolver ?? app(AccessResolver::class);
+        $explanation = $resolver->explain($actor, Ability::View, $node);
+        if (! $explanation->allowed) {
+            return false;
+        }
+
+        $roles = new RoleRegistry;
+        foreach ($explanation->sources as $source) {
+            if ($source->grantId === null) {
+                continue;
+            }
+            if ($nowUtc !== null && $source->expiresAt !== null && $source->expiresAt->getTimestamp() <= $nowUtc->getTimestamp()) {
+                continue;
+            }
+            $role = $roles->get($source->role, $source->roleVersion);
+            if ((new GrantSet(allowedBits: $role->bits))->allows(Ability::View)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function hasActiveSubjectGrant(Node $node, Subject $subject, ?DateTimeImmutable $nowUtc = null): bool
     {
         $now = $nowUtc !== null ? Carbon::instance($nowUtc) : Carbon::now();
@@ -409,8 +493,12 @@ class FileRevision extends Model
                 }
             }
 
-            if ($query->exists()) {
-                return true;
+            /** @var iterable<int, NodeGrant> $grants */
+            $grants = $query->get();
+            foreach ($grants as $grant) {
+                if ((new GrantSet(allowedBits: $grant->role()->bits))->allows(Ability::View)) {
+                    return true;
+                }
             }
 
             if (! $current->inherit_grants || $current->parent_id === null) {

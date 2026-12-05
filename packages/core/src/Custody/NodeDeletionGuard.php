@@ -91,14 +91,14 @@ final readonly class NodeDeletionGuard
         }
 
         $openEnded = ($custodyState['open_ended_until_event'] ?? false)
-            || ($profile !== null && $profile['open_ended_until_event'] && $eventReleasedAt === null && $retainUntil === null);
+            || ($profile !== null && $profile['open_ended_until_event'] && ($eventReleasedAt === null || $eventReleasedAt > $now));
 
         if ($litigationHold) {
             return $this->lockedDecision('litigation_hold_active', $profileCode, $retainUntil);
         }
 
-        if ($openEnded && $retainUntil === null) {
-            return $this->lockedDecision('open_ended_event_hold_active', $profileCode, null);
+        if ($openEnded) {
+            return $this->lockedDecision('open_ended_event_hold_active', $profileCode, $retainUntil);
         }
 
         if ($retainUntil !== null && $retainUntil > $now) {
@@ -224,16 +224,17 @@ final readonly class NodeDeletionGuard
         array $currentState,
         array $proposedState,
         ?DateTimeImmutable $nowUtc = null,
+        bool $eventReleaseConfirmed = false,
     ): void {
         $utc = new DateTimeZone('UTC');
         $now = ($nowUtc ?? new DateTimeImmutable('now', $utc))->setTimezone($utc);
 
-        $proposed = $this->resolveNormalizedState($proposedState);
+        $proposed = $this->resolveNormalizedState($proposedState, $now);
         if ($currentState === []) {
             return;
         }
 
-        $current = $this->resolveNormalizedState($currentState);
+        $current = $this->resolveNormalizedState($currentState, $now);
 
         if ($current['litigation_hold'] && ! $proposed['litigation_hold']) {
             $this->throwLocked(
@@ -244,14 +245,31 @@ final readonly class NodeDeletionGuard
             );
         }
 
-        if ($current['open_ended'] && ! $proposed['open_ended']) {
-            $validEventRelease = ! $current['litigation_hold']
+        if ($proposed['event_released_at'] !== null && $proposed['event_released_at'] > $now) {
+            $this->throwLocked(
+                self::OPERATION_UPDATE_CUSTODY,
+                'future_event_release_forbidden',
+                $current['profile_code'] ?? $proposed['profile_code'],
+                $current['retain_until'] ?? $proposed['retain_until'],
+            );
+        }
+
+        $requestedRelease = ! $proposed['open_ended']
+            || (array_key_exists('open_ended_until_event', $proposedState) && $proposedState['open_ended_until_event'] === false)
+            || ($current['event_released_at'] === null && $proposed['event_released_at'] !== null);
+
+        if ($current['open_ended'] && $requestedRelease) {
+            // Releasing an open-ended event-driven hold requires explicit confirmation that the
+            // release event has already occurred (`event_released_at <= nowUtc`), never a future
+            // or unconfirmed timestamp.
+            $validEventRelease = $eventReleaseConfirmed
+                && ! $current['litigation_hold']
                 && $current['profile'] !== null
                 && $current['profile']['kind'] === 'event_driven'
                 && $proposed['profile'] !== null
                 && self::isSameOrAliasProfile($current['profile'], $proposed['profile'])
                 && $proposed['event_released_at'] !== null
-                && $proposed['event_released_at'] >= $now;
+                && $proposed['event_released_at'] <= $now;
 
             if ($validEventRelease) {
                 $expectedTail = RetentionProfileRegistry::computeRetainUntil(
@@ -318,7 +336,9 @@ final readonly class NodeDeletionGuard
             }
         }
 
-        if ($current['retain_until'] !== null && ! $proposed['open_ended'] && ! $proposed['litigation_hold']) {
+        // Monotonic retention horizon invariant MUST hold unconditionally whenever a retention_until
+        // was already persisted — even when the proposed state activates litigation_hold or open_ended.
+        if ($current['retain_until'] !== null) {
             if ($proposed['retain_until'] === null) {
                 $this->throwLocked(
                     self::OPERATION_UPDATE_CUSTODY,
@@ -503,8 +523,11 @@ final readonly class NodeDeletionGuard
      *     anchor_at: ?DateTimeImmutable
      * }
      */
-    private function resolveNormalizedState(array $custodyState): array
+    private function resolveNormalizedState(array $custodyState, ?DateTimeImmutable $nowUtc = null): array
     {
+        $utc = new DateTimeZone('UTC');
+        $now = ($nowUtc ?? new DateTimeImmutable('now', $utc))->setTimezone($utc);
+
         $rawProfile = $custodyState['retention_profile'] ?? null;
         $profileCode = $rawProfile !== null && trim($rawProfile) !== ''
             ? trim($rawProfile)
@@ -519,13 +542,13 @@ final readonly class NodeDeletionGuard
         if ($retainUntil === null && $profile !== null) {
             if ($profile['kind'] === 'calendar' && $anchorAt !== null) {
                 $retainUntil = RetentionProfileRegistry::computeRetainUntil($profile['code'], $anchorAt);
-            } elseif ($profile['kind'] === 'event_driven' && $eventReleasedAt !== null) {
+            } elseif ($profile['kind'] === 'event_driven' && $eventReleasedAt !== null && $eventReleasedAt <= $now) {
                 $retainUntil = RetentionProfileRegistry::computeRetainUntil($profile['code'], $anchorAt ?? $eventReleasedAt, $eventReleasedAt);
             }
         }
 
         $openEnded = ($custodyState['open_ended_until_event'] ?? false)
-            || ($profile !== null && $profile['open_ended_until_event'] && $eventReleasedAt === null && $retainUntil === null);
+            || ($profile !== null && $profile['open_ended_until_event'] && ($eventReleasedAt === null || $eventReleasedAt > $now));
 
         return [
             'profile_code' => $profileCode,
