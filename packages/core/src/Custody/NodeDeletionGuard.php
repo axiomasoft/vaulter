@@ -6,8 +6,10 @@ namespace Vaulter\Custody;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 /**
  * Deterministic custody guard enforcing statutory 402-FZ / 125-FZ retention holds.
@@ -40,6 +42,8 @@ final readonly class NodeDeletionGuard
     public const string OPERATION_SUPERSEDE_REVISION = 'supersede_revision';
 
     public const string OPERATION_RESTORE_REVISION = 'restore_revision';
+
+    public const string OPERATION_UPDATE_CUSTODY = 'update_custody';
 
     /**
      * Evaluate whether a custody-controlled node/revision is currently locked.
@@ -126,17 +130,20 @@ final readonly class NodeDeletionGuard
      *
      * @throws HttpException with HTTP 423 Locked when a legal hold or retention horizon is active.
      */
-    public function assertDeletable(array $custodyState, ?DateTimeImmutable $nowUtc = null): void
-    {
-        $this->assertAllowed($custodyState, self::OPERATION_DELETE, $nowUtc);
+    public function assertDeletable(
+        array $custodyState,
+        ?DateTimeImmutable $nowUtc = null,
+        string $operation = self::OPERATION_DELETE,
+    ): void {
+        $this->assertAllowed($custodyState, $operation, $nowUtc);
     }
 
     /**
      * Assert that committing or superseding a file revision is permitted.
      *
-     * Archival CAdES-A restamping MUST write `.sig.vN` as a separate append-only CAS evidence
-     * node (`$appendOnlyEvidence = true` and `$artifactName` matching `.sig.vN`), never overwriting
-     * sealed archival XML or signature bytes.
+     * Archival CAdES-A restamping MUST write `.sig.vN` as a brand-new separate CAS evidence
+     * node (`$isNewSeparateCasNode = true`, `$appendOnlyEvidence = true`, and `$artifactName`
+     * matching `.sig.vN`), never appending a revision to or overwriting an already-held file node.
      *
      * @param array{
      *     retention_profile?: ?string,
@@ -155,8 +162,14 @@ final readonly class NodeDeletionGuard
         ?string $artifactName = null,
         bool $appendOnlyEvidence = false,
         string $operation = self::OPERATION_COMMIT_NEW_VERSION,
+        bool $isNewSeparateCasNode = false,
     ): void {
-        if ($appendOnlyEvidence && self::isAppendOnlyEvidenceArtifact($artifactName)) {
+        if (
+            $operation === self::OPERATION_COMMIT_NEW_VERSION
+            && $isNewSeparateCasNode
+            && $appendOnlyEvidence
+            && self::isAppendOnlyEvidenceArtifact($artifactName)
+        ) {
             return;
         }
 
@@ -180,6 +193,183 @@ final readonly class NodeDeletionGuard
     public function assertRevisionRestoreAllowed(array $custodyState, ?DateTimeImmutable $nowUtc = null): void
     {
         $this->assertAllowed($custodyState, self::OPERATION_RESTORE_REVISION, $nowUtc);
+    }
+
+    /**
+     * Assert that transitioning custody metadata from `$currentState` to `$proposedState`
+     * obeys monotonic retention extension (`effective_retain_until = max(current, proposed)`)
+     * and hold immutability.
+     *
+     * @param array{
+     *     retention_profile?: ?string,
+     *     retention_until?: DateTimeImmutable|string|null,
+     *     litigation_hold?: bool,
+     *     open_ended_until_event?: bool,
+     *     event_released_at?: DateTimeImmutable|string|null,
+     *     anchor_at?: DateTimeImmutable|string|null
+     * } $currentState
+     * @param array{
+     *     retention_profile?: ?string,
+     *     retention_until?: DateTimeImmutable|string|null,
+     *     litigation_hold?: bool,
+     *     open_ended_until_event?: bool,
+     *     event_released_at?: DateTimeImmutable|string|null,
+     *     anchor_at?: DateTimeImmutable|string|null
+     * } $proposedState
+     *
+     * @throws HttpException with HTTP 423 Locked when a transition weakens or removes an active hold/retention.
+     * @throws InvalidArgumentException when proposed custody fields contain unknown profiles or invalid dates.
+     */
+    public function assertCustodyTransitionAllowed(
+        array $currentState,
+        array $proposedState,
+        ?DateTimeImmutable $nowUtc = null,
+    ): void {
+        $utc = new DateTimeZone('UTC');
+        $now = ($nowUtc ?? new DateTimeImmutable('now', $utc))->setTimezone($utc);
+
+        $proposed = $this->resolveNormalizedState($proposedState);
+        if ($currentState === []) {
+            return;
+        }
+
+        $current = $this->resolveNormalizedState($currentState);
+
+        if ($current['litigation_hold'] && ! $proposed['litigation_hold']) {
+            $this->throwLocked(
+                self::OPERATION_UPDATE_CUSTODY,
+                'litigation_hold_immutable',
+                $current['profile_code'],
+                $current['retain_until'],
+            );
+        }
+
+        if ($current['open_ended'] && ! $proposed['open_ended']) {
+            $validEventRelease = ! $current['litigation_hold']
+                && $current['profile'] !== null
+                && $current['profile']['kind'] === 'event_driven'
+                && $proposed['profile'] !== null
+                && self::isSameOrAliasProfile($current['profile'], $proposed['profile'])
+                && $proposed['event_released_at'] !== null
+                && $proposed['event_released_at'] >= $now;
+
+            if ($validEventRelease) {
+                $expectedTail = RetentionProfileRegistry::computeRetainUntil(
+                    $current['profile']['code'],
+                    $proposed['anchor_at'] ?? $current['anchor_at'] ?? $proposed['event_released_at'],
+                    $proposed['event_released_at'],
+                );
+                if (
+                    $proposed['retain_until'] === null
+                    || $expectedTail === null
+                    || $proposed['retain_until'] < $expectedTail
+                ) {
+                    $validEventRelease = false;
+                }
+            }
+
+            if (! $validEventRelease) {
+                $this->throwLocked(
+                    self::OPERATION_UPDATE_CUSTODY,
+                    'open_ended_hold_immutable',
+                    $current['profile_code'],
+                    $current['retain_until'],
+                );
+            }
+        }
+
+        if ($current['profile'] !== null) {
+            if ($proposed['profile'] === null) {
+                if (
+                    $current['litigation_hold']
+                    || $current['open_ended']
+                    || $current['retain_until'] === null
+                    || $current['retain_until'] > $now
+                ) {
+                    $this->throwLocked(
+                        self::OPERATION_UPDATE_CUSTODY,
+                        'retention_profile_removal_blocked',
+                        $current['profile_code'],
+                        $current['retain_until'],
+                    );
+                }
+            } else {
+                if ($current['profile']['kind'] === 'litigation' && $proposed['profile']['kind'] !== 'litigation') {
+                    $this->throwLocked(
+                        self::OPERATION_UPDATE_CUSTODY,
+                        'litigation_hold_immutable',
+                        $current['profile_code'],
+                        $current['retain_until'],
+                    );
+                }
+
+                if (
+                    $current['profile']['kind'] === 'calendar'
+                    && $proposed['profile']['kind'] === 'calendar'
+                    && $proposed['profile']['years'] < $current['profile']['years']
+                ) {
+                    $this->throwLocked(
+                        self::OPERATION_UPDATE_CUSTODY,
+                        'retention_profile_downgrade_blocked',
+                        $current['profile_code'],
+                        $current['retain_until'],
+                    );
+                }
+            }
+        }
+
+        if ($current['retain_until'] !== null && ! $proposed['open_ended'] && ! $proposed['litigation_hold']) {
+            if ($proposed['retain_until'] === null) {
+                $this->throwLocked(
+                    self::OPERATION_UPDATE_CUSTODY,
+                    'retention_until_removal_blocked',
+                    $current['profile_code'],
+                    $current['retain_until'],
+                );
+            }
+
+            if ($proposed['retain_until'] < $current['retain_until']) {
+                $this->throwLocked(
+                    self::OPERATION_UPDATE_CUSTODY,
+                    'monotonic_retention_violation',
+                    $current['profile_code'],
+                    $current['retain_until'],
+                );
+            }
+        }
+    }
+
+    /**
+     * Validate raw `properties['custody']` entries before persisting them.
+     *
+     * @param  array<string, mixed>  $raw
+     */
+    public static function validateRawCustodyNamespace(array $raw): void
+    {
+        if (array_key_exists('retention_profile', $raw)) {
+            if (! is_string($raw['retention_profile']) || trim($raw['retention_profile']) === '') {
+                throw new InvalidArgumentException('Custody retention_profile must be a non-empty registered profile code.');
+            }
+            RetentionProfileRegistry::get($raw['retention_profile']);
+        }
+
+        foreach (['retention_until', 'event_released_at', 'anchor_at'] as $dateKey) {
+            if (array_key_exists($dateKey, $raw)) {
+                if (! is_string($raw[$dateKey]) || trim($raw[$dateKey]) === '') {
+                    throw new InvalidArgumentException("Custody {$dateKey} must be a valid UTC ISO-8601 timestamp.");
+                }
+                self::parseUtc($raw[$dateKey]);
+            }
+        }
+
+        foreach (['litigation_hold', 'open_ended_until_event'] as $boolKey) {
+            if (array_key_exists($boolKey, $raw)) {
+                $parsed = filter_var($raw[$boolKey], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+                if ($parsed === null) {
+                    throw new InvalidArgumentException("Custody {$boolKey} must be a boolean value.");
+                }
+            }
+        }
     }
 
     /**
@@ -250,8 +440,22 @@ final readonly class NodeDeletionGuard
             return;
         }
 
-        $profile = $decision['profile_code'] ?? 'unspecified';
-        $until = $decision['retention_until'] ?? 'open-ended';
+        $this->throwLocked(
+            $operation,
+            $decision['reason'] ?? 'locked',
+            $decision['profile_code'],
+            $decision['retention_until'] !== null ? self::parseUtc($decision['retention_until']) : null,
+        );
+    }
+
+    private function throwLocked(
+        string $operation,
+        string $reason,
+        ?string $profileCode,
+        ?DateTimeImmutable $retainUntil,
+    ): never {
+        $profile = $profileCode ?? 'unspecified';
+        $until = $retainUntil?->format(DateTimeImmutable::ATOM) ?? 'open-ended';
 
         throw new HttpException(
             statusCode: self::HTTP_STATUS_LOCKED,
@@ -262,7 +466,7 @@ final readonly class NodeDeletionGuard
                 $operation,
                 $profile,
                 $until,
-                $decision['reason'] ?? 'locked',
+                $reason,
             ),
             headers: [
                 'X-Vaulter-Error-Code' => self::ERROR_CODE,
@@ -270,6 +474,80 @@ final readonly class NodeDeletionGuard
             ],
             code: self::HTTP_STATUS_LOCKED,
         );
+    }
+
+    /**
+     * @param array{
+     *     retention_profile?: ?string,
+     *     retention_until?: DateTimeImmutable|string|null,
+     *     litigation_hold?: bool,
+     *     open_ended_until_event?: bool,
+     *     event_released_at?: DateTimeImmutable|string|null,
+     *     anchor_at?: DateTimeImmutable|string|null
+     * } $custodyState
+     * @return array{
+     *     profile_code: ?string,
+     *     profile: ?array{
+     *         code: string,
+     *         kind: 'calendar'|'event_driven'|'litigation',
+     *         years: int,
+     *         open_ended_until_event: bool,
+     *         litigation_hold: bool,
+     *         alias_of: ?string,
+     *         description: string
+     *     },
+     *     litigation_hold: bool,
+     *     open_ended: bool,
+     *     retain_until: ?DateTimeImmutable,
+     *     event_released_at: ?DateTimeImmutable,
+     *     anchor_at: ?DateTimeImmutable
+     * }
+     */
+    private function resolveNormalizedState(array $custodyState): array
+    {
+        $rawProfile = $custodyState['retention_profile'] ?? null;
+        $profileCode = $rawProfile !== null && trim($rawProfile) !== ''
+            ? trim($rawProfile)
+            : null;
+        $profile = $profileCode !== null ? RetentionProfileRegistry::get($profileCode) : null;
+
+        $litigationHold = ($custodyState['litigation_hold'] ?? false) || ($profile !== null && $profile['litigation_hold']);
+        $eventReleasedAt = self::parseUtc($custodyState['event_released_at'] ?? null);
+        $retainUntil = self::parseUtc($custodyState['retention_until'] ?? null);
+        $anchorAt = self::parseUtc($custodyState['anchor_at'] ?? null);
+
+        if ($retainUntil === null && $profile !== null) {
+            if ($profile['kind'] === 'calendar' && $anchorAt !== null) {
+                $retainUntil = RetentionProfileRegistry::computeRetainUntil($profile['code'], $anchorAt);
+            } elseif ($profile['kind'] === 'event_driven' && $eventReleasedAt !== null) {
+                $retainUntil = RetentionProfileRegistry::computeRetainUntil($profile['code'], $anchorAt ?? $eventReleasedAt, $eventReleasedAt);
+            }
+        }
+
+        $openEnded = ($custodyState['open_ended_until_event'] ?? false)
+            || ($profile !== null && $profile['open_ended_until_event'] && $eventReleasedAt === null && $retainUntil === null);
+
+        return [
+            'profile_code' => $profileCode,
+            'profile' => $profile,
+            'litigation_hold' => $litigationHold,
+            'open_ended' => $openEnded,
+            'retain_until' => $retainUntil,
+            'event_released_at' => $eventReleasedAt,
+            'anchor_at' => $anchorAt,
+        ];
+    }
+
+    /**
+     * @param array{code: string, alias_of: ?string} $left
+     * @param array{code: string, alias_of: ?string} $right
+     */
+    private static function isSameOrAliasProfile(array $left, array $right): bool
+    {
+        $leftCanonical = $left['alias_of'] ?? $left['code'];
+        $rightCanonical = $right['alias_of'] ?? $right['code'];
+
+        return $leftCanonical === $rightCanonical;
     }
 
     /**
@@ -311,6 +589,10 @@ final readonly class NodeDeletionGuard
             return null;
         }
 
-        return (new DateTimeImmutable($trimmed, $utc))->setTimezone($utc);
+        try {
+            return (new DateTimeImmutable($trimmed, $utc))->setTimezone($utc);
+        } catch (Throwable $e) {
+            throw new InvalidArgumentException("Invalid UTC custody timestamp [{$trimmed}].", previous: $e);
+        }
     }
 }

@@ -44,14 +44,15 @@ CMD=(
   "$OUTPUT_FILE"
 )
 
-if command -v bwrap >/dev/null 2>&1 && [ "${VAULTER_TYPST_DISABLE_BWRAP:-0}" != "1" ]; then
-  exec bwrap \
-    --unshare-net \
-    --die-with-parent \
-    --ro-bind / / \
-    --bind "$(dirname "$OUTPUT_FILE")" "$(dirname "$OUTPUT_FILE")" \
-    --ro-bind "$EMPTY_PKG_DIR" "$EMPTY_PKG_DIR" \
-    -- "${CMD[@]}"
+if ! command -v bwrap >/dev/null 2>&1; then
+  echo "ERR_TYPST_SANDBOX_UNAVAILABLE: bubblewrap (bwrap --unshare-net) is required for networkless Typst rendering; refusing to execute without network namespace isolation." >&2
+  exit 69
 fi
 
-exec "${CMD[@]}"
+bwrap \
+  --unshare-net \
+  --die-with-parent \
+  --ro-bind / / \
+  --bind "$(dirname "$OUTPUT_FILE")" "$(dirname "$OUTPUT_FILE")" \
+  --ro-bind "$EMPTY_PKG_DIR" "$EMPTY_PKG_DIR" \
+  -- "${CMD[@]}"

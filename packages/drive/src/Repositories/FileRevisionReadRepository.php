@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Repositories;
 
+use Closure;
+use DateTimeImmutable;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Packman\Attributes\Internal;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Vaulter\Drive\Access\AccessResolver;
+use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Models\File;
 use Vaulter\Drive\Models\FileRevision;
@@ -82,6 +88,53 @@ final class FileRevisionReadRepository
         return $this->query()
             ->where('file_id', $file->getRawOriginal($file->getKeyName()))
             ->orderByDesc('number');
+    }
+
+    /**
+     * Resolve a Claim-Check revision reference by ID with mandatory tenant_id, drive_id,
+     * and live grant verification (fail-closed when no grant context is supplied or grant is revoked/expired).
+     *
+     * @param  Authorizable|Subject|(Closure(FileRevision, ?Node): bool)|null  $grantContext
+     *
+     * @throws HttpException with HTTP 403 Forbidden on tenant, drive, missing revision, or grant failure.
+     */
+    public function resolveClaimCheck(
+        int|string $revisionId,
+        int|string $tenantId,
+        int|string $driveId,
+        Authorizable|Subject|Closure|null $grantContext = null,
+        ?AccessResolver $accessResolver = null,
+        ?DateTimeImmutable $nowUtc = null,
+    ): FileRevision {
+        $model = $this->vaulterConfig->model('file_revision');
+        $query = $model::query();
+        if (! Identity::fitsKey($query->getModel(), $revisionId)) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_NOT_FOUND: revision claim-check could not be resolved.',
+                code: 403,
+            );
+        }
+
+        /** @var FileRevision|null $revision */
+        $revision = $query->with('file.node')->whereKey($revisionId)->first();
+        if (! $revision instanceof FileRevision) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_NOT_FOUND: revision claim-check could not be resolved.',
+                code: 403,
+            );
+        }
+
+        $revision->assertClaimCheckAccess(
+            callerTenantId: $tenantId,
+            callerDriveId: $driveId,
+            grantContext: $grantContext,
+            accessResolver: $accessResolver,
+            nowUtc: $nowUtc,
+        );
+
+        return $revision;
     }
 
     /**

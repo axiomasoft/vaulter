@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Vaulter\Drive\Models;
 
 use Carbon\CarbonImmutable;
+use Closure;
+use DateTimeImmutable;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,9 +19,15 @@ use Override;
 use Packman\Attributes\Internal;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Vaulter\Configuration\DatabaseOptions;
+use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Custody\NodeDeletionGuard;
+use Vaulter\Drive\Access\AccessResolver;
+use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Database\Factories\FileRevisionFactory;
+use Vaulter\Drive\Enums\Access\Ability;
+use Vaulter\Drive\Enums\Access\GrantScope;
+use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\Concerns\StampsDriveTenant;
 use Vaulter\Drive\Models\Content\ScanEvidenceRecord;
 use Vaulter\Drive\Models\Content\ScanObligation;
@@ -166,8 +175,8 @@ class FileRevision extends Model
     }
 
     /**
-     * Scope a Claim-Check lookup strictly to the calling tenant (and optionally drive),
-     * preventing cross-tenant dereferencing of a guessed or leaked `revisionId`.
+     * Scope a Claim-Check lookup strictly to the calling tenant and drive,
+     * preventing cross-tenant or cross-drive dereferencing of a guessed or leaked `revisionId`.
      *
      * @param  Builder<$this> $query
      * @return Builder<$this>
@@ -176,33 +185,42 @@ class FileRevision extends Model
         Builder $query,
         int|string $revisionId,
         int|string $tenantId,
-        int|string|null $driveId = null,
+        int|string $driveId,
     ): Builder {
-        $scoped = $query->whereKey($revisionId)->where('tenant_id', $tenantId);
-        if ($driveId !== null) {
-            $scoped->whereHas('file.node', static function (Builder $nodeQuery) use ($driveId): void {
-                $nodeQuery->where('drive_id', $driveId);
-            });
+        if ((is_string($tenantId) && trim($tenantId) === '') || (is_string($driveId) && trim($driveId) === '')) {
+            return $query->whereRaw('1 = 0');
         }
 
-        return $scoped;
+        return $query
+            ->whereKey($revisionId)
+            ->where('tenant_id', $tenantId)
+            ->whereHas('file.node', static function (Builder $nodeQuery) use ($driveId): void {
+                $nodeQuery->where('drive_id', $driveId);
+            });
     }
 
     /**
-     * Assert that the calling tenant/drive holds an active grant to dereference this
-     * Claim-Check `FileRevision` (blocks cross-tenant and post-handover/revoked reads).
+     * Assert that the calling tenant and drive hold a live, unrevoked grant to dereference this
+     * Claim-Check `FileRevision` (blocks cross-tenant, cross-drive, and post-handover/revoked reads).
+     *
+     * Fails CLOSED when no active grant context (`Authorizable`, `Subject`, or explicit verifier
+     * `Closure`) proves live access.
+     *
+     * @param  Authorizable|Subject|(Closure(self, ?Node): bool)|null  $grantContext
      *
      * @throws HttpException with HTTP 403 Forbidden on tenant, drive, or grant mismatch.
      */
     public function assertClaimCheckAccess(
         int|string $callerTenantId,
-        int|string|null $callerDriveId = null,
-        bool $hasActiveGrant = true,
+        int|string $callerDriveId,
+        Authorizable|Subject|Closure|null $grantContext = null,
+        ?AccessResolver $accessResolver = null,
+        ?DateTimeImmutable $nowUtc = null,
     ): void {
-        if (! $hasActiveGrant) {
+        if (is_string($callerTenantId) && trim($callerTenantId) === '') {
             throw new HttpException(
                 statusCode: 403,
-                message: 'ERR_CLAIM_CHECK_GRANT_REVOKED: caller does not hold an active grant for this revision.',
+                message: 'ERR_CLAIM_CHECK_TENANT_MISMATCH: calling tenant identifier is required.',
                 code: 403,
             );
         }
@@ -216,34 +234,77 @@ class FileRevision extends Model
             );
         }
 
-        if ($callerDriveId !== null) {
-            $ownerDriveId = $this->resolveOwnerDriveId();
-            if ($ownerDriveId === null || (string) $ownerDriveId !== (string) $callerDriveId) {
-                throw new HttpException(
-                    statusCode: 403,
-                    message: 'ERR_CLAIM_CHECK_DRIVE_MISMATCH: revision does not belong to the calling drive.',
-                    code: 403,
-                );
-            }
+        if (is_string($callerDriveId) && trim($callerDriveId) === '') {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_DRIVE_MISMATCH: calling drive identifier is required.',
+                code: 403,
+            );
+        }
+
+        $ownerDriveId = $this->resolveOwnerDriveId();
+        if ($ownerDriveId === null || (string) $ownerDriveId !== (string) $callerDriveId) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_DRIVE_MISMATCH: revision does not belong to the calling drive.',
+                code: 403,
+            );
+        }
+
+        if ($grantContext === null) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_GRANT_REVOKED: active grant verification context is required.',
+                code: 403,
+            );
+        }
+
+        $ownerNode = $this->resolveOwnerNode();
+        $granted = match (true) {
+            $grantContext instanceof Closure => $grantContext($this, $ownerNode) === true,
+            $grantContext instanceof Authorizable => $ownerNode instanceof Node
+                && $ownerNode->exists
+                && ($accessResolver ?? app(AccessResolver::class))->can($grantContext, Ability::View, $ownerNode),
+            $grantContext instanceof Subject => $ownerNode instanceof Node
+                && $ownerNode->exists
+                && self::hasActiveSubjectGrant($ownerNode, $grantContext, $nowUtc),
+        };
+
+        if (! $granted) {
+            throw new HttpException(
+                statusCode: 403,
+                message: 'ERR_CLAIM_CHECK_GRANT_REVOKED: caller does not hold an active grant for this revision.',
+                code: 403,
+            );
         }
     }
 
     /**
      * Resolve and authorize a Claim-Check revision reference for a caller tenant/drive.
+     *
+     * @param  Authorizable|Subject|(Closure(self, ?Node): bool)|null  $grantContext
      */
     public static function resolveClaimCheck(
         self $revision,
         int|string $callerTenantId,
-        int|string|null $callerDriveId = null,
-        bool $hasActiveGrant = true,
+        int|string $callerDriveId,
+        Authorizable|Subject|Closure|null $grantContext = null,
+        ?AccessResolver $accessResolver = null,
+        ?DateTimeImmutable $nowUtc = null,
     ): self {
-        $revision->assertClaimCheckAccess($callerTenantId, $callerDriveId, $hasActiveGrant);
+        $revision->assertClaimCheckAccess(
+            callerTenantId: $callerTenantId,
+            callerDriveId: $callerDriveId,
+            grantContext: $grantContext,
+            accessResolver: $accessResolver,
+            nowUtc: $nowUtc,
+        );
 
         return $revision;
     }
 
     /**
-     * Resolve custody retention metadata from the owning node when available.
+     * Resolve custody retention metadata from the owning node's persisted state when available.
      *
      * @return array{
      *     retention_profile?: ?string,
@@ -256,17 +317,49 @@ class FileRevision extends Model
      */
     public function custodyState(): array
     {
+        $ownerNode = $this->resolveOwnerNode(preferPersisted: true);
+
+        return NodeDeletionGuard::extractFromProperties($ownerNode instanceof Node ? $ownerNode->properties : null);
+    }
+
+    private function resolveOwnerNode(bool $preferPersisted = true): ?Node
+    {
+        if ($preferPersisted && $this->exists) {
+            /** @var File|null $loadedFile */
+            $loadedFile = $this->file()->with('node')->first();
+            $loadedNode = $loadedFile?->node;
+            if ($loadedNode instanceof Node) {
+                return $loadedNode;
+            }
+        }
+
         $file = $this->relationLoaded('file') ? $this->getRelation('file') : null;
         if ($file instanceof File) {
+            if ($preferPersisted && $file->exists) {
+                /** @var Node|null $persistedNode */
+                $persistedNode = $file->node()->first();
+                if ($persistedNode instanceof Node) {
+                    return $persistedNode;
+                }
+            }
+
             $node = $file->relationLoaded('node') ? $file->getRelation('node') : null;
             if ($node instanceof Node) {
-                return NodeDeletionGuard::extractFromProperties($node->properties);
+                if ($preferPersisted && $node->exists) {
+                    /** @var Node|null $freshNode */
+                    $freshNode = $node->newQuery()->whereKey($node->getKey())->first();
+                    if ($freshNode instanceof Node) {
+                        return $freshNode;
+                    }
+                }
+
+                return $node;
             }
             if ($file->exists) {
                 /** @var Node|null $loadedNode */
                 $loadedNode = $file->node()->first();
 
-                return NodeDeletionGuard::extractFromProperties($loadedNode?->properties);
+                return $loadedNode;
             }
         }
 
@@ -275,10 +368,64 @@ class FileRevision extends Model
             $loadedFile = $this->file()->with('node')->first();
             $loadedNode = $loadedFile?->node;
 
-            return NodeDeletionGuard::extractFromProperties($loadedNode instanceof Node ? $loadedNode->properties : null);
+            return $loadedNode instanceof Node ? $loadedNode : null;
         }
 
-        return [];
+        return null;
+    }
+
+    private static function hasActiveSubjectGrant(Node $node, Subject $subject, ?DateTimeImmutable $nowUtc = null): bool
+    {
+        $now = $nowUtc !== null ? Carbon::instance($nowUtc) : Carbon::now();
+        $grantClass = app(DriveOptions::class)->model('grant');
+        $strictTenancy = app(TenancyOptions::class)->enabled;
+        $visited = [];
+        $current = $node;
+
+        while ($current instanceof Node) {
+            $key = (string) $current->id;
+            if (isset($visited[$key])) {
+                break;
+            }
+            $visited[$key] = true;
+
+            /** @var Builder<NodeGrant> $query */
+            $query = $grantClass::query()
+                ->where('node_id', $current->getKey())
+                ->forSubjects([$subject])
+                ->notExpired($now);
+
+            if ($current !== $node) {
+                $query->where('scope', GrantScope::Subtree->value);
+            }
+
+            if ($node->tenant_id !== null) {
+                if ($strictTenancy) {
+                    $query->where('tenant_id', $node->tenant_id);
+                } else {
+                    $query->where(static function (Builder $tenantQuery) use ($node): void {
+                        $tenantQuery->where('tenant_id', $node->tenant_id)->orWhereNull('tenant_id');
+                    });
+                }
+            }
+
+            if ($query->exists()) {
+                return true;
+            }
+
+            if (! $current->inherit_grants || $current->parent_id === null) {
+                break;
+            }
+
+            /** @var Node|null $parent */
+            $parent = $current->newQuery()
+                ->whereKey($current->parent_id)
+                ->where('drive_id', $node->drive_id)
+                ->first();
+            $current = $parent;
+        }
+
+        return false;
     }
 
     private function resolveOwnerDriveId(): int|string|null
@@ -289,28 +436,7 @@ class FileRevision extends Model
             return is_int($raw) || is_string($raw) ? $raw : null;
         }
 
-        $file = $this->relationLoaded('file') ? $this->getRelation('file') : null;
-        if ($file instanceof File) {
-            $node = $file->relationLoaded('node') ? $file->getRelation('node') : null;
-            if ($node instanceof Node) {
-                return $node->drive_id;
-            }
-            if ($file->exists) {
-                /** @var Node|null $loadedNode */
-                $loadedNode = $file->node()->first();
-
-                return $loadedNode?->drive_id;
-            }
-        }
-
-        if ($this->exists) {
-            /** @var File|null $loadedFile */
-            $loadedFile = $this->file()->with('node')->first();
-
-            return $loadedFile?->node?->drive_id;
-        }
-
-        return null;
+        return $this->resolveOwnerNode(preferPersisted: true)?->drive_id;
     }
 
     /**

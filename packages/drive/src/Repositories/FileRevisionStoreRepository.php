@@ -52,14 +52,31 @@ final class FileRevisionStoreRepository
         $artifactName = isset($attributes['original_name']) && is_string($attributes['original_name'])
             ? $attributes['original_name']
             : null;
-        $effectiveCustody = $custodyState ?? $this->resolveExistingFileCustody($attributes);
-        if ($effectiveCustody !== []) {
+        [$persistedCustody, $hasExistingRevision] = $this->resolvePersistedFileState($attributes);
+        $number = $attributes['number'] ?? null;
+        $isNewSeparateCasNode = ! $hasExistingRevision && ($number === null || $number === 1);
+
+        // Always enforce against the target node's persisted custody state first so a caller-supplied
+        // custodyState can never weaken or bypass an active hold.
+        if ($persistedCustody !== []) {
             $this->custodyGuard->assertRevisionCommitAllowed(
-                custodyState: $effectiveCustody,
+                custodyState: $persistedCustody,
                 nowUtc: $nowUtc,
                 artifactName: $artifactName,
                 appendOnlyEvidence: $appendOnlyEvidence,
                 operation: NodeDeletionGuard::OPERATION_COMMIT_NEW_VERSION,
+                isNewSeparateCasNode: $isNewSeparateCasNode,
+            );
+        }
+
+        if ($custodyState !== null && $custodyState !== []) {
+            $this->custodyGuard->assertRevisionCommitAllowed(
+                custodyState: $custodyState,
+                nowUtc: $nowUtc,
+                artifactName: $artifactName,
+                appendOnlyEvidence: $appendOnlyEvidence,
+                operation: NodeDeletionGuard::OPERATION_COMMIT_NEW_VERSION,
+                isNewSeparateCasNode: $isNewSeparateCasNode,
             );
         }
 
@@ -76,9 +93,10 @@ final class FileRevisionStoreRepository
     /**
      * Guarded write path for committing a new file version onto an existing file aggregate.
      *
-     * Rejects overwriting sealed archival XML/signatures with HTTP 423 Locked (`ERR_LEGAL_HOLD`)
-     * while allowing append-only CAdES-A `.sig.vN` cryptographic evidence nodes when explicitly
-     * marked `$appendOnlyEvidence = true`.
+     * Always enforces the target node's persisted custody state and rejects appending a new
+     * revision onto an already-held file node with HTTP 423 Locked (`ERR_LEGAL_HOLD`) — even
+     * if `$appendOnlyEvidence = true` or a `.sig.vN` filename is passed (archival CAdES-A
+     * restamping MUST create a separate new CAS node, never append revisions to a held node).
      *
      * @param  array<string, mixed>  $attributes
      * @param  array{
@@ -97,23 +115,39 @@ final class FileRevisionStoreRepository
         ?DateTimeImmutable $nowUtc = null,
         bool $appendOnlyEvidence = false,
     ): FileRevision {
-        $node = $file->relationLoaded('node') ? $file->getRelation('node') : $file->node()->first();
-        $resolvedCustody = $custodyState ?? NodeDeletionGuard::extractFromProperties($node instanceof Node ? $node->properties : null);
+        $persistedCustody = $this->resolvePersistedCustodyForFile($file);
         $artifactName = isset($attributes['original_name']) && is_string($attributes['original_name'])
             ? $attributes['original_name']
             : null;
 
-        if ($resolvedCustody !== []) {
+        // Committing a new version onto an existing File aggregate is never creating a separate CAS node.
+        if ($persistedCustody !== []) {
             $this->custodyGuard->assertRevisionCommitAllowed(
-                custodyState: $resolvedCustody,
+                custodyState: $persistedCustody,
                 nowUtc: $nowUtc,
                 artifactName: $artifactName,
                 appendOnlyEvidence: $appendOnlyEvidence,
                 operation: NodeDeletionGuard::OPERATION_COMMIT_NEW_VERSION,
+                isNewSeparateCasNode: false,
             );
         }
 
-        return $this->create($attributes, $resolvedCustody, $nowUtc, $appendOnlyEvidence);
+        if ($custodyState !== null && $custodyState !== []) {
+            $this->custodyGuard->assertRevisionCommitAllowed(
+                custodyState: $custodyState,
+                nowUtc: $nowUtc,
+                artifactName: $artifactName,
+                appendOnlyEvidence: $appendOnlyEvidence,
+                operation: NodeDeletionGuard::OPERATION_COMMIT_NEW_VERSION,
+                isNewSeparateCasNode: false,
+            );
+        }
+
+        if (! isset($attributes['file_id']) && $file->getKey() !== null) {
+            $attributes['file_id'] = $file->getKey();
+        }
+
+        return $this->create($attributes, $custodyState, $nowUtc, false);
     }
 
     /**
@@ -135,12 +169,22 @@ final class FileRevisionStoreRepository
         ?array $custodyState = null,
         ?DateTimeImmutable $nowUtc = null,
     ): FileRevision {
-        $resolvedCustody = $custodyState ?? $version->custodyState();
-        if ($resolvedCustody !== []) {
+        $persistedCustody = $version->custodyState();
+        if ($persistedCustody !== []) {
             $this->custodyGuard->assertRevisionCommitAllowed(
-                custodyState: $resolvedCustody,
+                custodyState: $persistedCustody,
                 nowUtc: $nowUtc,
                 operation: NodeDeletionGuard::OPERATION_SUPERSEDE_REVISION,
+                isNewSeparateCasNode: false,
+            );
+        }
+
+        if ($custodyState !== null && $custodyState !== []) {
+            $this->custodyGuard->assertRevisionCommitAllowed(
+                custodyState: $custodyState,
+                nowUtc: $nowUtc,
+                operation: NodeDeletionGuard::OPERATION_SUPERSEDE_REVISION,
+                isNewSeparateCasNode: false,
             );
         }
 
@@ -177,9 +221,13 @@ final class FileRevisionStoreRepository
         ?array $custodyState = null,
         ?DateTimeImmutable $nowUtc = null,
     ): void {
-        $resolvedCustody = $custodyState ?? $version->custodyState();
-        if ($resolvedCustody !== []) {
-            $this->custodyGuard->assertDeletable($resolvedCustody, $nowUtc);
+        $persistedCustody = $version->custodyState();
+        if ($persistedCustody !== []) {
+            $this->custodyGuard->assertDeletable($persistedCustody, $nowUtc);
+        }
+
+        if ($custodyState !== null && $custodyState !== []) {
+            $this->custodyGuard->assertDeletable($custodyState, $nowUtc);
         }
 
         $this->database->connection()->table($version->getTable())
@@ -189,9 +237,49 @@ final class FileRevisionStoreRepository
     }
 
     /**
-     * Resolve custody metadata when committing a subsequent revision (number > 1) onto a file.
+     * Load the persisted custody metadata and existing-revision state for the target `file_id`.
      *
      * @param  array<string, mixed>  $attributes
+     * @return array{
+     *     0: array{
+     *         retention_profile?: ?string,
+     *         retention_until?: ?string,
+     *         litigation_hold?: bool,
+     *         open_ended_until_event?: bool,
+     *         event_released_at?: ?string,
+     *         anchor_at?: ?string
+     *     },
+     *     1: bool
+     * }
+     */
+    private function resolvePersistedFileState(array $attributes): array
+    {
+        $number = $attributes['number'] ?? null;
+        $fileId = $attributes['file_id'] ?? null;
+        if (! is_int($fileId) && ! is_string($fileId)) {
+            return [[], is_int($number) && $number > 1];
+        }
+
+        $fileClass = $this->vaulterConfig->model('file');
+        /** @var File|null $file */
+        $file = $fileClass::query()->with('node')->whereKey($fileId)->first();
+        if (! $file instanceof File) {
+            return [[], is_int($number) && $number > 1];
+        }
+
+        $node = $file->node;
+        $custody = NodeDeletionGuard::extractFromProperties($node instanceof Node ? $node->properties : null);
+        $hasExistingRevision = (is_int($number) && $number > 1)
+            || $file->revision_count > 0
+            || $file->current_revision_id !== null
+            || $file->versions()->exists();
+
+        return [$custody, $hasExistingRevision];
+    }
+
+    /**
+     * Load the persisted custody metadata for a File aggregate, refreshing from storage when persisted.
+     *
      * @return array{
      *     retention_profile?: ?string,
      *     retention_until?: ?string,
@@ -201,22 +289,24 @@ final class FileRevisionStoreRepository
      *     anchor_at?: ?string
      * }
      */
-    private function resolveExistingFileCustody(array $attributes): array
+    private function resolvePersistedCustodyForFile(File $file): array
     {
-        $number = $attributes['number'] ?? null;
-        if (! is_int($number) || $number <= 1) {
-            return [];
+        if ($file->exists) {
+            /** @var Node|null $persistedNode */
+            $persistedNode = $file->node()->first();
+            if ($persistedNode instanceof Node) {
+                return NodeDeletionGuard::extractFromProperties($persistedNode->properties);
+            }
         }
 
-        $fileId = $attributes['file_id'] ?? null;
-        if (! is_int($fileId) && ! is_string($fileId)) {
-            return [];
+        $node = $file->relationLoaded('node') ? $file->getRelation('node') : $file->node()->first();
+        if ($node instanceof Node && $node->exists) {
+            /** @var Node|null $freshNode */
+            $freshNode = $node->newQuery()->whereKey($node->getKey())->first();
+            if ($freshNode instanceof Node) {
+                return NodeDeletionGuard::extractFromProperties($freshNode->properties);
+            }
         }
-
-        $fileClass = $this->vaulterConfig->model('file');
-        /** @var File|null $file */
-        $file = $fileClass::query()->with('node')->whereKey($fileId)->first();
-        $node = $file?->node;
 
         return NodeDeletionGuard::extractFromProperties($node instanceof Node ? $node->properties : null);
     }

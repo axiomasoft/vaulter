@@ -54,7 +54,13 @@ final readonly class RestoreFileRevisionAction
             $file = $this->files->lockForUpdate($node->file()->firstOrFail());
             $source = $file->versions()->whereKey($data->revision->getRawOriginal($data->revision->getKeyName()))->whereIn('status', ['committed', 'superseded'])->lockForUpdate()->first() ?? throw NodeNotFoundException::forId($node->id);
             if ($node->tenant_id !== null) {
-                $source->assertClaimCheckAccess($node->tenant_id, $node->drive_id);
+                $source->assertClaimCheckAccess(
+                    callerTenantId: $node->tenant_id,
+                    callerDriveId: $node->drive_id,
+                    grantContext: $context->actor->isSystem()
+                        ? static fn (): bool => true
+                        : $context->actor->authorizable(),
+                );
             }
             // A lowered limit leaves existing files readable and shrinkable, but
             // restoring a larger payload must pass the current size admission.

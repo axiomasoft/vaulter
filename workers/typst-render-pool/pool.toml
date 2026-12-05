@@ -13,6 +13,7 @@ deterministic_timestamps = true
 network_access = false
 private_network = true
 bubblewrap_unshare_net = true
+fail_closed_without_bwrap = true
 read_only_template_mount = true
 max_memory_mib = 256
 max_render_ms = 5000
