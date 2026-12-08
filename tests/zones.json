@@ -44,6 +44,7 @@
                 "packages/core/tests/Feature/NodeCommentFeatureOffTest.php",
                 "packages/core/tests/Providers/BindingsRegistrarTest.php",
                 "packages/core/tests/Providers/EventsRegistrarTest.php",
+                "packages/core/tests/Support/CheckedStreamFlushTest.php",
                 "packages/core/tests/Support/TenantFootgunGuardTest.php",
                 "packages/core/tests/Tenancy",
                 "packages/core/tests/Unit/IdentityFitsKeyTest.php",

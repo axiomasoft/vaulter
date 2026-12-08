@@ -444,9 +444,11 @@ Vaulter\Exceptions\Idempotency\OperationInProgressException api since 1.0 final 
   public function problemCode(): string
   public function problemHeaders(): array
 
-Vaulter\Exceptions\Io\StreamFlushException api since 1.0 final class extends Vaulter\Exceptions\VaulterException
+Vaulter\Exceptions\Io\StreamFlushException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
   public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
   public static function forWrite(string $target): self
+  public function httpStatus(): int
+  public function problemCode(): string
 
 Vaulter\Exceptions\Modules\ModuleNotReadyException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
   public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor

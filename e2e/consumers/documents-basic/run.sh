@@ -109,7 +109,7 @@ python3 - "$run/artifacts" <<'PY'
 import json, pathlib, sys
 p = pathlib.Path('composer.json')
 m = json.loads(p.read_text())
-m['require'] = {'php': '^8.4', 'laravel/framework': '13.43.0', 'axiomasoft/vaulter': '1.0.0'}
+m['require'] = {'php': '^8.4', 'laravel/framework': '13.46.0', 'axiomasoft/vaulter': '1.0.0'}
 m['require-dev'] = {}
 m['repositories'] = [{'type': 'artifact', 'url': sys.argv[1]}]
 p.write_text(json.dumps(m, indent=2) + '\n')

@@ -5564,8 +5564,12 @@
             "extends": [
                 "Vaulter\\Exceptions\\VaulterException"
             ],
-            "implements": [],
-            "uses": [],
+            "implements": [
+                "Vaulter\\Exceptions\\Contracts\\ProblemException"
+            ],
+            "uses": [
+                "Vaulter\\Exceptions\\Concerns\\ProvidesProblemDetails"
+            ],
             "doc": [],
             "methods": {
                 "errorDescriptor": {
@@ -5596,6 +5600,26 @@
                         }
                     ],
                     "return": "self",
+                    "doc": []
+                },
+                "httpStatus": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "int",
+                    "doc": []
+                },
+                "problemCode": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "string",
                     "doc": []
                 }
             },

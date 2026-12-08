@@ -9072,8 +9072,12 @@
             "extends": [
                 "Vaulter\\Exceptions\\VaulterException"
             ],
-            "implements": [],
-            "traits": [],
+            "implements": [
+                "Vaulter\\Exceptions\\Contracts\\ProblemException"
+            ],
+            "traits": [
+                "Vaulter\\Exceptions\\Concerns\\ProvidesProblemDetails"
+            ],
             "adaptations": [],
             "attributes": [
                 "Packman\\Attributes\\Api(since: '1.0')"
@@ -9121,6 +9125,38 @@
                         }
                     ],
                     "return": "Vaulter\\Exceptions\\Io\\StreamFlushException",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:httpstatus": {
+                    "kind": "method",
+                    "name": "httpStatus",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:problemcode": {
+                    "kind": "method",
+                    "name": "problemCode",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "string",
                     "attributes": [],
                     "deprecated": false,
                     "doc_internal": false,
