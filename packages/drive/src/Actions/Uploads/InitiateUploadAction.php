@@ -40,7 +40,7 @@ final readonly class InitiateUploadAction
                 throw StaleNodeException::forNode($node->id);
             }
         } else {
-            $this->guard->authorizeCreate(context: $context, parent: $parent ?? throw NodeNotFoundException::forId('root'));
+            $this->guard->authorizeCreate(context: $context, parent: $parent);
         }
 
         // Refuse what the drive policy will refuse at completion before any byte is sent.

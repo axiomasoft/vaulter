@@ -41,6 +41,7 @@ enum VaulterErrorCode: string implements ErrorCode
     case ReplayedProblem = 'vaulter.replayed_problem';
     case RouteNotFound = 'vaulter.route_not_found';
     case StaleWrite = 'vaulter.stale_write';
+    case StreamFlushFailed = 'vaulter.stream_flush_failed';
     case TenancyMisconfigured = 'vaulter.tenancy_misconfigured';
     case UnknownIdStrategy = 'vaulter.unknown_id_strategy';
     case UnknownOperation = 'vaulter.unknown_operation';

@@ -2090,6 +2090,22 @@
             "action": "keep",
             "phase": "stay",
             "why": "Core Octane/queue tenant Context propagation middleware."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Exceptions\\Io\\StreamFlushException",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Core PHP 8.6 file-stream flush failure exception."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Support\\CheckedStream",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Core checked fflush+fclose/write/copy helper for PHP 8.6 flush errors."
         }
     ]
 }

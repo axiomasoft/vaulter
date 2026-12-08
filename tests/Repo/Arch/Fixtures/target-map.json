@@ -13580,6 +13580,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Exceptions/Io/StreamFlushException.php",
+            "fqcn": "Vaulter\\Exceptions\\Io\\StreamFlushException",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Exceptions\\Io\\StreamFlushException",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Exceptions\\Io\\StreamFlushException"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Exceptions/Modules/ModuleNotReadyException.php",
             "fqcn": "Vaulter\\Exceptions\\Modules\\ModuleNotReadyException",
             "kind": "final-class",
@@ -16558,6 +16572,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Security\\TenancyInvariant",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Security\\TenancyInvariant"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Support/CheckedStream.php",
+            "fqcn": "Vaulter\\Support\\CheckedStream",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Support\\CheckedStream",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Support\\CheckedStream"
         },
         {
             "action": "keep",

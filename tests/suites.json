@@ -32,6 +32,7 @@
             "packages/core/tests/Modules/ExtensionRegistryTest.php",
             "packages/core/tests/Modules/SealTest.php",
             "packages/core/tests/Security/ProductionInvariantsTest.php",
+            "packages/core/tests/Support/CheckedStreamFlushTest.php",
             "packages/core/tests/Unit/StorageAdapterRemovedGuardTest.php"
           ]
         },

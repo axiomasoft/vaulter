@@ -3,7 +3,15 @@
     "description": "Content-addressed file/blob layer (CAS) for Vaulter — sha256 dedup, race-free commit, two-phase GC over Flysystem.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "cas", "content-addressed", "blob", "storage", "dedup", "vaulter"],
+    "keywords": [
+        "laravel",
+        "cas",
+        "content-addressed",
+        "blob",
+        "storage",
+        "dedup",
+        "vaulter"
+    ],
     "homepage": "https://github.com/axiomasoft/vaulter",
     "authors": [
         {
@@ -16,7 +24,7 @@
         "source": "https://github.com/axiomasoft/vaulter"
     },
     "require": {
-        "php": ">=8.4 <8.6",
+        "php": ">=8.4 <8.7",
         "axiomasoft/packman": "^0.1",
         "axiomasoft/packman-plugins": "^0.1",
         "axiomasoft/packman-schema": "^0.1",
