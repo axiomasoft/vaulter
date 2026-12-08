@@ -69,6 +69,7 @@ final class VaulterProblemDefinitions implements ProblemDefinitionProvider
             VaulterErrorCode::ReplayedProblem => [409, 'Replayed idempotent problem', false, ErrorCategory::Conflict, []],
             VaulterErrorCode::RouteNotFound => [404, 'Route not found', false, ErrorCategory::NotFound, []],
             VaulterErrorCode::StaleWrite => [412, 'Stale write precondition failed', false, ErrorCategory::Validation, ['aggregate', 'id']],
+            VaulterErrorCode::StreamFlushFailed => [500, 'Stream flush or file write failed', false, ErrorCategory::Internal, []],
             VaulterErrorCode::TenancyMisconfigured => [500, 'Tenancy misconfigured', false, ErrorCategory::Internal, []],
             VaulterErrorCode::UnknownIdStrategy => [500, 'Unknown ID strategy', false, ErrorCategory::Internal, []],
             VaulterErrorCode::UnknownOperation => [500, 'Unknown Vaulter operation', false, ErrorCategory::Internal, []],

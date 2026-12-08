@@ -268,6 +268,7 @@ Vaulter\Errors\VaulterErrorCode api since 1.0 enum: string implements Packman\Er
   case ReplayedProblem = 'vaulter.replayed_problem'
   case RouteNotFound = 'vaulter.route_not_found'
   case StaleWrite = 'vaulter.stale_write'
+  case StreamFlushFailed = 'vaulter.stream_flush_failed'
   case TenancyMisconfigured = 'vaulter.tenancy_misconfigured'
   case UnknownIdStrategy = 'vaulter.unknown_id_strategy'
   case UnknownOperation = 'vaulter.unknown_operation'
@@ -442,6 +443,10 @@ Vaulter\Exceptions\Idempotency\OperationInProgressException api since 1.0 final 
   public function httpStatus(): int
   public function problemCode(): string
   public function problemHeaders(): array
+
+Vaulter\Exceptions\Io\StreamFlushException api since 1.0 final class extends Vaulter\Exceptions\VaulterException
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
+  public static function forWrite(string $target): self
 
 Vaulter\Exceptions\Modules\ModuleNotReadyException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
   public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
@@ -869,6 +874,11 @@ Vaulter\Schema\VaulterSchema api since 1.0 final class
   public static function panel(Illuminate\Database\Schema\Blueprint $table): void
   public static function reference(Illuminate\Database\Schema\Blueprint $table, string $column, bool $nullable = false): void
   public static function tenant(Illuminate\Database\Schema\Blueprint $table): void
+
+Vaulter\Support\CheckedStream api since 1.0 final class
+  public static function closeWrite(mixed $stream, string $context): void
+  public static function copyFile(string $from, string $to): void
+  public static function writeFile(string $path, string $contents, int $flags = 0): int
 
 Vaulter\Support\Concerns\HasIcon api since 1.0 trait
   public function icon(): ?string

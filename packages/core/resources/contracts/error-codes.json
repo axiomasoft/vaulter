@@ -302,6 +302,17 @@
         {
             "package": "axiomasoft/vaulter-core",
             "enum": "Vaulter\\Errors\\VaulterErrorCode",
+            "case": "StreamFlushFailed",
+            "code": "vaulter.stream_flush_failed",
+            "type": "urn:packman:problem:vaulter.stream_flush_failed",
+            "status": 500,
+            "title": "Stream flush or file write failed",
+            "retryable": false,
+            "category": "internal"
+        },
+        {
+            "package": "axiomasoft/vaulter-core",
+            "enum": "Vaulter\\Errors\\VaulterErrorCode",
             "case": "TenancyMisconfigured",
             "code": "vaulter.tenancy_misconfigured",
             "type": "urn:packman:problem:vaulter.tenancy_misconfigured",
