@@ -153,7 +153,7 @@ final readonly class IngestFileAction
                 $this->database->lockAggregateShared('drives', $data->storage->id);
                 $this->lifecycle->assertWritable($context);
 
-                if ($name !== null && $parentId !== null) {
+                if ($name !== null) {
                     $this->assertDestination(context: $context, data: $data, parentId: $parentId);
                     $name = $this->names->resolve($context->drive, $parentId, $name, $data->onConflict);
                 }
