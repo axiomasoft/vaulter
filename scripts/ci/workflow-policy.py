@@ -12,11 +12,11 @@ mentions `--coverage` or `pull_request` is not a violation:
 
 PLAN3 P1.6 adds the single-CI contract:
 
-* ci.yml is the one PR workflow (push/pull_request/workflow_dispatch, no path filter) and its `ci-gate` job needs every
+* ci.yml is the one PR workflow (push to main only/pull_request/workflow_dispatch, no path filter) and its `ci-gate` job needs every
   other job; the per-package test workflows no longer exist;
 * ci.yml and weekly-full.yml carry the actual PHP support matrix in `env.PHP_SUPPORT`, which must equal what the
   composer.json files of the packages declare (Laravel 13 / Testbench 11);
-* weekly-full.yml runs on schedule `0 4 * * 1`, by hand and as a reusable workflow; monorepo-split.yml qualifies the
+* weekly-full.yml runs only on demand (workflow_dispatch) and as a reusable workflow - no schedule; monorepo-split.yml qualifies the
   exact tagged SHA through it and through `CI gate` before anything is published, and never polls for a green run.
 
 PLAN3 P4.19 adds the I14 lane: `consumer-isolation` (a matrix of core, media, drive, documents, webhooks from the
@@ -25,6 +25,7 @@ planned `consumer_matrix`) runs scripts/release/consumer-check.sh for real and b
 Two more subcommands run inside ci.yml (they are the logic the workflow would otherwise inline as shell):
 
   workflow-policy.py plan --workflow ci.yml --mode changed|all [--changes F --db-pgsql F --db-mysql F]
+                         [--php 8.4,8.5 [--php-wide fast,...]]
       turns `scripts/t --changed --dry-run --json` results into `name=value` job outputs (matrices, lane flags);
   workflow-policy.py gate
       the `ci-gate` verdict from NEEDS (toJSON(needs)); red on failure, cancel, an unexpected skip or an empty matrix.
@@ -71,7 +72,6 @@ def complete_bc_lines(value: object) -> bool:
 
 def lane_job(lane: str) -> str:
     return LANE_JOBS.get(lane, lane)
-WEEKLY_CRON = '0 4 * * 1'
 ZERO_SHA = '0' * 40
 
 
@@ -313,6 +313,10 @@ def check_ci(doc: dict, root: Path) -> list[str]:
     events = triggers(doc)
     if set(events) != {'push', 'pull_request', 'workflow_dispatch'}:
         errors.append(f'{name}: triggers must be exactly push, pull_request, workflow_dispatch, got {sorted(events)}')
+    # A PR branch is already tested by pull_request; a push trigger on feature branches would run every lane twice.
+    push_branches = (events.get('push') or {}).get('branches') if isinstance(events.get('push'), dict) else None
+    if push_branches != ['main']:
+        errors.append(f'{name}: push must be limited to branches [main] (pull_request covers PR branches), got {push_branches}')
     for event in has_path_filter(doc):
         errors.append(f'{name}: {event} has a paths filter; the required workflow must always run (docs-only is decided by `changes`)')
     errors += check_gate(name, doc, GATE_JOB, GATE_CHECK_NAME)
@@ -433,11 +437,9 @@ def check_weekly(doc: dict, root: Path) -> list[str]:
     name = 'weekly-full.yml'
     errors: list[str] = []
     events = triggers(doc)
-    if set(events) != {'schedule', 'workflow_dispatch', 'workflow_call'}:
-        errors.append(f'{name}: triggers must be exactly schedule, workflow_dispatch, workflow_call, got {sorted(events)}')
-    crons = [item.get('cron') for item in (events.get('schedule') or [])]
-    if crons != [WEEKLY_CRON]:
-        errors.append(f'{name}: schedule must be {WEEKLY_CRON!r}, got {crons}')
+    # On demand only: no schedule (the repositories go private; a cron would spend minutes nobody asked for).
+    if set(events) != {'workflow_dispatch', 'workflow_call'}:
+        errors.append(f'{name}: triggers must be exactly workflow_dispatch, workflow_call (no schedule), got {sorted(events)}')
     errors += check_gate(name, doc, 'full-gate', 'Full qualification gate')
     errors += check_support(name, doc, root)
     commands = ' '.join(step_commands(doc))
@@ -1012,9 +1014,12 @@ def _bool(value: bool) -> str:
     return 'true' if value else 'false'
 
 
-def plan_outputs(support: dict, mode: str, changes: dict | None = None, db: dict | None = None, bc_provisioned: bool = True, php_versions: tuple[str, ...] = ()) -> dict[str, str]:
+def plan_outputs(support: dict, mode: str, changes: dict | None = None, db: dict | None = None, bc_provisioned: bool = True, php_versions: tuple[str, ...] = (), php_wide: frozenset[str] | None = None) -> dict[str, str]:
     """Matrices and lane flags of ci.yml. `all` (no usable base commit) is every default lane; `changed` follows the selector.
-    `bc_provisioned` is false on a repository without the trusted BC host: contract-bc is then not planned."""
+    `bc_provisioned` is false on a repository without the trusted BC host: contract-bc is then not planned.
+    `php_wide` names the lanes that run on every version of `php_versions`; the others run on the first (lowest) one.
+    None = every lane on every version (weekly-full). Engine and isolation lanes do not vary with the PHP minor, so ci.yml
+    keeps only `fast` (the whole SQLite suite + type coverage) wide; weekly-full still crosses everything."""
     php = [pkg for pkg in PHP_PACKAGES if pkg in support]
     skip_reason = ''
     if mode == 'all':
@@ -1056,11 +1061,15 @@ def plan_outputs(support: dict, mode: str, changes: dict | None = None, db: dict
     consumer = [package(pkg) for pkg in CONSUMER_PACKAGES if pkg in support and (pkg in affected or harness)]
 
     if php_versions:
-        quality_matrix = [{**row, 'php': version} for version in php_versions for row in quality_matrix]
-        fast = [{**row, 'php': version} for version in php_versions for row in fast]
-        db_matrix = [{**row, 'php': version} for version in php_versions for row in db_matrix]
-        serial = [{**row, 'php': version} for version in php_versions for row in serial]
-        consumer = [{**row, 'php': version} for version in php_versions for row in consumer]
+        def expand(lane: str, rows: list[dict]) -> list[dict]:
+            versions = php_versions if php_wide is None or lane in php_wide else php_versions[:1]
+            return [{**row, 'php': version} for version in versions for row in rows]
+
+        quality_matrix = expand('quality', quality_matrix)
+        fast = expand('fast', fast)
+        db_matrix = expand('db', db_matrix)
+        serial = expand('serial', serial)
+        consumer = expand('consumer', consumer)
 
     flags = {
         'quality': bool(quality_matrix), 'fast': bool(fast), 'db': bool(db_matrix), 'serial': bool(serial),
@@ -1151,11 +1160,16 @@ def main_plan(argv: list[str]) -> int:
 
     php_arg = options.get('--php', '').strip()
     php_versions = tuple(v.strip() for v in php_arg.split(',') if v.strip()) if php_arg else ()
+    wide_arg = options.get('--php-wide')
+    php_wide = frozenset(v.strip() for v in wide_arg.split(',') if v.strip()) if wide_arg is not None else None
+    if php_wide is not None and not php_wide <= {'quality', 'fast', 'db', 'serial', 'consumer'}:
+        print(f'plan: unknown --php-wide lane(s) {sorted(php_wide)}', file=sys.stderr)
+        return 1
 
     changes = read('--changes') if mode == 'changed' else None
     db = {'pgsql': read('--db-pgsql'), 'mysql': read('--db-mysql')} if mode == 'changed' else None
     try:
-        outputs = plan_outputs(support, mode, changes, db, bc_provisioned, php_versions)
+        outputs = plan_outputs(support, mode, changes, db, bc_provisioned, php_versions, php_wide)
     except ValueError as exc:
         print(f'plan: {exc}', file=sys.stderr)
         return 1

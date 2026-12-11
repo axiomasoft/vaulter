@@ -5,12 +5,11 @@ name: Weekly full
 # mysql, pcov coverage with its floor, the stand (real processes + the functional load tests), Node and the
 # repository harness. It never benchmarks (load.yml).
 #
-# Triggers: Monday 04:00 UTC, by hand, and as a reusable workflow. monorepo-split.yml calls it for a release tag,
+# Triggers: on demand only (workflow_dispatch) and as a reusable workflow - no schedule, the repositories go private and
+# a cron would spend Actions minutes nobody asked for. Run it by hand before a release. monorepo-split.yml calls it for a release tag,
 # so the exact tagged commit (github.sha of the caller) is qualified first and nothing is published before
 # `Full qualification gate` is green — there is no "latest green run" lookup.
 on:
-  schedule:
-    - cron: '0 4 * * 1'
   workflow_dispatch:
   workflow_call:
 
