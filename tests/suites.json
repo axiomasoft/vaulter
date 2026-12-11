@@ -1004,6 +1004,7 @@
             "packages/drive/tests/Access/NodePolicyTest.php",
             "packages/drive/tests/Access/PermissionDriverBoundaryTest.php",
             "packages/drive/tests/Access/PermissionDriverContractTest.php",
+            "packages/drive/tests/Access/ReviewerRoleTest.php",
             "packages/drive/tests/Access/SharedWithMeTest.php",
             "packages/drive/tests/Access/StorageShowAuthorizationTest.php",
             "packages/drive/tests/Access/TenantDelegationContractTest.php",
@@ -1116,6 +1117,7 @@
             "packages/drive/tests/Observability/P84Section52MetricsTest.php",
             "packages/drive/tests/Observability/P85Section53DriveMetricsTest.php",
             "packages/drive/tests/Observability/Tracing/UploadSweepTracingTest.php",
+            "packages/drive/tests/Operations/EnsureFolderPathTest.php",
             "packages/drive/tests/Profiles/ConfigCacheSafetyTest.php",
             "packages/drive/tests/Profiles/DrivePolicyTest.php",
             "packages/drive/tests/Profiles/FrozenProfileTest.php",
@@ -1131,6 +1133,7 @@
             "packages/drive/tests/PublicApi/OperationMatrixTest.php",
             "packages/drive/tests/Recipes/DriveRecipeTest.php",
             "packages/drive/tests/Recipes/ReadmeRecipeTest.php",
+            "packages/drive/tests/Recipes/ReviewerShareRecipeTest.php",
             "packages/drive/tests/Schema/ActivitySchemaTest.php",
             "packages/drive/tests/Schema/CursorTieBreakerTest.php",
             "packages/drive/tests/Schema/FileHeadIntegrityTest.php",
@@ -1696,7 +1699,8 @@
             "packages/documents/tests/Operations/DocumentOperationsTest.php",
             "packages/documents/tests/Operations/DocumentWriteGuardTest.php",
             "packages/documents/tests/Operations/MutationLivenessTest.php",
-            "packages/documents/tests/Recipes/DocumentsRecipeTest.php"
+            "packages/documents/tests/Recipes/DocumentsRecipeTest.php",
+            "packages/documents/tests/Recipes/WorkspaceProvisionRecipeTest.php"
           ]
         },
         {
@@ -2140,6 +2144,7 @@
             "tests/Repo/ConsumerCheckTest.php",
             "tests/Repo/Release/ArchiveCheckTest.php",
             "tests/Repo/Release/BcCheckTest.php",
+            "tests/Repo/ReleaseManifestLibTest.php",
             "tests/Repo/TestGroupsTest.php",
             "tests/Repo/TestRunnerTest.php",
             "tests/Repo/TestSelectTest.php",

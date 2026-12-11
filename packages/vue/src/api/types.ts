@@ -88,7 +88,7 @@ export type DocumentContent = Omit<Schemas['DocumentContent'], 'etag'> & {
   etag: string | null
 }
 
-export type ShareRole = 'previewer' | 'reader' | 'commenter' | 'writer'
+export type ShareRole = 'previewer' | 'reviewer' | 'reader' | 'commenter' | 'writer'
 export type ShareAudience = Schemas['Share']['audience']
 export type GrantScope = Schemas['Grant']['scope']
 export type UploadProtocol = 'tus' | 's3'

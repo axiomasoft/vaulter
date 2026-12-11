@@ -1500,6 +1500,17 @@
             }
         },
         {
+            "default": "vaulter.review",
+            "id": "config:vaulter-drive.access.gate.abilities.reviewer",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": "vaulter.edit",
             "id": "config:vaulter-drive.access.gate.abilities.writer",
             "owner": "drive",
@@ -1661,6 +1672,17 @@
         {
             "default": "vaulter.view",
             "id": "config:vaulter-drive.access.spatie.permissions.reader",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": "vaulter.review",
+            "id": "config:vaulter-drive.access.spatie.permissions.reviewer",
             "owner": "drive",
             "registered_defaults": true,
             "root": "vaulter-drive",

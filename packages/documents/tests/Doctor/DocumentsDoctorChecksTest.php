@@ -24,7 +24,17 @@ function documentsFindings(string $key, bool $production = false): array
 
 it('finds the default type registered and no stored document of an unknown type', function (): void {
     expect(array_map(static fn (DoctorFinding $finding): string => $finding->code, documentsFindings('documents.types')))
-        ->toBe(['documents.types_default_ok', 'documents.types_known']);
+        ->toBe(['documents.types_default_ok', 'documents.types_known', 'documents.extensions_ok']);
+});
+
+it('reports registered document extension handler counts in doctor', function (): void {
+    $finding = documentsFindings('documents.types')[2];
+
+    expect($finding->code)->toBe('documents.extensions_ok')
+        ->and($finding->severity)->toBe(Severity::Info)
+        ->and($finding->evidence)->toHaveKeys(['prune_protections', 'collab_protocols'])
+        ->and($finding->evidence['prune_protections'])->toBeInt()
+        ->and($finding->evidence['collab_protocols'])->toBeInt();
 });
 
 it('warns about an unregistered default type', function (): void {

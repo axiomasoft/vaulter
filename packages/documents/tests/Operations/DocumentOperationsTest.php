@@ -16,6 +16,7 @@ use Vaulter\Documents\Operations\DocumentOperations;
 use Vaulter\Documents\Tests\Document\DocumentTestHelpers;
 use Vaulter\Documents\ValueObjects\DocumentExport;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Data\CopyOptions;
 use Vaulter\Drive\Data\CreateFolderOptions;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
@@ -226,4 +227,44 @@ it('records the acting user on content writes', function (): void {
     $updated = Documents::in($handle->actingAs(AccessTestHelpers::user(9)))->update($node->id, DocumentTestHelpers::content('by nine')->toArray());
 
     expect($updated->updatedBy)->toBe('9');
+});
+
+it('copies an earlier revision into a new document without mutating the source', function (): void {
+    [$handle, $documents, $node] = documentsFixture();
+    $v1 = $documents->revisions($node->id)->items[0]->id;
+    $documents->update($node->id, DocumentTestHelpers::content('V2')->toArray());
+    $folder = $handle->folders()->create('Archive');
+    $other = $documents->create('Other');
+    $otherRev = $documents->revisions($other->id)->items[0]->id;
+
+    $copy = $documents->copyFromRevision($node->id, $v1, $folder->id, new CopyOptions(name: 'Restored Branch'));
+    $renamed = $documents->copyFromRevision($node->id, $v1, $folder->id, new CopyOptions(name: 'Restored Branch', onConflict: OnNameConflict::Rename));
+
+    expect($copy->parentId)->toBe($folder->id)
+        ->and($copy->name)->toBe('Restored Branch')
+        ->and($renamed->name)->toBe('Restored Branch (2)')
+        ->and(data_get($documents->content($copy->id)->content->toArray(), 'content.0.content.0.text'))->toBe('first')
+        ->and(data_get($documents->content($node->id)->content->toArray(), 'content.0.content.0.text'))->toBe('V2')
+        ->and(fn () => $documents->copyFromRevision($node->id, $otherRev, $folder->id))->toThrow(DocumentRevisionNotFoundException::class);
+});
+
+it('prunes excess autosaves while keeping head and keep_forever checkpoints', function (): void {
+    config()->set('vaulter-documents.revisions.limit', 2);
+    [, $documents, $node] = documentsFixture();
+    $v1 = $documents->revisions($node->id)->items[0]->id;
+    $documents->setRetention($node->id, $v1, true);
+
+    $documents->snapshot($node->id, 'Second');
+    $documents->snapshot($node->id, 'Third');
+    $documents->snapshot($node->id, 'Fourth');
+    $documents->snapshot($node->id, 'Fifth');
+
+    $remaining = $documents->revisions($node->id, new ListOptions(perPage: 10))->items;
+    $ids = array_map(static fn (DocumentRevisionSnapshot $rev): string => $rev->id, $remaining);
+    $labels = array_map(static fn (DocumentRevisionSnapshot $rev): ?string => $rev->label, $remaining);
+
+    expect($ids)->toContain($v1)
+        ->and($remaining[0]->label)->toBe('Fifth')
+        ->and($labels)->not->toContain('Second')
+        ->and(count($remaining))->toBe(4);
 });

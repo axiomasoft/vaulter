@@ -1,0 +1,142 @@
+{
+    "schema": "vaulter.office-profiles/v1",
+    "profiles": {
+        "core-documents": {
+            "description": "Public Vaulter core drive, files, rich-text/markdown documents, and Headless Vue UI.",
+            "channel": "public",
+            "capabilities": [
+                "drive.files",
+                "drive.folders.ensure_path",
+                "drive.share_links",
+                "documents.rich_text",
+                "documents.revisions.copy",
+                "documents.comments"
+            ],
+            "roles": [
+                "previewer",
+                "reviewer",
+                "reader",
+                "commenter",
+                "writer",
+                "organizer",
+                "owner"
+            ],
+            "document_types": [
+                "vaulter/rich-text",
+                "vaulter/markdown"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-core",
+                    "axiomasoft/vaulter-media",
+                    "axiomasoft/vaulter-drive",
+                    "axiomasoft/vaulter-documents"
+                ],
+                "npm": [
+                    "@vaulter/vue"
+                ]
+            }
+        },
+        "realtime-office": {
+            "description": "Core platform extended with real-time CRDT/Yjs collaboration and durable client drafts.",
+            "channel": "private",
+            "extends": "core-documents",
+            "capabilities": [
+                "collaboration.hub",
+                "collaboration.durable_drafts",
+                "collaboration.checkpoint_revision_evidence"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-collaboration"
+                ],
+                "npm": [
+                    "@vaulter/vue-collaboration"
+                ],
+                "images": [
+                    "ghcr.io/axiomasoft/vaulter-collaboration-hub"
+                ]
+            }
+        },
+        "spreadsheet-office": {
+            "description": "Realtime office plus managed Excel workbooks, tables, live/pinned document sheet references, and reconciliation.",
+            "channel": "private",
+            "extends": "realtime-office",
+            "capabilities": [
+                "sheets.workbooks",
+                "sheets.tables",
+                "sheets.semantic_references",
+                "sheets.reconcile"
+            ],
+            "document_types": [
+                "axiomasoft/workbook"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-sheets"
+                ],
+                "npm": [
+                    "@vaulter/sheets-vue",
+                    "@vaulter/sheets-runtime",
+                    "@vaulter/sheets-realtime",
+                    "@vaulter/sheets-tiptap"
+                ],
+                "images": [
+                    "ghcr.io/axiomasoft/vaulter-sheets-runtime",
+                    "ghcr.io/axiomasoft/vaulter-sheets-realtime"
+                ]
+            }
+        },
+        "regulated-review-office": {
+            "description": "Spreadsheet office plus tracked proposals, revision holds, approvals, released packs, and DOCX import/export.",
+            "channel": "private",
+            "extends": "spreadsheet-office",
+            "capabilities": [
+                "review.proposals",
+                "review.holds",
+                "review.approvals",
+                "review.releases",
+                "exchange.docx"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-editor-pro-review",
+                    "axiomasoft/vaulter-editor-pro-exchange"
+                ],
+                "npm": [
+                    "@vaulter/editor-pro-docx",
+                    "@vaulter/editor-pro-vue"
+                ]
+            }
+        },
+        "full-ai-office": {
+            "description": "Complete multi-disciplinary AI virtual office spanning documents, spreadsheets, collaboration, MCP, and Python runtime.",
+            "channel": "private",
+            "extends": "regulated-review-office",
+            "capabilities": [
+                "ai.proposals",
+                "ai.comments",
+                "ai.cross_document_citations",
+                "ai.mcp",
+                "ai.python_client"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-ai-core",
+                    "axiomasoft/vaulter-ai-documents",
+                    "axiomasoft/vaulter-ai-sheets",
+                    "axiomasoft/vaulter-ai-collaboration",
+                    "axiomasoft/vaulter-ai-laravel-ai",
+                    "axiomasoft/vaulter-ai-agentools",
+                    "axiomasoft/vaulter-ai-mcp"
+                ],
+                "npm": [
+                    "@vaulter/ai-vue"
+                ],
+                "python": [
+                    "vaulter-office-client"
+                ]
+            }
+        }
+    }
+}

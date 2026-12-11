@@ -1151,6 +1151,37 @@
             "uri": "api/vaulter/v1/documents/{node}/export/{format}"
         },
         {
+            "action": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController",
+            "controller": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController",
+            "default_registered": true,
+            "id": "route:vaulter.v1.documents.revisions.copy",
+            "methods": [
+                "POST"
+            ],
+            "middleware": [
+                "vaulter.module:documents",
+                "api",
+                "auth:sanctum",
+                "Vaulter\\Http\\Middleware\\AssignCorrelationId",
+                "Vaulter\\Http\\Middleware\\AddApiVersionHeader",
+                "Vaulter\\Http\\Middleware\\ApplyResponseCachePolicy",
+                "Vaulter\\Http\\Middleware\\RecordVaulterRequestMetrics",
+                "vaulter.idempotency"
+            ],
+            "name": "vaulter.v1.documents.revisions.copy",
+            "openapi": {
+                "operation_id": "documents.revisions.copy",
+                "path": "/documents/{node}/revisions/{revision}/copy"
+            },
+            "owner": "documents",
+            "requires": [],
+            "source": {
+                "file": "packages/documents/src/Http/Controllers/Revisions/CopyDocumentRevisionController.php",
+                "symbol": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController"
+            },
+            "uri": "api/vaulter/v1/documents/{node}/revisions/{revision}/copy"
+        },
+        {
             "action": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\ListDocumentRevisionsController",
             "controller": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\ListDocumentRevisionsController",
             "default_registered": true,

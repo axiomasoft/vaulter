@@ -22,6 +22,7 @@ final class DriveOperationPolicies implements OperationPolicySource
     {
         return [
             'drive.folders.create' => new OperationPolicy('drive.node', ConcurrencyPolicy::Append, IdempotencyPolicy::Receipt, ['folders.store']),
+            'drive.folders.ensure_path' => new OperationPolicy('drive.node', ConcurrencyPolicy::Natural, IdempotencyPolicy::Natural),
             'drive.nodes.rename' => new OperationPolicy('drive.node', ConcurrencyPolicy::IfMatch, IdempotencyPolicy::Receipt, ['nodes.update']),
             'drive.nodes.move' => new OperationPolicy('drive.node', ConcurrencyPolicy::IfMatch, IdempotencyPolicy::Receipt, ['nodes.move']),
             'drive.nodes.copy' => new OperationPolicy('drive.node', ConcurrencyPolicy::Append, IdempotencyPolicy::Receipt, ['nodes.copy']),

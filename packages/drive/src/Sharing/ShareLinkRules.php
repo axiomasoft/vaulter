@@ -26,7 +26,7 @@ use Vaulter\Drive\Profiles\ProfileRegistry;
 final readonly class ShareLinkRules
 {
     /** Roles a link can carry whatever the audience. */
-    private const array ANY_AUDIENCE = [RoleRegistry::PREVIEWER, RoleRegistry::READER, RoleRegistry::COMMENTER];
+    private const array ANY_AUDIENCE = [RoleRegistry::PREVIEWER, RoleRegistry::REVIEWER, RoleRegistry::READER, RoleRegistry::COMMENTER];
 
     public function __construct(private RoleRegistry $roles, private ProfileRegistry $profiles) {}
 

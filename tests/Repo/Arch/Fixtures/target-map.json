@@ -1834,6 +1834,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/documents/src/Actions/Documents/CopyDocumentFromRevisionAction.php",
+            "fqcn": "Vaulter\\Documents\\Actions\\Documents\\CopyDocumentFromRevisionAction",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Actions\\Documents\\CopyDocumentFromRevisionAction"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/documents/src/Actions/Documents/CreateDocumentAction.php",
             "fqcn": "Vaulter\\Documents\\Actions\\Documents\\CreateDocumentAction",
             "kind": "final-class",
@@ -2642,6 +2656,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\Data\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Data\\Comments\\ResolveCommentInput"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Data/Documents/CopyDocumentFromRevisionInput.php",
+            "fqcn": "Vaulter\\Documents\\Data\\Documents\\CopyDocumentFromRevisionInput",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\Data\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Data\\Documents\\CopyDocumentFromRevisionInput"
         },
         {
             "action": "keep",
@@ -3528,6 +3556,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/documents/src/Http/Controllers/Revisions/CopyDocumentRevisionController.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/documents/src/Http/Controllers/Revisions/CreateDocumentRevisionController.php",
             "fqcn": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CreateDocumentRevisionController",
             "kind": "final-class",
@@ -3622,6 +3664,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Http\\Requests\\AddCommentRequest"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Http/Requests/CopyDocumentRevisionRequest.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Requests\\CopyDocumentRevisionRequest",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Requests\\CopyDocumentRevisionRequest"
         },
         {
             "action": "keep",

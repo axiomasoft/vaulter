@@ -208,6 +208,21 @@
         ]
     },
     {
+        "name": "vaulter.v1.documents.revisions.copy",
+        "methods": [
+            "POST"
+        ],
+        "uri": "api/vaulter/v1/documents/{node}/revisions/{revision}/copy",
+        "middleware": [
+            "vaulter.module:documents",
+            "Vaulter\\Http\\Middleware\\AssignCorrelationId",
+            "Vaulter\\Http\\Middleware\\AddApiVersionHeader",
+            "Vaulter\\Http\\Middleware\\ApplyResponseCachePolicy",
+            "Vaulter\\Http\\Middleware\\RecordVaulterRequestMetrics",
+            "vaulter.idempotency"
+        ]
+    },
+    {
         "name": "vaulter.v1.documents.revisions.index",
         "methods": [
             "GET",

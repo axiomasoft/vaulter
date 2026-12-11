@@ -252,8 +252,8 @@ methods.
 | `useGrants(nodeId)`, `useShares(nodeId)` | grants and share links (the raw token is kept once in `lastCreated`) |
 | `useActivity({ driveId } \| { nodeId })` | the activity feed |
 | `useComments(nodeId)` | a thread |
-| `useDocument(nodeId)` | load, debounced autosave, `conflict`, export |
-| `useRevisions(nodeId)` | document history: `snapshot`, `setRetention`, `restore` |
+| `useDocument(nodeId)` | reactive `nodeId` (`MaybeRefOrGetter`), load, debounced autosave, `dirty`, `saveState` (`DocumentSaveState`), `lastSavedAt`, `conflict`, export |
+| `useRevisions(nodeId)` | document history: `snapshot`, `setRetention`, `restore` (and `client.documents.copyRevision`) |
 
 **Mutations take the node, not its id**, because its `etag` is what the server compares:
 
@@ -285,7 +285,7 @@ node's `abilities` — a button or a key is never offered for an ability the ser
 
 | Component | Notes |
 |-----------|-------|
-| `VaulterDrive` | the file manager: breadcrumb, toolbar, list, dialogs. Props: `driveId`, `initialParentId`, `viewMode`, `actions`, `confirm`. Emits `open-node`, `node-selected`, `navigate` |
+| `VaulterDrive` | the file manager: breadcrumb, toolbar, list, paginated search (`Load more`), dialogs. Props: `driveId`, `initialParentId`, `viewMode`, `actions`, `confirm`. Emits `open-node`, `node-selected`, `share-node`, `navigate` |
 | `VaulterNodeList` | the list/grid; see [accessibility](#accessibility). Actions: `rename` (needs `edit`), `move`, `copy`, `trash`, `restore`, `purge` (needs `delete`), `download`, `share` |
 | `VaulterBreadcrumb` | `path` of `{ id, name }`, emits `navigate` |
 | `VaulterFolderPicker` | destination picker for a move; hides the moved folder and its subtree |
@@ -295,7 +295,7 @@ node's `abilities` — a button or a key is never offered for an ability the ser
 | `VaulterCommentsPanel` | a comment thread |
 | `VaulterSharedWithMe` | the cross-drive listing |
 | `VaulterViewer`, `VaulterUnsupportedNode` | see [viewers](#viewers) |
-| `VaulterDocumentNode` | editing shell (load, autosave, collaboration, conflict) for **your** editor |
+| `VaulterDocumentNode` | editing shell (load, autosave, collaboration, unified `saveState`, `#status` / `#session-failed` / `#conflict` slots, emits `ready`, `saved`, `conflict`, `schema-outdated`, `collaboration-failed`) for **your** editor |
 
 Display helpers: `humanByteSize(bytes)` and `nodeIconKind(node)`.
 

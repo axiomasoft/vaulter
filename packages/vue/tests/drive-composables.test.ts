@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { VaulterApiError } from '../src/api/errors'
 import { useActivity } from '../src/composables/useActivity'
 import { useDocument } from '../src/composables/useDocument'
@@ -541,6 +541,53 @@ describe('useDocument — overlapping saves', () => {
 
     expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' })
     expect(vm.conflict.value).toBeNull()
+  })
+
+  it('tracks dirty, lastSavedAt, saveState and disposes pending timers across reactive nodeId switches and unmount', async () => {
+    vi.useFakeTimers()
+    const contentFn = vi.fn()
+      .mockResolvedValueOnce(content({ v: 'doc-20' }, '"20.1.1"'))
+      .mockResolvedValueOnce(content({ v: 'doc-21' }, '"21.1.1"'))
+    const update = vi.fn().mockResolvedValue(content({ v: 'saved-20' }, '"20.1.2"'))
+    const nodeId = ref('20')
+
+    const { vm, unmount } = mountWith(
+      { documents: { content: contentFn, update } },
+      () => useDocument(nodeId, { debounceMs: 100 }),
+    )
+
+    expect(vm.saveState.value).toBe('idle')
+    await vm.load()
+    expect(vm.dirty.value).toBe(false)
+    expect(vm.saveState.value).toBe('idle')
+
+    vm.setContent({ v: 'edited-20' })
+    expect(vm.dirty.value).toBe(true)
+    expect(vm.saveState.value).toBe('dirty')
+
+    await vm.save()
+    expect(vm.dirty.value).toBe(false)
+    expect(vm.saveState.value).toBe('saved')
+    expect(vm.lastSavedAt.value).not.toBeNull()
+
+    // Reactive switch clears pending timer and resets state
+    vm.setContent({ v: 'unsaved-20' })
+    expect(vm.dirty.value).toBe(true)
+    nodeId.value = '21'
+    await nextTick()
+    expect(vm.content.value).toBeNull()
+    expect(vm.dirty.value).toBe(false)
+    expect(vm.lastSavedAt.value).toBeNull()
+    vi.advanceTimersByTime(150)
+    expect(update).toHaveBeenCalledTimes(1)
+
+    await vm.load()
+    expect(contentFn).toHaveBeenLastCalledWith('21')
+    vm.setContent({ v: 'unsaved-21' })
+    unmount()
+    vi.advanceTimersByTime(150)
+    expect(update).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 })
 

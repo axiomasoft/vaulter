@@ -12,4 +12,11 @@ use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 interface FolderOperations
 {
     public function create(string $name, NodeSnapshot|string|int|null $parent = null, ?CreateFolderOptions $options = null): NodeSnapshot;
+
+    /**
+     * Ensure every folder along a slash-separated path or segment list exists, creating missing segments.
+     *
+     * @param list<string>|string $segments
+     */
+    public function ensurePath(array|string $segments, NodeSnapshot|string|int|null $parent = null): NodeSnapshot;
 }

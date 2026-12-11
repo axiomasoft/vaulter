@@ -28,7 +28,7 @@ final readonly class InitiateUploadAction
     public function execute(DriveContext $context, InitiateUploadInput $input): UploadSession
     {
         $node = $input->targetNode === null ? null : $this->locator->find(context: $context, key: $input->targetNode);
-        $parent = $node === null ? $this->locator->find(context: $context, key: $input->targetParent ?? $context->drive->root_node_id ?? throw NodeNotFoundException::forId('root')) : null;
+        $parent = null;
         if ($node !== null) {
             $this->guard->authorize(context: $context, ability: Ability::Edit, node: $node);
             if ($node->kind !== NodeKind::File) {
@@ -40,6 +40,7 @@ final readonly class InitiateUploadAction
                 throw StaleNodeException::forNode($node->id);
             }
         } else {
+            $parent = $this->locator->find(context: $context, key: $input->targetParent ?? $context->drive->root_node_id ?? throw NodeNotFoundException::forId('root'));
             $this->guard->authorizeCreate(context: $context, parent: $parent);
         }
 

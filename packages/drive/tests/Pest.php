@@ -19,6 +19,7 @@ uses(TestCase::class, RefreshDatabase::class)->in(
     __DIR__.'/Feature',
     __DIR__.'/Observability',
     __DIR__.'/PublicApi',
+    __DIR__.'/Operations',
     __DIR__.'/WriteGuard',
     __DIR__.'/Doctor',
     __DIR__.'/Testing',

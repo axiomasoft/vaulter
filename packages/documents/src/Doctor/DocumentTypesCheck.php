@@ -9,13 +9,20 @@ use Packman\Doctor\Contracts\DoctorCheck;
 use Packman\Doctor\Data\DoctorContext;
 use Packman\Doctor\Data\DoctorFinding;
 use Vaulter\Documents\Configuration\DocumentsOptions;
+use Vaulter\Documents\Contracts\CollaborationProtocolDriver;
+use Vaulter\Documents\Contracts\RevisionPruneProtection;
 use Vaulter\Documents\Models\Documents\Document;
 use Vaulter\Documents\Types\DocumentTypeRegistry;
+use Vaulter\Modules\ExtensionRegistry;
 
 #[Internal]
 final readonly class DocumentTypesCheck implements DoctorCheck
 {
-    public function __construct(private DocumentsOptions $options, private DocumentTypeRegistry $types) {}
+    public function __construct(
+        private DocumentsOptions $options,
+        private DocumentTypeRegistry $types,
+        private ExtensionRegistry $extensions,
+    ) {}
 
     public function key(): string
     {
@@ -54,6 +61,17 @@ final readonly class DocumentTypesCheck implements DoctorCheck
                 remediation: 'register the missing type; such documents cannot be opened or exported',
                 evidence: ['documents' => array_sum($unknown), 'types' => implode(', ', array_slice(array_keys($unknown), 0, 10))],
             );
+
+        $pruneProtections = count($this->extensions->contributions(RevisionPruneProtection::class));
+        $collabProtocols = count($this->extensions->contributions(CollaborationProtocolDriver::class));
+        $findings[] = DoctorFinding::ok(
+            code: 'documents.extensions_ok',
+            message: sprintf('%d revision prune protection(s) and %d collaboration protocol(s) registered.', $pruneProtections, $collabProtocols),
+            evidence: [
+                'prune_protections' => $pruneProtections,
+                'collab_protocols' => $collabProtocols,
+            ],
+        );
 
         return $findings;
     }

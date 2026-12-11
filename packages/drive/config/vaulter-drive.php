@@ -53,6 +53,7 @@ return [
         'gate' => [
             'abilities' => [
                 'previewer' => 'vaulter.preview',
+                'reviewer' => 'vaulter.review',
                 'reader' => 'vaulter.view',
                 'commenter' => 'vaulter.comment',
                 'writer' => 'vaulter.edit',
@@ -65,6 +66,7 @@ return [
         'spatie' => [
             'permissions' => [
                 'previewer' => 'vaulter.preview',
+                'reviewer' => 'vaulter.review',
                 'reader' => 'vaulter.view',
                 'commenter' => 'vaulter.comment',
                 'writer' => 'vaulter.edit',

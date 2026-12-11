@@ -96,6 +96,7 @@ drive or tenant, and a node the actor cannot see all throw `NodeNotFoundExceptio
 | `content($document, $revision = null)` | `View` | `DocumentSnapshot` |
 | `update($document, array $content, ?int $expectedStateVersion)` | `Edit` | `DocumentSnapshot` |
 | `snapshot($document, ?string $label, bool $keepForever)` | `Edit` | `DocumentRevisionSnapshot` |
+| `copyFromRevision($document, $revision, $destination = null, ?CopyOptions)` | `Copy` on source + `Create` on destination | `NodeSnapshot` |
 | `revisions($document, ?ListOptions)` | `View` | `Page<DocumentRevisionSnapshot>`, newest first |
 | `restore($document, $revision, ?int $expectedStateVersion)` | `Edit` | `DocumentSnapshot` |
 | `setRetention($document, $revision, bool $keepForever)` | `Edit` | `DocumentRevisionSnapshot` |
@@ -390,7 +391,9 @@ precondition.
 
 `GET {prefix}/v1/documents/{node}/revisions`, and one revision with its content at
 `GET {prefix}/v1/documents/{node}/revisions/{revision}`. A revision can be pinned or released with
-`PATCH {prefix}/v1/documents/{node}/revisions/{revision}` (`{ "keep_forever": true }`); its label is
+`PATCH {prefix}/v1/documents/{node}/revisions/{revision}` (`{ "keep_forever": true }`), or branched into a
+new document node with `POST {prefix}/v1/documents/{node}/revisions/{revision}/copy` (`destination_id`,
+`name`, `on_conflict`). A pinned revision's label is immutable.
 set when it is created and not changed afterwards.
 
 ::: code-group

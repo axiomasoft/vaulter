@@ -3723,6 +3723,70 @@ paths:
           $ref: '#/components/responses/Problem428'
         '500':
           $ref: '#/components/responses/Problem500'
+  /documents/{node}/revisions/{revision}/copy:
+    post:
+      operationId: documents.revisions.copy
+      tags:
+      - documents
+      summary: Copy a document revision into a new document node
+      description: Creates a new document node initialized from an immutable revision of the source document. Idempotent by Idempotency-Key.
+      parameters:
+      - $ref: '#/components/parameters/Node'
+      - $ref: '#/components/parameters/Revision'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              required: []
+              properties:
+                destination_id:
+                  type:
+                  - string
+                  - 'null'
+                name:
+                  type: string
+                on_conflict:
+                  type: string
+                  enum:
+                  - fail
+                  - rename
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Vaulter-Api-Version:
+              $ref: '#/components/headers/XVaulterApiVersion'
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlStore'
+            ETag:
+              $ref: '#/components/headers/ETagRequired'
+            X-Vaulter-ETag:
+              $ref: '#/components/headers/XVaulterETagRequired'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeEnvelope'
+        '401':
+          $ref: '#/components/responses/Problem401'
+        '403':
+          $ref: '#/components/responses/Problem403'
+        '404':
+          $ref: '#/components/responses/Problem404'
+        '409':
+          $ref: '#/components/responses/Problem409'
+        '410':
+          $ref: '#/components/responses/ProblemIdempotencyExpired'
+        '422':
+          $ref: '#/components/responses/Problem422'
+        '500':
+          $ref: '#/components/responses/Problem500'
   /documents/{node}/export/{format}:
     get:
       operationId: documents.export

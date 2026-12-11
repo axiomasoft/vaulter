@@ -365,3 +365,38 @@ it('routes each mixed pending page by stored protocol and never drops unknown ma
     expect($unknown->fresh()->syncState?->pending_through_seq)->toBe(1)
         ->and(array_map(static fn (array $call) => $call['marker']->nodeId, FakePendingStateDrainer::$calls))->toContain((string) $known->id);
 });
+
+it('drains before creating a named revision and checkpoints the drained state', function (): void {
+    guardMark($this->id, 3);
+    guardDrainer(publish: true);
+
+    $revision = $this->documents->snapshot($this->id, 'Named after drain');
+
+    expect(FakePendingStateDrainer::$calls)->toHaveCount(1)
+        ->and(FakePendingStateDrainer::$calls[0]['transactionLevel'])->toBe(0)
+        ->and($revision->label)->toBe('Named after drain')
+        ->and($this->documents->export($this->id, 'html', $revision->id)->bytes)->toContain('Drained')
+        ->and(($this->aggregate)()->syncState?->pending_generation)->toBeNull();
+});
+
+it('refuses named revision snapshot with 409 when pending state cannot drain', function (): void {
+    guardMark($this->id, 3);
+    guardDrainer(publish: false);
+    $before = ($this->aggregate)();
+
+    expect(fn () => $this->documents->snapshot($this->id, 'Should fail'))->toThrow(DocumentStatePendingException::class)
+        ->and(($this->aggregate)()->revision_count)->toBe($before->revision_count);
+
+    GrantedDocuments::configure();
+    $node = GrantedDocuments::document(level: RoleRegistry::WRITER, actorId: 1);
+    $id = (string) $node->getKey();
+    $httpBefore = GrantedDocuments::aggregate($node)->revision_count;
+    $this->actingAs(AccessTestHelpers::user(1));
+    guardMark($id, 2);
+
+    $this->postJson(Docs::url('documents/'.$id.'/revisions'), ['label' => 'Pending'])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'document_state_pending');
+
+    expect(GrantedDocuments::aggregate($node)->revision_count)->toBe($httpBefore);
+});

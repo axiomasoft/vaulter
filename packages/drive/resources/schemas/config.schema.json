@@ -35,6 +35,10 @@
                                             "type": "string",
                                             "default": "vaulter.view"
                                         },
+                                        "reviewer": {
+                                            "type": "string",
+                                            "default": "vaulter.review"
+                                        },
                                         "writer": {
                                             "type": "string",
                                             "default": "vaulter.edit"
@@ -136,6 +140,10 @@
                                         "reader": {
                                             "type": "string",
                                             "default": "vaulter.view"
+                                        },
+                                        "reviewer": {
+                                            "type": "string",
+                                            "default": "vaulter.review"
                                         },
                                         "writer": {
                                             "type": "string",

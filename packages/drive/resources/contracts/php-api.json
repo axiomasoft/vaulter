@@ -283,6 +283,26 @@
                     "return": "array",
                     "doc": []
                 },
+                "covering": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "roles",
+                            "type": "array",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?Vaulter\\Drive\\Access\\Roles\\Role",
+                    "doc": []
+                },
                 "get": {
                     "visibility": "public",
                     "static": false,
@@ -376,6 +396,12 @@
             "constants": [
                 {
                     "name": "PREVIEWER",
+                    "type": "string",
+                    "visibility": "public",
+                    "final": false
+                },
+                {
+                    "name": "REVIEWER",
                     "type": "string",
                     "visibility": "public",
                     "final": false
@@ -4457,6 +4483,35 @@
                         {
                             "name": "options",
                             "type": "?Vaulter\\Drive\\Data\\CreateFolderOptions",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot",
+                    "doc": []
+                },
+                "ensurePath": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "segments",
+                            "type": "array|string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "parent",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|string|int|null",
                             "by_reference": false,
                             "variadic": false,
                             "optional": true,
@@ -18946,6 +19001,35 @@
                         {
                             "name": "options",
                             "type": "?Vaulter\\Drive\\Data\\CreateFolderOptions",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot",
+                    "doc": []
+                },
+                "ensurePath": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "segments",
+                            "type": "array|string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "parent",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|string|int|null",
                             "by_reference": false,
                             "variadic": false,
                             "optional": true,

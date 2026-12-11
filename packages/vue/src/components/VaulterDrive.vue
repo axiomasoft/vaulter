@@ -37,6 +37,8 @@ const emit = defineEmits<{
   'open-node': [node: Node]
   /** A node was selected (single-click). */
   'node-selected': [node: Node]
+  /** The Share action was triggered on a node — open the share panel for it. */
+  'share-node': [node: Node]
   /** The listed folder changed (navigation). */
   'navigate': [parentId: NodeId | null]
 }>()
@@ -57,6 +59,8 @@ const breadcrumb: Ref<Array<{ id: NodeId, name: string }>> = ref([])
 const canCreate = ref(false)
 /** When a search is active we list search hits instead of the folder children. */
 const searchResults = ref<Node[] | null>(null)
+const searchCursor = ref<string | null>(null)
+const searchLoading = ref(false)
 /** The MOVE target picker: which node is being moved, and whether it's shown. */
 const moveTarget = ref<Node | null>(null)
 const pickerOpen = ref(false)
@@ -154,6 +158,7 @@ async function goTo(into: NodeId | null): Promise<void> {
   // Opening a folder ends any search: its answer must not come back and replace the listing.
   searchSeq += 1
   searchResults.value = null
+  searchCursor.value = null
   searchTerm.value = ''
   selectedId.value = null
   await navigate(into)
@@ -223,7 +228,8 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
       break
     }
     case 'share': {
-      // Sharing UI lives in VaulterNodeSharePanel — surface the intent to the host.
+      // Sharing UI lives in VaulterSharePanel — surface the share intent and selection to the host.
+      emit('share-node', node)
       emit('node-selected', node)
       break
     }
@@ -277,24 +283,52 @@ async function runSearch(): Promise<void> {
   const seq = ++searchSeq
   if (term === '') {
     searchResults.value = null
+    searchCursor.value = null
     return
   }
-  const hits: Node[] = []
-  let next: string | null | undefined
+  searchLoading.value = true
   try {
-    do {
-      const page = await client.nodes.search(props.driveId, term, next ? { cursor: next } : undefined)
-      if (seq !== searchSeq) {
-        return
-      }
-      hits.push(...page.data)
-      next = page.meta.next_cursor
-    } while (next)
-    searchResults.value = hits
+    const page = await client.nodes.search(props.driveId, term)
+    if (seq !== searchSeq) {
+      return
+    }
+    searchResults.value = page.data
+    searchCursor.value = page.meta.next_cursor ?? null
     error.value = null
   } catch (caught) {
     if (seq === searchSeq) {
       error.value = caught
+    }
+  } finally {
+    if (seq === searchSeq) {
+      searchLoading.value = false
+    }
+  }
+}
+
+async function loadMoreSearch(): Promise<void> {
+  const term = searchTerm.value.trim()
+  const next = searchCursor.value
+  if (term === '' || next === null || searchLoading.value) {
+    return
+  }
+  const seq = searchSeq
+  searchLoading.value = true
+  try {
+    const page = await client.nodes.search(props.driveId, term, { cursor: next })
+    if (seq !== searchSeq) {
+      return
+    }
+    searchResults.value = [...(searchResults.value ?? []), ...page.data]
+    searchCursor.value = page.meta.next_cursor ?? null
+    error.value = null
+  } catch (caught) {
+    if (seq === searchSeq) {
+      error.value = caught
+    }
+  } finally {
+    if (seq === searchSeq) {
+      searchLoading.value = false
     }
   }
 }
@@ -312,7 +346,7 @@ onMounted(() => {
   void refresh().catch(() => undefined)
 })
 
-defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view })
+defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCursor, loadMoreSearch })
 </script>
 
 <template>
@@ -336,7 +370,7 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view })
           @uploaded="onUploaded"
         >
           <template #dropzone="{ openPicker }">
-            <span class="vaulter-drive__upload-label" @click.stop="openPicker">Upload</span>
+            <button type="button" class="vaulter-drive__upload-label" @click.stop="openPicker">Upload</button>
           </template>
         </VaulterUploader>
 
@@ -399,10 +433,10 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view })
     </VaulterNodeList>
 
     <button
-      v-if="searchResults === null && cursor?.next_cursor"
+      v-if="(searchResults === null && cursor?.next_cursor) || (searchResults !== null && searchCursor !== null)"
       type="button"
       class="vaulter-drive__more"
-      @click="loadMore"
+      @click="searchResults !== null ? loadMoreSearch() : loadMore()"
     >
       Load more
     </button>

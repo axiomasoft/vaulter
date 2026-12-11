@@ -513,6 +513,19 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "constant:REVIEWER": {
+                    "kind": "constant",
+                    "name": "REVIEWER",
+                    "visibility": "public",
+                    "internal": false,
+                    "final": false,
+                    "type": "string",
+                    "value": "'reviewer'",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "constant:WRITER": {
                     "kind": "constant",
                     "name": "WRITER",
@@ -542,6 +555,34 @@
                     "doc_internal": false,
                     "doc": [
                         "@return list<Role>"
+                    ]
+                },
+                "method:covering": {
+                    "kind": "method",
+                    "name": "covering",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "roles",
+                            "type": "array",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Access\\Roles\\Role|null",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param list<Role> $roles"
                     ]
                 },
                 "method:get": {
@@ -8105,6 +8146,43 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": []
+                },
+                "method:ensurepath": {
+                    "kind": "method",
+                    "name": "ensurePath",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": true,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "segments",
+                            "type": "array|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "parent",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|int|null|string",
+                            "default": "null",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param list<string>|string $segments"
+                    ]
                 }
             }
         },
@@ -31485,6 +31563,43 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": []
+                },
+                "method:ensurepath": {
+                    "kind": "method",
+                    "name": "ensurePath",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "segments",
+                            "type": "array|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "parent",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|int|null|string",
+                            "default": "null",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param list<string>|string $segments"
+                    ]
                 }
             }
         },
