@@ -62,6 +62,7 @@ Vaulter\Drive\Contracts\FileOperations
 
 Vaulter\Drive\Contracts\FolderOperations
   create(string $name, \Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null, ?\Vaulter\Drive\Data\CreateFolderOptions $options = null): \Vaulter\Drive\Data\Snapshots\NodeSnapshot
+  ensurePath(array|string $segments, \Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null): \Vaulter\Drive\Data\Snapshots\NodeSnapshot
 
 Vaulter\Drive\Contracts\Handlers\FileHandler
   capabilities(\Vaulter\Drive\ValueObjects\Handlers\FileDescriptor $file): \Vaulter\Drive\ValueObjects\Handlers\ContentCapabilities

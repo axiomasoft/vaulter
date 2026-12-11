@@ -26,8 +26,10 @@ Vaulter\Drive\Access\Roles\RoleRegistry api since 1.0 final class
   public const string OWNER = 'owner'
   public const string PREVIEWER = 'previewer'
   public const string READER = 'reader'
+  public const string REVIEWER = 'reviewer'
   public const string WRITER = 'writer'
   public function all(): array
+  public function covering(array $roles): ?Vaulter\Drive\Access\Roles\Role
   public function get(string $key, int $version): Vaulter\Drive\Access\Roles\Role
   public function has(string $key, ?int $version = null): bool
   public function keys(): array
@@ -341,6 +343,7 @@ Vaulter\Drive\Contracts\FileOperations api since 1.0 interface
 
 Vaulter\Drive\Contracts\FolderOperations api since 1.0 interface
   public function create(string $name, Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null, ?Vaulter\Drive\Data\CreateFolderOptions $options = null): Vaulter\Drive\Data\Snapshots\NodeSnapshot
+  public function ensurePath(array|string $segments, Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null): Vaulter\Drive\Data\Snapshots\NodeSnapshot
 
 Vaulter\Drive\Contracts\Handlers\FileHandler spi:implement since 1.0 interface
   public function capabilities(Vaulter\Drive\ValueObjects\Handlers\FileDescriptor $file): Vaulter\Drive\ValueObjects\Handlers\ContentCapabilities
@@ -1659,6 +1662,7 @@ Vaulter\Drive\Operations\FileOperations api since 1.0 final readonly class imple
 
 Vaulter\Drive\Operations\FolderOperations api since 1.0 final readonly class implements Vaulter\Drive\Contracts\FolderOperations
   public function create(string $name, Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null, ?Vaulter\Drive\Data\CreateFolderOptions $options = null): Vaulter\Drive\Data\Snapshots\NodeSnapshot
+  public function ensurePath(array|string $segments, Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|null|string $parent = null): Vaulter\Drive\Data\Snapshots\NodeSnapshot
 
 Vaulter\Drive\Operations\NodeEditAccess spi:call since 1.0 final readonly class
   public function canEdit(Vaulter\Drive\Operations\DriveContext $context, int|string $node): bool

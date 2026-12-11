@@ -61,13 +61,48 @@ export interface CollaborationAdapter {
     open(node: NodeId, options: CollaborationOpenOptions): Promise<CollaborationHandle>;
 }
 
+// @public (undocumented)
+export interface CollaborationDraftSnapshot {
+    // (undocumented)
+    bytes: number;
+    // (undocumented)
+    generation: number | null;
+    // (undocumented)
+    updatedAt: string | null;
+}
+
+// @public (undocumented)
+export interface CollaborationEvidence {
+    // (undocumented)
+    draftBytes: number;
+    // (undocumented)
+    lastCheckpointedAt: string | null;
+    // (undocumented)
+    lastCheckpointedRevisionId: string | null;
+    // (undocumented)
+    lastPersistedAt: string | null;
+    // (undocumented)
+    lastSyncedAt: string | null;
+    // (undocumented)
+    localPendingCount: number;
+    // (undocumented)
+    stage: CollaborationEvidenceStage;
+}
+
+// @public (undocumented)
+export type CollaborationEvidenceStage = 'idle' | 'local_draft' | 'synced_to_peers' | 'persisted' | 'checkpointed_revision' | 'error';
+
 // @public
 export interface CollaborationHandle {
     readonly collaborators?: ReadonlyRef<readonly Collaborator[]>;
     readonly connected?: ReadonlyRef<boolean>;
+    discardDraft?: () => Promise<void>;
     readonly doc: unknown;
+    readonly draft?: ReadonlyRef<CollaborationDraftSnapshot | null>;
+    readonly draftPersistence?: ReadonlyRef<boolean>;
     end(): void;
     readonly error?: ReadonlyRef<unknown>;
+    readonly evidence?: ReadonlyRef<CollaborationEvidence>;
     readonly readOnly: ReadonlyRef<boolean>;
     readonly schemaOutdated?: ReadonlyRef<boolean>;
     readonly schemaVersion?: ReadonlyRef<number | null>;
@@ -913,6 +948,9 @@ export type DocumentRevision = Schemas['DocumentRevision'];
 export type DocumentRevisionWithContent = Schemas['DocumentRevisionWithContent'];
 
 // @public (undocumented)
+export type DocumentSaveState = 'loading' | 'idle' | 'dirty' | 'saving' | 'saved' | 'conflict' | 'error';
+
+// @public (undocumented)
 export type Drive = Schemas['Drive'];
 
 // @public (undocumented)
@@ -1565,6 +1603,52 @@ export interface operations {
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
             409: components["responses"]["Problem409"];
+            422: components["responses"]["Problem422"];
+            500: components["responses"]["Problem500"];
+        };
+    };
+    // (undocumented)
+    "documents.revisions.copy": {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                node: components["parameters"]["Node"];
+                revision: components["parameters"]["Revision"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    destination_id?: string | null;
+                    name?: string;
+                    on_conflict?: "fail" | "rename";
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["CacheControlStore"];
+                    ETag: components["headers"]["ETagRequired"];
+                    "X-Vaulter-ETag": components["headers"]["XVaulterETagRequired"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeEnvelope"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            410: components["responses"]["ProblemIdempotencyExpired"];
             422: components["responses"]["Problem422"];
             500: components["responses"]["Problem500"];
         };
@@ -4300,6 +4384,23 @@ export interface paths {
         trace?: never;
     };
     // (undocumented)
+    "/documents/{node}/revisions/{revision}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["documents.revisions.copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    // (undocumented)
     "/documents/{node}/revisions/{revision}/restore": {
         parameters: {
             query?: never;
@@ -5254,7 +5355,7 @@ export interface ShareAccess {
 export type ShareAudience = Schemas['Share']['audience'];
 
 // @public (undocumented)
-export type ShareRole = 'previewer' | 'reader' | 'commenter' | 'writer';
+export type ShareRole = 'previewer' | 'reviewer' | 'reader' | 'commenter' | 'writer';
 
 // @public
 export type ShareUnlock = Schemas['ShareUnlock'];
@@ -5340,7 +5441,7 @@ export interface UseCommentsReturn {
 }
 
 // @public
-export function useDocument(nodeId: NodeId, options?: UseDocumentOptions): UseDocumentReturn;
+export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options?: UseDocumentOptions): UseDocumentReturn;
 
 // @public (undocumented)
 export interface UseDocumentOptions {
@@ -5351,6 +5452,7 @@ export interface UseDocumentOptions {
 export interface UseDocumentReturn {
     conflict: ShallowRef<VaulterApiError | null>;
     content: ShallowRef<DocumentBody | null>;
+    dirty: ComputedRef<boolean>;
     // (undocumented)
     error: Ref<unknown>;
     // (undocumented)
@@ -5359,10 +5461,12 @@ export interface UseDocumentReturn {
     }) => Promise<DocumentExport>;
     flush: () => Promise<DocumentContent | null>;
     head: ShallowRef<DocumentContent | null>;
+    lastSavedAt: Ref<string | null>;
     load: () => Promise<DocumentContent>;
     // (undocumented)
     loading: Ref<boolean>;
     save: () => Promise<DocumentContent>;
+    saveState: ComputedRef<DocumentSaveState>;
     // (undocumented)
     saving: Ref<boolean>;
     setContent: (content: DocumentBody) => void;
@@ -5638,6 +5742,11 @@ export interface VaulterClient {
             label?: string | null;
             keepForever?: boolean;
         }): Promise<DocumentRevision>;
+        copyRevision(nodeId: NodeId, revisionId: string, options?: {
+            destinationId?: NodeId | null;
+            name?: string | null;
+            onConflict?: 'fail' | 'rename';
+        }): Promise<Node_2>;
         setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean): Promise<DocumentRevision>;
         restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch): Promise<DocumentContent>;
         collaborationSession(nodeId: NodeId, options?: {

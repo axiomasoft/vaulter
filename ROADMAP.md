@@ -4,6 +4,9 @@ This is a parking lot for features that are **architecturally scoped but deliber
 scheduled**: each was deferred by the maintainer or marked optional in the original working plan.
 A future owner decision is needed to schedule an idea.
 
+The [virtual office strategy](OFFICE-STRATEGY.md) and [platform roadmap](OFFICE-ROADMAP.md)
+cover the proposed cross-package milestones and their acceptance criteria.
+
 Each entry records the extension seam. Check it against the current code
 and ADRs before reviving an item; the older seam description is not execution approval.
 
@@ -19,23 +22,21 @@ installs only if it needs to migrate existing MediaLibrary collections into Driv
   entirely.
 
 ### XLSX / spreadsheet collaboration (Univer)
-`UniverHandler` (Apache-2.0 SDK) exists as a **single-user** feature-flagged handler
-(`spreadsheets` feature) — creating/autosaving an opaque Univer workbook snapshot works today.
-What's deferred: **mounting the Univer editor UI** in a consumer app (that's host-side, not
-this repo) and **multi-user Univer collaboration** (Univer's own OT engine, not Yjs — a
-separate real-time transport from the text editor).
-- Seam: `DocumentHandlerRegistry` (format-extensibility, H.5) — a new capability/driver slots
-  in without core changes.
+The Sheets add-on owns the workbook type, mounted Univer editor, exchange and multi-user
+workbook room. Public Documents provides the document and collaboration contracts. The next
+office milestone links a report to a stable budget item and its approved revision.
+[Document contracts](docs/adr/0034-document-spi-v2-and-collaboration-protocols.md) · [Office strategy](OFFICE-STRATEGY.md)
 
 ### OnlyOffice / Collabora (WOPI) handlers
 High-fidelity OOXML editing via WOPI, as an opt-in `FileHandler` implementation. BYO-licence
 (OnlyOffice Developer / Collabora are not bundled dependencies).
-- Seam: `Contracts\Handlers\FileHandler` (same registry as TipTap/Preview/Univer).
+- An adapter can use the existing [file handler contract](docs/extending/file-handlers.md).
 
 ### PDF / DOCX exporters
-`Contracts\Handlers\DocumentExporter` seam exists (HTML/Markdown ship today); PDF/DOCX are
-unbuilt but need no core change — same registry, `config('vaulter.exporters')` or
-`Vaulter::registerExporter()`.
+Public Documents supplies HTML and Markdown exporters. Editor Pro provides DOCX exchange.
+The office roadmap proposes producing a report from an approved revision and assessing
+PDF with a consumer that needs print fidelity.
+[Public exporter contract](packages/documents/src/Contracts/DocumentExporter.php) · [Office strategy](OFFICE-STRATEGY.md)
 
 ## Performance / scale (build when profiling demands it)
 
@@ -96,8 +97,8 @@ customer request must justify the scope and a separate ADR before introducing a 
 | DocumentIndexer / DocumentThumbnailer | A second search or preview consumer; asynchronous add-on using authorized document reads. |
 | SchemaMigrationPlan / extension descriptors | A real cross-version consumer requiring a declared conversion; reuse explicit state transitions and keep unknown source state intact. |
 | WOPI / OnlyOffice / Collabora | A customer requiring external office editing; host adapter owns transport, authorization and licensing. |
-| PDF / DOCX exporters | A requested heavy export; isolated asynchronous workers using the existing exporter contract, not a new core exporter framework. |
-| Univer OT | A multi-user spreadsheet customer; existing typed protocol/drainer slots, separate wire and state-format compatibility. |
+| Additional export formats | A consumer with a specific print or interchange requirement supplies a reference document to the format owner. |
+| Additional workbook protocols | A consumer needs a protocol beyond the workbook room provided by Sheets. Qualify its wire and persisted state independently. |
 | React / Livewire clients | A real non-Vue consumer; neutral public REST/session contracts and host-owned UI. |
 
 Long-running import/export jobs belong to their domain/add-on when a bounded request no longer

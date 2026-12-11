@@ -7,6 +7,7 @@ namespace Vaulter\Drive\Access\ValueObjects;
 use LogicException;
 use Packman\Attributes\Api;
 use Vaulter\Drive\Access\Roles\Role;
+use Vaulter\Drive\Access\Roles\RoleRegistry;
 
 /**
  * A PermissionDriver's answer for one subject: the host role system gives this role
@@ -32,6 +33,10 @@ final readonly class Decision
             return null;
         }
 
-        return new self(role: Role::covering($roles) ?? throw new LogicException('[Vaulter] A permission driver granted roles whose union is not a role.'));
+        return new self(
+            role: (new RoleRegistry)->covering($roles)
+                ?? Role::covering($roles)
+                ?? throw new LogicException('[Vaulter] A permission driver granted roles whose union is not a role.'),
+        );
     }
 }

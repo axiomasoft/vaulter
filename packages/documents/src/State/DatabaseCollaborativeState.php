@@ -223,6 +223,7 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
             generation: $document->collab_epoch,
             stateVersion: $document->state_version,
             pending: $marker,
+            revisionId: $result->checkpoint === null ? null : Identity::stringify($result->checkpoint->getKey()),
         );
     }
 
@@ -269,7 +270,14 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
             nodes: $this->nodeSnapshots, documents: $this->documentSnapshots,
         ));
 
-        return new CheckpointOutcome(true, true, $document->collab_epoch, $document->state_version, null);
+        return new CheckpointOutcome(
+            true,
+            true,
+            $document->collab_epoch,
+            $document->state_version,
+            null,
+            Identity::stringify($revision->getKey()),
+        );
     }
 
     public function pendingDocuments(int $limit = 100, int|string|null $after = null, ?string $protocol = null): array

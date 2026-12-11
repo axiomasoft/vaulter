@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { VaulterApiError } from '../api/errors'
 import type { DocumentBody, Node } from '../api/types'
 import { VaulterCollaborationKey, type CollaborationHandle } from '../collaboration-adapter'
-import { useDocument } from '../composables/useDocument'
+import { useDocument, type DocumentSaveState } from '../composables/useDocument'
 import { useVaulterClient } from '../composables/useVaulterClient'
 
 // The headless editing shell of a document node (the built-in `vaulter/tiptap` viewer): it
@@ -64,8 +64,22 @@ const emit = defineEmits<{
   conflict: [error: VaulterApiError]
 }>()
 
-const { content, loading, saving, error, conflict, load: loadContent, setContent, flush } = useDocument(
-  props.node.id,
+const {
+  content,
+  head,
+  loading,
+  saving,
+  error,
+  conflict,
+  dirty: restDirty,
+  lastSavedAt: restLastSavedAt,
+  saveState: restSaveState,
+  load: loadContent,
+  setContent,
+  flush,
+  save: saveRest,
+} = useDocument(
+  () => props.node.id,
   { debounceMs: props.debounceMs },
 )
 
@@ -79,10 +93,12 @@ const collaborative = ref(false)
 
 /** The session could not be opened for a reason that does not make autosave safe. */
 const sessionFailed = ref(false)
+const sessionError = shallowRef<unknown>(null)
 
 // Every load() and the unmount start a new generation: a session answer that belongs to an older
 // one is dropped (its session ended), or it would stay open next to the live one.
 let loadGeneration = 0
+let emittedOutdated = false
 
 /**
  * The documented answers for "realtime editing is not offered here": 409 collaboration_unavailable,
@@ -112,6 +128,75 @@ const isReadonly = computed<boolean>(() =>
 const connected = computed<boolean>(() => session.value?.connected?.value ?? false)
 const collaborators = computed(() => session.value?.collaborators?.value ?? [])
 const status = computed(() => session.value?.status.value ?? null)
+const sessionEvidence = computed(() => session.value?.evidence?.value ?? null)
+const sessionDraft = computed(() => session.value?.draft?.value ?? null)
+const sessionDraftPersistence = computed(() => session.value?.draftPersistence?.value ?? false)
+
+const dirty = computed<boolean>(() => {
+  if (!collaborative.value) {
+    return restDirty.value
+  }
+  const ev = sessionEvidence.value
+  if (ev !== null) {
+    return ev.localPendingCount > 0 || ev.stage === 'local_draft'
+  }
+  return status.value === 'pending'
+})
+
+const lastSavedAt = computed<string | null>(() => {
+  if (!collaborative.value) {
+    return restLastSavedAt.value
+  }
+  const ev = sessionEvidence.value
+  return ev?.lastCheckpointedAt ?? ev?.lastPersistedAt ?? null
+})
+
+const saveState = computed<DocumentSaveState>(() => {
+  if (loading.value) {
+    return 'loading'
+  }
+  if (sessionFailed.value) {
+    return 'error'
+  }
+  if (!collaborative.value) {
+    return restSaveState.value
+  }
+  const handle = session.value
+  if (handle === null) {
+    return 'loading'
+  }
+  if (handle.error?.value != null || handle.status.value === 'error') {
+    return 'error'
+  }
+  const ev = handle.evidence?.value
+  if (ev !== undefined) {
+    switch (ev.stage) {
+      case 'error':
+        return 'error'
+      case 'local_draft':
+        return 'dirty'
+      case 'synced_to_peers':
+        return 'saving'
+      case 'persisted':
+      case 'checkpointed_revision':
+        return 'saved'
+      case 'idle':
+        return 'idle'
+    }
+  }
+  switch (handle.status.value) {
+    case 'pending':
+      return 'saving'
+    case 'saved':
+      return 'saved'
+    case 'synchronized':
+      return 'idle'
+  }
+})
+
+async function discardSessionDraft(): Promise<void> {
+  await session.value?.discardDraft?.()
+}
 
 function onChange(next: DocumentBody): void {
   // In collaborative mode the realtime session persists changes (no client autosave); in
@@ -126,15 +211,22 @@ async function persist(): Promise<void> {
   if (collaborative.value) {
     return
   }
-  const saved = await flush()
-  if (saved) {
-    emit('saved', saved.content)
+  await flush()
+}
+
+async function saveAll(): Promise<void> {
+  if (collaborative.value) {
+    return
   }
+  await saveRest()
 }
 
 async function loadAll(): Promise<void> {
   const mine = ++loadGeneration
+  emittedOutdated = false
   sessionFailed.value = false
+  sessionError.value = null
+  collaborative.value = false
   endSession()
 
   if (adapter !== null && props.collaboration && props.node.presentation?.capabilities.collaborative === true) {
@@ -154,9 +246,6 @@ async function loadAll(): Promise<void> {
       session.value = opened
       collaborative.value = true
       emit('collaborating', opened.readOnly.value)
-      if (opened.schemaOutdated?.value === true && opened.schemaVersion?.value != null) {
-        emit('schema-outdated', opened.schemaVersion.value)
-      }
     } catch (caught) {
       if (mine !== loadGeneration) {
         return
@@ -170,14 +259,49 @@ async function loadAll(): Promise<void> {
         // update moves its epoch, drops the state and throws every other participant out.
         // Stay read-only on the loaded content; a later load() retries the session.
         sessionFailed.value = true
+        sessionError.value = caught
         emit('collaboration-failed', caught)
       }
     }
   }
 
   await loadContent()
-  emit('ready', props.node)
+  if (mine === loadGeneration) {
+    emit('ready', props.node)
+  }
 }
+
+watch(conflict, (next) => {
+  if (next !== null) {
+    emit('conflict', next)
+  }
+})
+
+watch(restLastSavedAt, (savedAt) => {
+  if (savedAt !== null && head.value !== null && !collaborative.value) {
+    emit('saved', head.value.content)
+  }
+})
+
+watch(
+  () => (session.value?.schemaOutdated?.value === true ? (session.value?.schemaVersion?.value ?? null) : null),
+  (version) => {
+    if (version !== null && !emittedOutdated) {
+      emittedOutdated = true
+      emit('schema-outdated', version)
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.node.id,
+  () => {
+    if (props.autoLoad) {
+      void loadAll().catch(() => undefined)
+    }
+  },
+)
 
 onMounted(() => {
   if (props.autoLoad) {
@@ -194,16 +318,23 @@ onBeforeUnmount(() => {
 defineExpose({
   load: loadAll,
   flush: persist,
+  save: saveAll,
   content,
+  head,
+  dirty,
+  saveState,
+  lastSavedAt,
   saving,
   error,
   loading,
   conflict,
   collaborative,
   sessionFailed,
+  sessionError,
   connected,
   collaborators,
   status,
+  session,
 })
 </script>
 
@@ -212,7 +343,21 @@ defineExpose({
     class="vaulter-document-node"
     :data-document-type="node.presentation?.document_type ?? undefined"
     :data-collaborative="collaborative ? 'true' : 'false'"
+    :data-save-state="saveState"
   >
+    <slot
+      name="status"
+      :save-state="saveState"
+      :dirty="dirty"
+      :last-saved-at="lastSavedAt"
+      :collaborative="collaborative"
+      :status="status"
+      :evidence="sessionEvidence"
+      :draft="sessionDraft"
+      :draft-persistence="sessionDraftPersistence"
+      :discard-draft="discardSessionDraft"
+    />
+
     <slot v-if="loading" name="loading">Loading…</slot>
 
     <slot
@@ -222,11 +367,15 @@ defineExpose({
       :readonly="isReadonly"
       :set-content="onChange"
       :flush="persist"
+      :save="saveAll"
       :collaborative="collaborative"
       :ydoc="collaborative ? session?.doc ?? null : null"
       :connected="connected"
       :collaborators="collaborators"
       :status="status"
+      :save-state="saveState"
+      :dirty="dirty"
+      :last-saved-at="lastSavedAt"
       :conflict="conflict"
     >
       <!-- Fallback: no editor was mounted in the slot. -->
@@ -240,8 +389,10 @@ defineExpose({
       </div>
     </slot>
 
+    <slot v-if="sessionFailed" name="session-failed" :error="sessionError" :reload="loadAll" />
+
     <p v-if="conflict" class="vaulter-document-node__conflict" role="alert">
-      <slot name="conflict" :error="conflict">
+      <slot name="conflict" :error="conflict" :head="head" :content="content" :save="saveAll" :reload="loadAll">
         Someone saved this document first. Your edits are kept — save again to overwrite, or reload.
       </slot>
     </p>

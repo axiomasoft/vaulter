@@ -496,4 +496,82 @@ describe('VaulterDocumentNode', () => {
 
     expect(late.end).toHaveBeenCalledOnce()
   })
+
+  it('emits conflict, async schema-outdated, saved on debounced autosave, reloads on node id change, and exposes status/session-failed slots', async () => {
+    vi.useFakeTimers()
+    const conflictErr = new VaulterApiError({ status: 412, code: 'document_state_mismatch', title: 'Stale' })
+    const contentFn = vi.fn()
+      .mockResolvedValueOnce(content({ v: 1 }, '"20.0.1"'))
+      .mockResolvedValueOnce(content({ v: 'theirs' }, '"20.0.2"'))
+      .mockResolvedValueOnce(content({ v: 2 }, '"21.0.1"'))
+    const update = vi.fn()
+      .mockResolvedValueOnce(content({ v: 'auto' }, '"20.0.2"'))
+      .mockRejectedValueOnce(conflictErr)
+    const client = { documents: { content: contentFn, update } }
+
+    const nodeProp = ref(makeDocument({ id: '20' }))
+    const wrapper = mount(VaulterDocumentNode, {
+      props: { node: nodeProp.value, debounceMs: 50 },
+      slots: {
+        status: '<template #status="{ saveState, dirty }"><span class="status-badge" :data-state="saveState" :data-dirty="dirty ? \'1\' : \'0\'" /></template>',
+        default: '<template #default="{ setContent, saveState }"><button class="edit-btn" :data-state="saveState" @click="setContent({ v: 9 })">edit</button></template>',
+        conflict: '<template #conflict="{ error, save }">conflict:{{ error.code }}:<button class="overwrite" @click="save">overwrite</button></template>',
+      },
+      ...withClient(client),
+    })
+    await flushAll()
+
+    await wrapper.get('.edit-btn').trigger('click')
+    expect(wrapper.get('.status-badge').attributes('data-state')).toBe('dirty')
+    expect(wrapper.get('.status-badge').attributes('data-dirty')).toBe('1')
+
+    await vi.advanceTimersByTimeAsync(60)
+    await flushAll()
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    expect(wrapper.get('.status-badge').attributes('data-state')).toBe('saved')
+
+    await wrapper.get('.edit-btn').trigger('click')
+    await vi.advanceTimersByTimeAsync(60)
+    await flushAll()
+    expect(wrapper.emitted('conflict')?.[0]?.[0]).toBe(conflictErr)
+    expect(wrapper.text()).toContain('conflict:document_state_mismatch:')
+    expect(wrapper.get('.status-badge').attributes('data-state')).toBe('conflict')
+
+    // Changing props.node.id triggers reload
+    const nextNode = makeDocument({ id: '21' })
+    await wrapper.setProps({ node: nextNode })
+    await flushAll()
+    expect(contentFn).toHaveBeenLastCalledWith('21')
+    vi.useRealTimers()
+
+    // Async schema-outdated & session-failed slots
+    const asyncSession = fakeHandle({ schemaOutdated: false, schemaVersion: null })
+    const { adapter } = fakeAdapter(async () => asyncSession.handle)
+    const collabWrapper = mount(VaulterDocumentNode, {
+      props: { node: collaborativeNode() },
+      slots: {
+        status: '<template #status="{ saveState }"><span class="collab-state">{{ saveState }}</span></template>',
+        default: editorSlot,
+      },
+      ...withClient(docClient().client, { collaboration: adapter }),
+    })
+    await flushAll()
+    expect(collabWrapper.emitted('schema-outdated')).toBeUndefined()
+    ;(asyncSession.handle.schemaVersion as { value: number | null }).value = 3
+    ;(asyncSession.handle.schemaOutdated as { value: boolean }).value = true
+    await flushAll()
+    expect(collabWrapper.emitted('schema-outdated')).toEqual([[3]])
+
+    const failingAdapter: CollaborationAdapter = { open: vi.fn().mockRejectedValue(new Error('boom')) }
+    const failedWrapper = mount(VaulterDocumentNode, {
+      props: { node: collaborativeNode() },
+      slots: {
+        default: editorSlot,
+        'session-failed': '<template #session-failed="{ reload }"><button class="retry-session" @click="reload">retry</button></template>',
+      },
+      ...withClient(docClient().client, { collaboration: failingAdapter }),
+    })
+    await flushAll()
+    expect(failedWrapper.find('.retry-session').exists()).toBe(true)
+  })
 })

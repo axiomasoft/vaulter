@@ -20,9 +20,12 @@ name: CI
 #   openapi.yml oasdiff breaking ........................... contract-bc (blocking where the BC host is provisioned)
 #   new: mysql lane (db), repo harness + policy + actionlint (repo), spec validation (openapi),
 #        clean-consumer isolation of the split packages (consumer-isolation)
+# push runs on main only: a PR branch is already covered by pull_request, so a feature-branch push trigger ran every
+# lane twice. PHP: only `fast` (the whole SQLite suite + type coverage) crosses 8.4 and 8.5; quality, the database
+# engines, serial and consumer isolation run on 8.4, the floor of the support range (weekly-full crosses everything).
 on:
   push:
-    branches: [main, 'feat/**', 'fix/**', 'hotfix/**', 'refactor/**']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -122,7 +125,7 @@ jobs:
             args+=(--changes "$RUNNER_TEMP/changes.json" --db-pgsql "$RUNNER_TEMP/db-pgsql.json" --db-mysql "$RUNNER_TEMP/db-mysql.json")
           fi
 
-          python3 scripts/ci/workflow-policy.py plan "${args[@]}" --php 8.4,8.5 | tee "$RUNNER_TEMP/plan.out" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci/workflow-policy.py plan "${args[@]}" --php 8.4,8.5 --php-wide fast | tee "$RUNNER_TEMP/plan.out" >> "$GITHUB_OUTPUT"
           {
             echo '### CI plan'
             echo '```'

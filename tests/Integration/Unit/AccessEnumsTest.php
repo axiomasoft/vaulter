@@ -53,6 +53,7 @@ it('pins the v1 role table', function (string $role, array $abilities): void {
         ->and(array_map(static fn (Ability $ability): string => $ability->value, Ability::fromMask($resolved->bits)))->toBe($abilities);
 })->with([
     'previewer' => [RoleRegistry::PREVIEWER, ['view']],
+    'reviewer' => [RoleRegistry::REVIEWER, ['view', 'comment']],
     'reader' => [RoleRegistry::READER, ['view', 'download']],
     'commenter' => [RoleRegistry::COMMENTER, ['view', 'download', 'comment']],
     'writer' => [RoleRegistry::WRITER, ['view', 'download', 'comment', 'edit', 'create', 'move', 'copy', 'trash', 'restore']],
@@ -61,15 +62,36 @@ it('pins the v1 role table', function (string $role, array $abilities): void {
 ]);
 
 it('nests the built-in roles so any set of them unions to one of them', function (): void {
-    $roles = (new RoleRegistry)->all();
+    $registry = new RoleRegistry;
+    $roles = $registry->all();
     expect(array_map(static fn (Role $role): string => $role->key, $roles))
-        ->toBe(['previewer', 'reader', 'commenter', 'writer', 'organizer', 'owner']);
+        ->toBe(['previewer', 'reviewer', 'reader', 'commenter', 'writer', 'organizer', 'owner']);
+
     foreach ($roles as $i => $role) {
         foreach (array_slice($roles, 0, $i) as $narrower) {
-            expect($role->covers($narrower))->toBeTrue()->and($narrower->covers($role))->toBeFalse();
+            expect($narrower->covers($role))->toBeFalse();
+            if ($role->key === RoleRegistry::READER && $narrower->key === RoleRegistry::REVIEWER) {
+                expect($role->covers($narrower))->toBeFalse();
+            } else {
+                expect($role->covers($narrower))->toBeTrue();
+            }
         }
     }
-    expect(Role::covering([$roles[1], $roles[4], $roles[2]]))->toBe($roles[4])
+
+    foreach ($roles as $a) {
+        foreach ($roles as $b) {
+            expect($registry->covering([$a, $b]))->toBeInstanceOf(Role::class);
+        }
+    }
+
+    $reviewer = $registry->latest(RoleRegistry::REVIEWER);
+    $reader = $registry->latest(RoleRegistry::READER);
+    $commenter = $registry->latest(RoleRegistry::COMMENTER);
+    $organizer = $registry->latest(RoleRegistry::ORGANIZER);
+
+    expect($registry->covering([$reader, $reviewer]))->toBe($commenter)
+        ->and($registry->covering([$reader, $organizer, $commenter]))->toBe($organizer)
+        ->and(Role::covering([$reader, $organizer, $commenter]))->toBe($organizer)
         ->and(Role::covering([new Role('a', 1, [Ability::View]), new Role('b', 1, [Ability::Download])]))->toBeNull();
 });
 

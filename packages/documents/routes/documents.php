@@ -13,6 +13,7 @@ use Vaulter\Documents\Http\Controllers\Documents\CreateDocumentController;
 use Vaulter\Documents\Http\Controllers\Documents\ExportDocumentController;
 use Vaulter\Documents\Http\Controllers\Documents\ShowDocumentContentController;
 use Vaulter\Documents\Http\Controllers\Documents\UpdateDocumentContentController;
+use Vaulter\Documents\Http\Controllers\Revisions\CopyDocumentRevisionController;
 use Vaulter\Documents\Http\Controllers\Revisions\CreateDocumentRevisionController;
 use Vaulter\Documents\Http\Controllers\Revisions\ListDocumentRevisionsController;
 use Vaulter\Documents\Http\Controllers\Revisions\RestoreDocumentRevisionController;
@@ -52,6 +53,7 @@ Route::prefix($routes->versionedPrefix())
         Route::post('documents/{node}/revisions', CreateDocumentRevisionController::class)->name('documents.revisions.store')->middleware(ReadIdempotencyKey::ALIAS);
         Route::get('documents/{node}/revisions/{revision}', ShowDocumentRevisionController::class)->name('documents.revisions.show');
         Route::post('documents/{node}/revisions/{revision}/restore', RestoreDocumentRevisionController::class)->name('documents.revisions.restore')->middleware(ReadIdempotencyKey::ALIAS);
+        Route::post('documents/{node}/revisions/{revision}/copy', CopyDocumentRevisionController::class)->name('documents.revisions.copy')->middleware(ReadIdempotencyKey::ALIAS);
         Route::patch('documents/{node}/revisions/{revision}', UpdateDocumentRevisionController::class)->name('documents.revisions.update');
         Route::get('documents/{node}/export/{format}', ExportDocumentController::class)->name('documents.export');
 

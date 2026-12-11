@@ -1,8 +1,10 @@
-import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref, type ShallowRef } from 'vue'
 import { useVaulterClient } from './useVaulterClient'
 import { isStaleError } from './conflict'
 import type { VaulterApiError } from '../api/errors'
 import type { DocumentBody, DocumentContent, DocumentExport, NodeId } from '../api/types'
+
+export type DocumentSaveState = 'loading' | 'idle' | 'dirty' | 'saving' | 'saved' | 'conflict' | 'error'
 
 export interface UseDocumentOptions {
   /** Autosave debounce window in ms (default 800). */
@@ -17,6 +19,12 @@ export interface UseDocumentReturn {
   loading: Ref<boolean>
   saving: Ref<boolean>
   error: Ref<unknown>
+  /** Whether the local working content has unpersisted edits. */
+  dirty: ComputedRef<boolean>
+  /** ISO timestamp of the latest persisted save in this session. */
+  lastSavedAt: Ref<string | null>
+  /** Unified save-lifecycle state for status indicators. */
+  saveState: ComputedRef<DocumentSaveState>
   /**
    * Set when a save answered 412: somebody saved first. `head` was re-read (it holds the
    * server's current content and tag) while `content` still holds the local edits — call
@@ -40,7 +48,7 @@ export interface UseDocumentReturn {
  * (412) re-reads the head and sets `conflict` instead of silently overwriting. A missing tag
  * in both the response body and the exposed headers is an integration error and throws.
  */
-export function useDocument(nodeId: NodeId, options: UseDocumentOptions = {}): UseDocumentReturn {
+export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocumentOptions = {}): UseDocumentReturn {
   const client = useVaulterClient()
   const debounceMs = options.debounceMs ?? 800
 
@@ -50,13 +58,56 @@ export function useDocument(nodeId: NodeId, options: UseDocumentOptions = {}): U
   const saving = ref(false)
   const error = ref<unknown>(null)
   const conflict = shallowRef<VaulterApiError | null>(null)
+  const lastSavedAt = ref<string | null>(null)
+  const editVersion = ref(0)
+  const savedEditVersion = ref(0)
 
+  const dirty = computed<boolean>(() => editVersion.value > savedEditVersion.value)
+  const saveState = computed<DocumentSaveState>(() => {
+    if (loading.value) return 'loading'
+    if (conflict.value !== null) return 'conflict'
+    if (error.value !== null) return 'error'
+    if (saving.value) return 'saving'
+    if (dirty.value) return 'dirty'
+    if (lastSavedAt.value !== null) return 'saved'
+    return 'idle'
+  })
+
+  let generation = 0
   let timer: ReturnType<typeof setTimeout> | null = null
   // Loads and saves run one at a time. A second save started while the first is in flight must
   // carry the tag the first answered, or it repeats the old one, loses the race with itself (412)
   // and can have its conflict wiped by the older success arriving late; a load must not be
   // overtaken by a save response that was already on its way.
   let queue: Promise<unknown> = Promise.resolve()
+
+  function clearTimer(): void {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+
+  watch(
+    () => toValue(nodeId),
+    () => {
+      generation += 1
+      clearTimer()
+      content.value = null
+      head.value = null
+      loading.value = false
+      saving.value = false
+      error.value = null
+      conflict.value = null
+      lastSavedAt.value = null
+      editVersion.value = 0
+      savedEditVersion.value = 0
+    },
+  )
+
+  if (getCurrentScope()) {
+    onScopeDispose(clearTimer)
+  }
 
   function enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = queue.then(task, task)
@@ -70,37 +121,49 @@ export function useDocument(nodeId: NodeId, options: UseDocumentOptions = {}): U
   }
 
   async function fetchHead(): Promise<DocumentContent> {
+    const myGen = generation
+    const currentId = toValue(nodeId)
     loading.value = true
     error.value = null
     try {
-      const loaded = await client.documents.content(nodeId)
-      head.value = loaded
-      content.value = loaded.content
-      conflict.value = null
+      const loaded = await client.documents.content(currentId)
+      if (myGen === generation) {
+        head.value = loaded
+        content.value = loaded.content
+        conflict.value = null
+        editVersion.value = 0
+        savedEditVersion.value = 0
+      }
       return loaded
     } catch (caught) {
-      error.value = caught
+      if (myGen === generation) {
+        error.value = caught
+      }
       throw caught
     } finally {
-      loading.value = false
+      if (myGen === generation) {
+        loading.value = false
+      }
     }
   }
 
   function setContent(next: DocumentBody): void {
     content.value = next
-    if (timer !== null) {
-      clearTimeout(timer)
-      timer = null
-    }
+    editVersion.value += 1
+    clearTimer()
     // While a conflict is open the user decides (save to overwrite, load to take theirs):
     // an autosave must never make that decision for them.
     if (conflict.value !== null) {
       return
     }
+    const armedGen = generation
     timer = setTimeout(() => {
       timer = null
+      if (armedGen !== generation) {
+        return
+      }
       // A failed autosave is surfaced through `error`/`conflict`; do not leave a rejection unhandled.
-      void enqueue(() => persist(true)).catch(() => undefined)
+      void enqueue(() => persist(true, armedGen)).catch(() => undefined)
     }, debounceMs)
   }
 
@@ -108,22 +171,20 @@ export function useDocument(nodeId: NodeId, options: UseDocumentOptions = {}): U
     if (timer === null) {
       return null
     }
-    clearTimeout(timer)
-    timer = null
+    clearTimer()
     return save()
   }
 
   function save(): Promise<DocumentContent> {
     // An explicit save carries the latest content, so a pending autosave has nothing left to add.
-    if (timer !== null) {
-      clearTimeout(timer)
-      timer = null
-    }
+    clearTimer()
+    const myGen = generation
 
-    return enqueue(() => persist(false))
+    return enqueue(() => persist(false, myGen))
   }
 
-  async function persist(auto: boolean): Promise<DocumentContent> {
+  async function persist(auto: boolean, myGen: number): Promise<DocumentContent> {
+    const currentId = toValue(nodeId)
     // An autosave that was already queued when a conflict opened has nothing to say any more.
     if (auto && conflict.value !== null && head.value !== null) {
       return head.value
@@ -141,38 +202,64 @@ export function useDocument(nodeId: NodeId, options: UseDocumentOptions = {}): U
       )
     }
 
+    const versionAtStart = editVersion.value
     saving.value = true
     error.value = null
     try {
-      const saved = await client.documents.update(nodeId, content.value, { etag })
-      head.value = saved
-      conflict.value = null
+      const saved = await client.documents.update(currentId, content.value, { etag })
+      if (myGen === generation) {
+        head.value = saved
+        conflict.value = null
+        lastSavedAt.value = new Date().toISOString()
+        savedEditVersion.value = Math.max(savedEditVersion.value, versionAtStart)
+      }
       return saved
     } catch (caught) {
-      if (isStaleError(caught)) {
-        // Edits typed while the save was in flight armed an autosave: it would overwrite the
-        // other author with the tag we are about to re-read.
-        if (timer !== null) {
-          clearTimeout(timer)
-          timer = null
+      if (myGen === generation) {
+        if (isStaleError(caught)) {
+          // Edits typed while the save was in flight armed an autosave: it would overwrite the
+          // other author with the tag we are about to re-read.
+          clearTimer()
+          try {
+            const latest = await client.documents.content(currentId)
+            if (myGen === generation) {
+              head.value = latest
+            }
+          } catch {
+            // The re-read failed too; the conflict is still reported below.
+          }
+          if (myGen === generation) {
+            conflict.value = caught
+          }
         }
-        try {
-          head.value = await client.documents.content(nodeId)
-        } catch {
-          // The re-read failed too; the conflict is still reported below.
-        }
-        conflict.value = caught
+        error.value = caught
       }
-      error.value = caught
       throw caught
     } finally {
-      saving.value = false
+      if (myGen === generation) {
+        saving.value = false
+      }
     }
   }
 
   function exportAs(format: string, exportOptions?: { revision?: string }): Promise<DocumentExport> {
-    return client.documents.export(nodeId, format, exportOptions)
+    return client.documents.export(toValue(nodeId), format, exportOptions)
   }
 
-  return { content, head, loading, saving, error, conflict, load, setContent, flush, save, exportAs }
+  return {
+    content,
+    head,
+    loading,
+    saving,
+    error,
+    dirty,
+    lastSavedAt,
+    saveState,
+    conflict,
+    load,
+    setContent,
+    flush,
+    save,
+    exportAs,
+  }
 }

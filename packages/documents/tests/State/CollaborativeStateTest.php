@@ -175,6 +175,7 @@ it('publishes a covering checkpoint as the working state and clears the marker',
         ->and($outcome->pending)->toBeNull()
         ->and($outcome->generation)->toBe(0)
         ->and($outcome->stateVersion)->toBe($before->state_version + 1)
+        ->and($outcome->revisionId)->toBeNull()
         ->and($document->state_version)->toBe($before->state_version + 1)
         ->and($document->collab_epoch)->toBe(0)
         ->and($document->syncState?->collab_state)->toBe('state:Merged')
@@ -255,6 +256,7 @@ it('clears a covered marker even when the published state is the one already the
     expect($again->published)->toBeTrue()
         ->and($again->changed)->toBeFalse()
         ->and($again->stateVersion)->toBe($published->stateVersion)
+        ->and($again->revisionId)->toBeNull()
         ->and($again->pending)->toBeNull()
         ->and(GrantedDocuments::aggregate($this->node)->syncState?->pending_generation)->toBeNull();
 });
@@ -384,4 +386,40 @@ it('refuses a token on another live connection before querying the aggregate', f
             $other->rollBack();
         }
     });
+});
+
+it('populates revisionId when publishCheckpoint cuts a new revision', function (): void {
+    $priorRevisionId = Identity::stringify(GrantedDocuments::aggregate($this->node)->current_revision_id);
+    $this->travel(1)->hours();
+    collabStateMark($this->node, 2);
+
+    $outcome = collabStateIn(function (CollaborativeState $state): CheckpointOutcome {
+        $locked = $state->lock($this->node->getKey());
+
+        return $state->publishCheckpoint($locked, collabStatePublication($locked, 2, 'Checkpointed'));
+    });
+    $document = GrantedDocuments::aggregate($this->node);
+
+    expect($outcome->published)->toBeTrue()
+        ->and($outcome->changed)->toBeTrue()
+        ->and($outcome->revisionId)->toBe(Identity::stringify($document->current_revision_id))
+        ->and($outcome->revisionId)->not->toBe($priorRevisionId);
+});
+
+it('populates revisionId on transition outcomes', function (): void {
+    $outcome = collabStateIn(function (CollaborativeState $state): CheckpointOutcome {
+        $locked = $state->lock($this->node->getKey());
+
+        return $state->transition($locked, new CollaborativeStateTransition(
+            $locked->binding, $locked->stateVersion, $locked->type, $locked->schemaVersion,
+            'yjs', 'yjs-update-v1',
+            OpaqueContent::fromArray(GrantedDocuments::tiptap('Transitioned')), null,
+            new ActorRef('staff', '42'), 'transition-revision-id',
+        ));
+    });
+    $document = GrantedDocuments::aggregate($this->node);
+
+    expect($outcome->published)->toBeTrue()
+        ->and($outcome->revisionId)->toBe(Identity::stringify($document->current_revision_id))
+        ->and($outcome->revisionId)->not->toBeNull();
 });

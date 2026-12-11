@@ -368,7 +368,7 @@ it('rotates a link through the core Action and rechecks Share inside the mutatio
 it('offers organizer and owner roles to nobody', function (): void {
     $options = new ReflectionClass(NodeShareResource::class)->getMethod('roleOptions')->invoke(null);
 
-    expect(array_keys($options))->toBe([RoleRegistry::PREVIEWER, RoleRegistry::READER, RoleRegistry::COMMENTER, RoleRegistry::WRITER]);
+    expect(array_keys($options))->toBe([RoleRegistry::PREVIEWER, RoleRegistry::REVIEWER, RoleRegistry::READER, RoleRegistry::COMMENTER, RoleRegistry::WRITER]);
 });
 
 it('shows the refusal instead of failing when the role does not fit the audience', function (): void {

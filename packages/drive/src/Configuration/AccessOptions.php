@@ -32,6 +32,7 @@ final readonly class AccessOptions
     /** @var array<string, string> */
     private const array DEFAULT_ROLE_ABILITIES = [
         RoleRegistry::PREVIEWER => 'vaulter.preview',
+        RoleRegistry::REVIEWER => 'vaulter.review',
         RoleRegistry::READER => 'vaulter.view',
         RoleRegistry::COMMENTER => 'vaulter.comment',
         RoleRegistry::WRITER => 'vaulter.edit',
