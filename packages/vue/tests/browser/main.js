@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, h, shallowRef } from 'vue'
 import { VaulterPlugin } from '@vaulter/vue'
 import example from '../../../../openapi/examples/node.json'
 import DocumentWorkspace from './DocumentWorkspace.vue'
@@ -13,4 +13,10 @@ const node = {
     capabilities: { collaborative: false, editable: true, previewable: true, downloadable: false, thumbnailable: false },
   },
 }
-createApp(DocumentWorkspace, { node }).use(VaulterPlugin, { i18n: { locale } }).mount('#app')
+// Simulate the host replacing a node snapshot after an access or selection change.
+const current = shallowRef(node)
+window.replaceNode = (id, abilities) => {
+  current.value = { ...node, id, abilities: { ...node.abilities, ...abilities } }
+}
+createApp({ render: () => h(DocumentWorkspace, { node: current.value }) })
+  .use(VaulterPlugin, { i18n: { locale } }).mount('#app')

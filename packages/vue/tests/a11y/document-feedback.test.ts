@@ -1,5 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CollaborationEvidence } from '../../src/collaboration-adapter'
 import { VaulterApiError } from '../../src/api/errors'
@@ -17,6 +17,90 @@ const stale = () => new VaulterApiError({ status: 412, code: 'document_state_mis
 afterEach(() => vi.useRealTimers())
 
 describe('document feedback', () => {
+  it.each([true, false])('mounts a content editor once with the final initial permissions (edit=%s)', async (canEdit) => {
+    const mounted: boolean[] = []
+    // TipTap consumers initialize Editor.editable in onMounted, before later prop updates.
+    const Editor = defineComponent({
+      props: { readonly: Boolean },
+      setup(props) {
+        onMounted(() => mounted.push(props.readonly))
+        return () => h('textarea')
+      },
+    })
+    const wrapper = mount(VaulterDocumentNode, {
+      props: { node: makeDocument({ abilities: { edit: canEdit } }) },
+      slots: { default: ({ content, readonly }) => content ? h(Editor, { readonly }) : null },
+      ...withClient({ documents: { content: async () => head('original') } }),
+    })
+    await flushPromises()
+    expect(mounted).toEqual([!canEdit])
+    wrapper.unmount()
+  })
+
+  it('stops scheduled and explicit writes when the host revokes edit rights', async () => {
+    vi.useFakeTimers()
+    const node = makeDocument()
+    const update = vi.fn().mockResolvedValue(head('edited'))
+    const wrapper = mount(VaulterDocumentNode, {
+      props: { node, debounceMs: 100 },
+      slots: { default: edit },
+      ...withClient({ documents: { content: async () => head('original'), update } }),
+    })
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await wrapper.setProps({ node: { ...node, abilities: { ...node.abilities, edit: false } } })
+    await vi.advanceTimersByTimeAsync(100)
+    await wrapper.vm.save()
+    expect(update).not.toHaveBeenCalled()
+    expect(wrapper.vm.content).toEqual({ text: 'edited' })
+    expect(wrapper.vm.dirty).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['transport failure', new Error('dropped-after-commit')],
+    ['revocation', new VaulterApiError({ status: 403, code: 'permission_denied' })],
+  ] as const)('announces the current failure during an explicit retry after 412 (%s)', async (_, failure) => {
+    vi.useFakeTimers()
+    let reject!: (reason: unknown) => void
+    const retry = new Promise((_, fail) => { reject = fail })
+    const update = vi.fn().mockRejectedValueOnce(stale()).mockReturnValueOnce(retry)
+    const content = vi.fn().mockResolvedValueOnce(head('original')).mockResolvedValueOnce(head('other', '"2"'))
+    const wrapper = mount(VaulterDocumentNode, {
+      props: { node: makeDocument(), debounceMs: 100 },
+      slots: { default: edit },
+      ...withClient({ documents: { content, update } }),
+    })
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(wrapper.get('[role=alert]').text()).toContain('Someone saved')
+    expect(wrapper.text()).toContain('Download my version')
+    const pending = wrapper.vm.save()
+    await flushPromises()
+    expect(wrapper.get('[role=status]').text()).toBe('Waiting for confirmation')
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Download my version')
+    reject(failure)
+    await expect(pending).rejects.toBe(failure)
+    await flushPromises()
+    expect(wrapper.vm.saveState).toBe('error')
+    expect(wrapper.vm.head).toBeNull()
+    expect(wrapper.vm.conflict).toBeNull()
+    expect(wrapper.vm.content).toEqual({ text: 'edited' })
+    expect(wrapper.vm.dirty).toBe(true)
+    expect(wrapper.get('[role=status]').text()).toBe('')
+    expect(wrapper.findAll('[role=alert]')).toHaveLength(1)
+    expect(wrapper.get('[role=alert]').text()).toContain('Save not confirmed')
+    expect(wrapper.text()).not.toContain('Download my version')
+    expect(wrapper.emitted('saved')).toBeUndefined()
+    await wrapper.get('button').trigger('click')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(wrapper.vm.error).toBe(failure)
+    wrapper.unmount()
+  })
+
   it.each([
     ['en', 'Viewing document', 'Edits in this tab', 'Waiting for confirmation', 'Saved', 'Read only'],
     ['ru', 'Просмотр документа', 'Правки в этой вкладке', 'Ждём подтверждения', 'Сохранено', 'Только чтение'],
@@ -123,6 +207,23 @@ describe('document feedback', () => {
     expect(vm.saveState.value).toBe('conflict')
     await expect(vm.save()).rejects.toThrow('ETag')
     expect(update).toHaveBeenCalledOnce()
+  })
+
+  it('retires a comparison if the host requests a reload after a conflict and access has ended', async () => {
+    const denied = new VaulterApiError({ status: 403, code: 'permission_denied' })
+    const content = vi.fn().mockResolvedValueOnce(head('original'))
+      .mockResolvedValueOnce(head('other', '"2"')).mockRejectedValueOnce(denied)
+    const update = vi.fn().mockRejectedValueOnce(stale())
+    const { vm } = mountWith({ documents: { content, update } }, () => useDocument('1'))
+    await vm.load()
+    vm.setContent({ text: 'mine' })
+    await expect(vm.save()).rejects.toMatchObject({ status: 412 })
+    expect(vm.head.value?.content).toEqual({ text: 'other' })
+    await expect(vm.load()).rejects.toBe(denied)
+    expect(vm.saveState.value).toBe('error')
+    expect(vm.head.value).toBeNull()
+    expect(vm.conflict.value).toBeNull()
+    expect(vm.content.value).toEqual({ text: 'mine' })
   })
 
   it('does not expose local downloads without download permission', async () => {

@@ -27,8 +27,8 @@ export interface UseDocumentReturn {
   saveState: ComputedRef<DocumentSaveState>
   /**
    * Set when a save answered 412. `content` keeps the local edits. Compare with
-   * the refreshed `head` before an explicit overwrite. A failed refresh sets
-   * `head` to null. `load()` replaces the draft with the server's version.
+   * the refreshed `head` before an explicit overwrite. A failed refresh or
+   * unconfirmed overwrite invalidates `head`. A successful `load()` replaces the draft.
    */
   conflict: ShallowRef<VaulterApiError | null>
   /** Load the current-head content and capture its ETag. */
@@ -49,6 +49,15 @@ export interface UseDocumentReturn {
  * in both the response body and the exposed headers is an integration error and throws.
  */
 export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocumentOptions = {}): UseDocumentReturn {
+  return useDocumentSession(nodeId, options, () => true)
+}
+
+/** @internal The component also checks current permissions when queued work actually runs. */
+export function useDocumentSession(
+  nodeId: MaybeRefOrGetter<NodeId>,
+  options: UseDocumentOptions,
+  canWrite: () => boolean,
+): UseDocumentReturn {
   const client = useVaulterClient()
   const debounceMs = options.debounceMs ?? 800
 
@@ -106,8 +115,15 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
     },
   )
 
+  watch(canWrite, allowed => {
+    if (!allowed) clearTimer()
+  })
+
   if (getCurrentScope()) {
-    onScopeDispose(clearTimer)
+    onScopeDispose(() => {
+      generation += 1
+      clearTimer()
+    })
   }
 
   function enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -126,12 +142,16 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
     const currentId = toValue(nodeId)
     loading.value = true
     error.value = null
+    // A requested reload supersedes the comparison even if the read is denied.
+    if (conflict.value !== null) {
+      conflict.value = null
+      head.value = null
+    }
     try {
       const loaded = await client.documents.content(currentId)
       if (myGen === generation) {
         head.value = loaded
         content.value = loaded.content
-        conflict.value = null
         editVersion.value = 0
         savedEditVersion.value = null
       }
@@ -148,23 +168,28 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
     }
   }
 
+  function autosavePaused(): boolean {
+    // A conflict needs an explicit decision. A failed retry needs a fresh head.
+    return conflict.value !== null || (head.value === null && error.value !== null)
+  }
+
   function setContent(next: DocumentBody): void {
     content.value = next
     editVersion.value += 1
     clearTimer()
-    // While a conflict is open the user decides (save to overwrite, load to take theirs):
-    // an autosave must never make that decision for them.
-    if (conflict.value !== null) {
+    if (autosavePaused()) {
       return
     }
     const armedGen = generation
     timer = setTimeout(() => {
       timer = null
-      if (armedGen !== generation) {
-        return
-      }
       // A failed autosave is surfaced through `error`/`conflict`; do not leave a rejection unhandled.
-      void enqueue(() => persist(true, armedGen)).catch(() => undefined)
+      void enqueue(async () => {
+        // A conflict or failed overwrite may have invalidated the head while queued.
+        if (armedGen === generation && canWrite() && !autosavePaused()) {
+          await persist(armedGen)
+        }
+      }).catch(() => undefined)
     }, debounceMs)
   }
 
@@ -181,20 +206,22 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
     clearTimer()
     const myGen = generation
 
-    return enqueue(() => persist(false, myGen))
+    return enqueue(() => persist(myGen))
   }
 
-  async function persist(auto: boolean, myGen: number): Promise<DocumentContent> {
-    const currentId = toValue(nodeId)
-    // An autosave that was already queued when a conflict opened has nothing to say any more.
-    if (auto && conflict.value !== null && head.value !== null) {
-      return head.value
+  async function persist(myGen: number): Promise<DocumentContent> {
+    if (myGen !== generation || !canWrite()) {
+      throw new Error('[Vaulter] This document is no longer editable.')
     }
+    const currentId = toValue(nodeId)
 
     if (content.value === null) {
       throw new Error('[Vaulter] Nothing to save — content has not been loaded or set.')
     }
 
+    // An explicit overwrite starts a new attempt. Its outcome supersedes the old 412.
+    const retrying = conflict.value !== null
+    conflict.value = null
     const etag = head.value?.etag ?? null
     if (etag === null) {
       const missingTag = new Error(
@@ -214,7 +241,6 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
       const saved = await client.documents.update(currentId, content.value, { etag })
       if (myGen === generation) {
         head.value = saved
-        conflict.value = null
         lastSavedAt.value = new Date().toISOString()
         savedEditVersion.value = Math.max(savedEditVersion.value ?? 0, versionAtStart)
       }
@@ -239,6 +265,11 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
           if (myGen === generation) {
             conflict.value = caught
           }
+        } else if (retrying) {
+          // A lost response can mean the server committed. A denial can mean access changed.
+          // Neither permits continuing to compare against the pre-retry head.
+          clearTimer()
+          head.value = null
         }
         if (myGen === generation) {
           error.value = caught

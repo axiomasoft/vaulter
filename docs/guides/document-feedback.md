@@ -37,15 +37,21 @@ With a fresh server head and permission to view, edit and download, the default 
 UI lets the user download their local JSON as `draft.json`. A custom `#conflict` slot replaces
 this UI. When `head` is null, keep the draft in memory and disable comparison and overwrite.
 Calling `load()` explicitly discards the draft on a successful read. Never automatically invoke
-`save()` on conflict. A second explicit save uses the refreshed tag. For collaboration, bind to
-the provided shared document and use the adapter's own draft handling and persistence evidence.
+`save()` on conflict. A second explicit save uses the refreshed tag. While it runs, display
+`saving`. If the response is lost or access is denied, the old comparison ends, `head`
+becomes null and the draft stays in the tab. Check current access and read the server
+version separately before replacing a draft. For collaboration, bind to the provided
+shared document and use the adapter's own draft handling and persistence evidence.
 
 ## Keep the keyboard in the workspace
 
 This running example edits a single plain paragraph on the snapshot path. Enter opens the focused
 node. Escape returns focus through `focusNode(id)` after Vue renders the list. Keeping the editor
-mounted preserves unconfirmed changes while the same user returns to the list. Unmount and
-clear derived content if access ends. Use a schema-aware editor for rich documents.
+mounted preserves unconfirmed changes while the same user returns to the list. Pass the
+latest node snapshot after permission changes. The example ends the session on a node ID
+change or loss of view permission. The editor mounts after initial permissions are known.
+Keep its editable setting in sync with subsequent `readonly` changes. Use a schema-aware
+editor for rich documents.
 
 <<< ../../packages/vue/tests/browser/DocumentWorkspace.vue
 

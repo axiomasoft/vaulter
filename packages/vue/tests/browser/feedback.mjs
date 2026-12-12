@@ -166,6 +166,22 @@ try {
     assert.deepEqual(writes, ['"13.0.1"', '"13.0.1"'])
     assert.equal(head.content.content[0].content[0].text, 'One')
 
+    await second.evaluate(() => window.replaceNode('13', { edit: false, download: false }))
+    assert.equal(await inputs.first().isEditable(), false)
+    assert.equal(await inputs.first().inputValue(), 'Two')
+    assert.equal(await second.getByRole('button', { name: ru ? 'Скачать мой вариант' : 'Download my version' }).count(), 0)
+    await second.evaluate(() => window.replaceNode('14'))
+    assert.equal(await second.locator('textarea').count(), 0)
+    assert.equal(await second.getByRole('option').getAttribute('data-node-id'), '14')
+    await second.evaluate(() => window.replaceNode('13'))
+    await second.getByRole('option').press('Enter')
+    await second.waitForSelector('textarea:focus')
+    assert.equal(await inputs.first().inputValue(), 'One')
+    await second.evaluate(() => window.replaceNode('13', { view: false }))
+    assert.equal(await second.locator('textarea, [role=option]').count(), 0)
+    await second.evaluate(() => window.replaceNode('13'))
+    assert.equal(await second.locator('textarea').count(), 0)
+
     // Drop a response after the fixture has committed. A save is still unconfirmed here.
     await first.route('**/documents/13/content', async route => {
       await route.fetch()
@@ -184,7 +200,7 @@ try {
     await first.waitForSelector('[role=option]:focus')
     assert.equal(await first.locator(':focus').getAttribute('data-node-id'), '13')
     assert.deepEqual(errors, [])
-    console.log(locale, 'PASS, two tabs, 412, local copy, focus and response loss', JSON.stringify(writes))
+    console.log(locale, 'PASS, two tabs, 412, local copy, focus, permission changes and response loss', JSON.stringify(writes))
     await context.close()
   }
 } finally {

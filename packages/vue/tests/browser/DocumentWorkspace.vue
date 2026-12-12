@@ -1,19 +1,27 @@
 <script setup>
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { VaulterDocumentNode, VaulterNodeList, useVaulterI18n } from '@vaulter/vue'
 
 // This small host edits one plain paragraph. Applications with rich documents
 // supply a schema-aware editor and comparison view in the same slot.
-defineProps({ node: { type: Object, required: true } })
+const props = defineProps({ node: { type: Object, required: true } })
 const { locale } = useVaulterI18n()
 const ru = locale === 'ru'
 const list = ref(null)
-const opened = ref(null)
+const opened = ref(false)
 const visible = ref(false)
 const editor = ref(null)
 
-function open(node) {
-  opened.value = node
+// Read permissions from the current host snapshot. A different node or loss of view
+// ends this editing session, even if the same node later becomes visible again.
+watch([() => props.node.id, () => props.node.abilities.view], () => {
+  opened.value = false
+  visible.value = false
+})
+
+function open() {
+  if (!props.node.abilities.view) return
+  opened.value = true
   visible.value = true
   nextTick(() => editor.value?.focus())
 }
@@ -21,7 +29,7 @@ function open(node) {
 async function back() {
   visible.value = false
   await nextTick()
-  list.value.focusNode(opened.value.id)
+  list.value.focusNode(props.node.id)
 }
 
 function saveNow(save) {
@@ -46,11 +54,11 @@ function replaceText(body, text) {
 </script>
 
 <template>
-  <VaulterNodeList v-show="!visible" ref="list" :nodes="[node]" :actions="[]"
+  <VaulterNodeList v-show="!visible" ref="list" :nodes="node.abilities.view ? [node] : []" :actions="[]"
     :label="ru ? 'Документы' : 'Documents'" @open="open" />
 
   <section v-if="opened" v-show="visible" @keydown.esc.prevent="back">
-    <VaulterDocumentNode :node="opened" :collaboration="false"
+    <VaulterDocumentNode :node="node" :collaboration="false"
       @ready="nextTick(() => visible && editor?.focus())">
       <template #default="{ content, readonly, setContent, save, saveState, dirty, conflict, head }">
         <label v-if="content && paragraph(content) !== null">
@@ -59,7 +67,7 @@ function replaceText(body, text) {
             @input="setContent(replaceText(content, $event.target.value))" />
         </label>
         <p v-else-if="content">{{ ru ? 'Откройте в полном редакторе' : 'Open in the full editor' }}</p>
-        <button v-if="dirty && !conflict && !readonly" type="button" :disabled="saveState === 'saving'" @click="saveNow(save)">
+        <button v-if="dirty && head && !conflict && !readonly" type="button" :disabled="saveState === 'saving'" @click="saveNow(save)">
           {{ ru ? 'Сохранить' : 'Save' }}
         </button>
         <label v-if="conflict && head">

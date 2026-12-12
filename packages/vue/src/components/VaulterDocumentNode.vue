@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { VaulterApiError } from '../api/errors'
 import type { DocumentBody, Node } from '../api/types'
 import { VaulterCollaborationKey, type CollaborationHandle } from '../collaboration-adapter'
-import { useDocument, type DocumentSaveState } from '../composables/useDocument'
+import { useDocumentSession, type DocumentSaveState } from '../composables/useDocument'
 import { useVaulterClient } from '../composables/useVaulterClient'
 import { useVaulterI18n } from '../i18n'
 
@@ -65,25 +65,6 @@ const emit = defineEmits<{
   conflict: [error: VaulterApiError]
 }>()
 
-const {
-  content,
-  head,
-  loading,
-  saving,
-  error,
-  conflict,
-  dirty: restDirty,
-  lastSavedAt: restLastSavedAt,
-  saveState: restSaveState,
-  load: loadContent,
-  setContent,
-  flush,
-  save: saveRest,
-} = useDocument(
-  () => props.node.id,
-  { debounceMs: props.debounceMs },
-)
-
 const client = useVaulterClient()
 const { t } = useVaulterI18n()
 const adapter = inject(VaulterCollaborationKey, null)
@@ -130,6 +111,26 @@ const isReadonly = computed<boolean>(() =>
   || props.node.presentation?.type_available === false
   || sessionFailed.value
   || sessionReadOnly.value)
+
+const {
+  content,
+  head,
+  loading,
+  saving,
+  error,
+  conflict,
+  dirty: restDirty,
+  lastSavedAt: restLastSavedAt,
+  saveState: restSaveState,
+  load: loadContent,
+  setContent,
+  flush,
+  save: saveRest,
+} = useDocumentSession(
+  () => props.node.id,
+  { debounceMs: props.debounceMs },
+  () => !isReadonly.value && !collaborative.value,
+)
 
 const connected = computed<boolean>(() => session.value?.connected?.value ?? false)
 const collaborators = computed(() => session.value?.collaborators?.value ?? [])
@@ -244,14 +245,14 @@ function onChange(next: DocumentBody): void {
 }
 
 async function persist(): Promise<void> {
-  if (collaborative.value) {
+  if (isReadonly.value || collaborative.value) {
     return
   }
   await flush()
 }
 
 async function saveAll(): Promise<void> {
-  if (collaborative.value) {
+  if (isReadonly.value || collaborative.value) {
     return
   }
   await saveRest()
@@ -307,6 +308,7 @@ async function loadAll(): Promise<void> {
   } finally {
     if (mine === loadGeneration) opening.value = false
   }
+  await nextTick()
   if (mine === loadGeneration) {
     emit('ready', props.node)
   }
@@ -404,7 +406,8 @@ defineExpose({
       <p class="vaulter-document-node__status" role="status" aria-atomic="true">{{ announcement }}</p>
     </slot>
 
-    <slot v-if="loading" name="loading" :message="message" />
+    <!-- Some editors initialize editable only once, when their slot mounts. -->
+    <slot v-if="opening || loading" name="loading" :message="message" />
 
     <slot
       v-else
