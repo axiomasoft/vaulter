@@ -183,7 +183,10 @@ it('stages only the issued report and reauthorizes the audience and workbook aft
         $this->drive, $this->note->id, $this->revision, $this->vault->id, $this->expires,
         reportRelease: 'report-1',
     );
-    $workbookAccess = $downloadAccess = true;
+    $audience = $workbookAccess = $downloadAccess = true;
+    Gate::define('read-edition', static function () use (&$audience): bool {
+        return $audience;
+    });
     Gate::define('read-edition-report', static function () use (&$workbookAccess): bool {
         return $workbookAccess;
     });
@@ -191,8 +194,12 @@ it('stages only the issued report and reauthorizes the audience and workbook aft
         return $downloadAccess;
     });
     $original = null;
-    $open = function ($publisher, $node, $revision, $release) use ($change, &$original, &$workbookAccess, &$downloadAccess) {
+    $open = function ($publisher, $node, $revision, $release) use ($change, &$original, &$workbookAccess, &$downloadAccess, &$audience) {
         expect([$publisher, $node, $revision, $release])->toBe([$this->drive, $this->note->id, $this->revision, 'report-1']);
+        if ($change === 'unavailable') {
+            throw new RuntimeException('Workbook unavailable.');
+        }
+        $audience = $change !== 'audience';
         $original = fopen('php://temp', 'w+b');
         fwrite($original, $change === 'digest' ? '44' : '41');
         rewind($original);
@@ -212,4 +219,4 @@ it('stages only the issued report and reauthorizes the audience and workbook aft
     } else {
         expect($stream)->toBeNull();
     }
-})->with(['none', 'digest', 'source', 'download']);
+})->with(['none', 'digest', 'source', 'download', 'audience', 'unavailable']);

@@ -10,6 +10,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use LogicException;
+use Throwable;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Contracts\RevisionPruneProtection;
 use Vaulter\Documents\Facades\Documents;
@@ -111,14 +112,14 @@ final readonly class OfficePublications implements RevisionPruneProtection
      */
     public function report(DriveHandle $publisher, Authorizable $viewer, string $id, Closure $open): mixed
     {
-        $edition = $this->resolve($publisher, $viewer, $id);
-        $row = $edition[0] ?? null;
-        $gate = Gate::forUser($viewer);
-        if ($row?->report_release === null || $gate->denies('download-edition-report', [$row->drive, $id])) {
-            return null;
-        }
         $source = $copy = null;
         try {
+            $edition = $this->resolve($publisher, $viewer, $id);
+            $row = $edition[0] ?? null;
+            $gate = Gate::forUser($viewer);
+            if ($row?->report_release === null || $gate->denies('download-edition-report', [$row->drive, $id])) {
+                return null;
+            }
             $source = $open($publisher, $row->source, $row->revision, $row->report_release);
             $copy = OfficeFileDelivery::stage($source['stream'], $source['size'], $source['sha256']);
             if ($copy === null) {
@@ -133,7 +134,8 @@ final readonly class OfficePublications implements RevisionPruneProtection
             $copy = null;
 
             return $verified;
-        } catch (VaulterException|LogicException) {
+        } catch (Throwable) {
+            // A dropped workbook grant, disappearing checkpoint or failed stream hides the report.
             return null;
         } finally {
             if (is_resource($source['stream'] ?? null)) {
