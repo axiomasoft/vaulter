@@ -53,7 +53,11 @@ class OfficeArtifactsTest(unittest.TestCase):
         with zipfile.ZipFile(self.archives / (source.name + ".zip"), "w") as archive:
             archive.writestr("composer.json", json.dumps(bundled))
             archive.write(source / "src/example.php", "src/example.php")
-        self.installed.append(dict(bundled, dist={"type": "zip"}))
+        checksum = hashlib.sha1(
+            (self.archives / (source.name + ".zip")).read_bytes(), usedforsecurity=False
+        ).hexdigest()
+        self.installed.append({**bundled, "dist": {"type": "zip", "shasum": checksum}, "install-path": "../" + name})
+        self.write(self.app / "composer.lock", {"packages": self.installed})
         self.write(self.app / "vendor/composer/installed.json", {"packages": self.installed})
         self.write(self.app / "vendor" / name / "composer.json", bundled)
         self.write(self.app / "vendor" / name / "src/example.php", "original")
@@ -106,6 +110,21 @@ class OfficeArtifactsTest(unittest.TestCase):
         self.profile["required"].remove(self.dep)
         self.add_php(self.dep, {}, "1.0.2")
         self.assertTrue(any("1.0.2" in e and self.php in e for e in self.check()["errors"]))
+
+    def test_composer_rejects_bad_checksum_path_lock_or_dist(self):
+        for change, marker in [
+            ({"dist": {"type": "zip", "shasum": "0" * 40}}, "shasum"),
+            ({"install-path": "../other"}, "install-path"),
+            ({"dist": None}, "installed.json"),
+        ]:
+            with self.subTest(change=change):
+                packages = [self.installed[0], {**self.installed[1], **change}]
+                self.write(self.app / "vendor/composer/installed.json", {"packages": packages})
+                errors = self.check()["errors"]
+                self.assertTrue(any(self.php in e and marker in e for e in errors), errors)
+        self.write(self.app / "vendor/composer/installed.json", {"packages": self.installed})
+        self.write(self.app / "composer.lock", {"packages": [self.installed[0]]})
+        self.assertTrue(any(self.php in e and "composer.lock" in e for e in self.check()["errors"]))
 
     def test_npm_build_must_contain_every_distributed_runtime_file(self):
         for member in ("dist/index.js", "contracts/command.json"):

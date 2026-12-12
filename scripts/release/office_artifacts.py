@@ -23,7 +23,10 @@ def digest(path):
 def read(path, default=None):
     if default is not None and not path.exists():
         return default
-    return json.loads(path.read_bytes())
+    data = json.loads(path.read_bytes())
+    if not isinstance(data, dict):
+        raise TypeError(f"{path}: expected a JSON object")
+    return data
 
 
 def distribution(path):
@@ -125,6 +128,39 @@ def check_ranges(results, catalog, app):
                     yield f"{name}: {peer} {version or 'absent'} outside {constraint} in {app}"
 
 
+def composer_packages(path):
+    result = {}
+    packages = read(path).get("packages")
+    if not isinstance(packages, list):
+        raise TypeError(f"{path}: invalid packages")
+    for package in packages:
+        if not isinstance(package, dict) or not isinstance(package.get("name"), str) or package["name"] in result:
+            raise ValueError(f"{path}: invalid or duplicate package")
+        result[package["name"]] = package
+    return result
+
+
+def check_composer(app, path, metadata, package, locked):
+    index = app / "vendor/composer/installed.json"
+    dist = package.get("dist")
+    if package.get("version") != metadata["version"] or not isinstance(dist, dict) or dist.get("type") != "zip":
+        raise ValueError(f"{index} requires ZIP version {metadata['version']}")
+    if package.get("require", {}) != metadata.get("require", {}):
+        raise ValueError(f"dependency drift in {index}")
+    expected_path = None if metadata.get("type") == "metapackage" else "../" + metadata["name"]
+    if package.get("install-path") != expected_path:
+        raise ValueError(f"unexpected install-path in {index}")
+    if dist.get("shasum"):
+        # Composer artifact repositories record a SHA-1 checksum in addition to our SHA-256.
+        with path.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha1").hexdigest()
+        if dist["shasum"] != checksum:
+            raise ValueError(f"{path} differs from shasum in {index}")
+    for key in ("version", "type", "dist", "require", "autoload"):
+        if package.get(key) != locked.get(key):
+            raise ValueError(f"{key} differs between {index} and {app}/composer.lock")
+
+
 def compare(root, catalog, profile, archives, app):
     results, errors, builds = {}, [], {}
     for path in sorted(archives.iterdir()):
@@ -151,9 +187,12 @@ def compare(root, catalog, profile, archives, app):
             errors.append(f"{path}: {exc}")
 
     vendor = app / "vendor"
-    installed = {p["name"]: p for p in read(vendor / "composer/installed.json")["packages"]}
-    present = set(installed)
-    npm = read(app / "package-lock.json")["packages"]
+    installed = composer_packages(vendor / "composer/installed.json")
+    locked = composer_packages(app / "composer.lock")
+    present = set(installed) | set(locked)
+    npm = read(app / "package-lock.json").get("packages")
+    if not isinstance(npm, dict):
+        raise TypeError(f"{app}/package-lock.json: invalid packages")
     for key in npm:
         name = key.rsplit("node_modules/", 1)[-1]
         if name.startswith("@vaulter/"):
@@ -167,7 +206,10 @@ def compare(root, catalog, profile, archives, app):
     present.update(images)
     site = app / "site-packages"
     for path in site.glob("*.dist-info/METADATA"):
-        present.add(BytesParser().parsebytes(path.read_bytes())["Name"])
+        name = BytesParser().parsebytes(path.read_bytes())["Name"]
+        if not name:
+            raise ValueError(f"{path}: missing package name")
+        present.add(name)
     for name in sorted(present):
         if name in profile["forbidden"] or (
             name.startswith(("axiomasoft/vaulter", "@vaulter/")) and name not in catalog
@@ -187,7 +229,12 @@ def compare(root, catalog, profile, archives, app):
         try:
             if spec["kind"] == "images":
                 pinned = read(archives / "images.json", {}).get(name, "")
-                if not source.is_dir() or not re.fullmatch("sha256:[a-f0-9]{64}", pinned) or images.get(name) != pinned:
+                if (
+                    not source.is_dir()
+                    or not isinstance(pinned, str)
+                    or not re.fullmatch("sha256:[a-f0-9]{64}", pinned)
+                    or images.get(name) != pinned
+                ):
                     raise ValueError(f"missing or different image in {archives}/images.json and {app}/images.json")
                 results[name] = {"digest": pinned}
                 continue
@@ -199,11 +246,7 @@ def compare(root, catalog, profile, archives, app):
                 raise ValueError(f"wrong kind or missing version in {path}")
             check_manifest(kind, source, metadata, version)
             if kind == "php":
-                package = installed.get(name, {})
-                if package.get("version") != version or package.get("dist", {}).get("type") != "zip":
-                    raise ValueError(f"{vendor}/composer/installed.json requires ZIP version {version}")
-                if package.get("require", {}) != metadata.get("require", {}):
-                    raise ValueError(f"dependency drift in {vendor}/composer/installed.json")
+                check_composer(app, path, metadata, installed.get(name, {}), locked.get(name, {}))
                 dest = vendor / name
             elif kind == "npm":
                 dest = app / "node_modules" / name
@@ -211,7 +254,7 @@ def compare(root, catalog, profile, archives, app):
                 with path.open("rb") as stream:
                     checksum = hashlib.file_digest(stream, "sha512").digest()
                 integrity = "sha512-" + base64.b64encode(checksum).decode()
-                if lock.get("version") != version or lock.get("integrity") != integrity:
+                if not isinstance(lock, dict) or lock.get("version") != version or lock.get("integrity") != integrity:
                     raise ValueError(f"version or integrity mismatch in {app}/package-lock.json")
             else:
                 dest = site
@@ -220,7 +263,7 @@ def compare(root, catalog, profile, archives, app):
                     raise ValueError(f"expected a clean install in {dest}")
                 check_files(source, dest, files, kind)
             results[name] = {"version": version, "archive": path.name, "sha256": digest(path)}
-        except (KeyError, OSError, ValueError) as exc:
+        except (KeyError, OSError, TypeError, ValueError) as exc:
             errors.append(f"{name} ({source}): {exc}")
     errors.extend(check_ranges(results, catalog, app))
     return {"packages": results, "errors": errors}
