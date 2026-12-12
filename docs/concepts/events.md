@@ -64,6 +64,10 @@ rows and may yield an empty page with a non-null continuation. Continue until it
 HTTP grants/shares use bounded pages; public PHP array `list()`/`grants()` remain available.
 These confidential list cursors are a separate contract from the signed feed cursor above.
 
+[Rebuild a reader's tree after a team change](/guides/grants#recovery-after-a-team-change)
+shows how to include shared descendants when the root is hidden, discard partial
+listings and compute counts only from authorized material.
+
 ## Retention and qualification
 
 Schedule `vaulter:changes:prune` daily; entries live `retention_days` (default 30).
