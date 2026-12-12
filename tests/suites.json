@@ -437,7 +437,8 @@
             "serial"
           ],
           "files": [
-            "tests/Integration/Recipes/OfficeCapabilitiesTest.php"
+            "tests/Integration/Recipes/OfficeCapabilitiesTest.php",
+            "tests/Integration/Recipes/OfficeWriteResultsTest.php"
           ]
         },
         {

@@ -501,6 +501,71 @@ restores here), writes its payload as the working state (`state_version` +1, `co
 optional `expectedStateVersion`), takes a checkpoint labelled `Restored from #N` with
 `restored_from_revision_id`, prunes, and fires `DocumentRevisionCreated` with `restored = true`.
 
+### Recovering a lost response
+
+Persist the host intent and the exact operation **before** sending a write. Keep the tenant, actor,
+target and request preconditions together. Retry under the same authorization scope and check access
+again on every read. A timeout leaves the outcome unknown. A later GET shows the state someone can
+read now, which may already include work by another author.
+
+For a keyed restore, keep the same node, revision, request body, `If-Match` and `Idempotency-Key`
+throughout the [replay window](/adr/0029-idempotency). Read the current content separately using a
+fresh GET on that node. The following example tracks one restore of checkpoint 12 on document 77.
+
+| What happened | Evidence observed by the caller | What to do |
+| --- | --- | --- |
+| The response was lost | No receipt, even if a GET shows the expected text | Keep the intent pending. Retry the identical request within its window. |
+| Restore committed | HTTP 200, `data.revision_id` = 19, `collab_epoch` = 1, `state_version` = 4 | Save the result. Check the current content tag separately. |
+| A colleague saved before the retry | The replay still returns revision 19 and version 4 with `Idempotent-Replayed: true`. GET now returns version 5 | Confirm the original restore. Keep the colleague's edit and the newer ETag. |
+| The document was restored again | GET returns epoch 2 | Reopen the current generation. Preserve any local draft for comparison. |
+| The key was reused with a changed request | 422 `idempotency_key_reused` | Stop. Inspect the original request and receipt. |
+| A new write has a stale tag | 412 `document_state_mismatch` | Read the new head and compare changes before a new decision. |
+| The receipt expired | 410 `idempotency_key_expired` | Reconcile against history. Never automatically mint a new key or retry past the window. |
+| Access ended | 401, 403 or 404 | Clear local views and derived data. Only resume with a newly authorized read. |
+
+For a Laravel host, pass the restore response and the optional content response for the **same**
+actor, node and intent to `OfficeRestoreResult::observe`. Use `null` for a missing response.
+The return values describe the caller's view. The HTTP responses retain their original format.
+`current` describes version equality at the time of the read. A different tag alone cannot prove
+that a particular sentence changed.
+
+<<< ./examples/OfficeRestoreResult.php
+
+For snapshot autosave, `PUT .../content` uses only the content tag. Repeating the same successful PUT
+returns 412 even with an idempotency key. A client that lost the first response should compare its
+draft with a fresh read before offering another save. In journal mode, use the authorized command
+writer. A disconnected room cannot authorize a switch to snapshot writes.
+
+### Matching results across owners
+
+A host can associate several commands with one intent. Store the following references per step.
+Compare positions only within their owner, resource and generation. A confirmation from one step
+cannot complete a second step that is still waiting for its own receipt.
+
+| Owner | Request identity and basis | Evidence and subsequent read |
+| --- | --- | --- |
+| Documents | Keyed checkpoint or restore, original `If-Match` for restore | Checkpoint `data.id` or restored `data.revision_id`. Read `collab_epoch`, `state_version` and `etag` from current content. |
+| Collaboration | Hub append `update_id`, generation and identical payload | A persisted ACK binds the update to `generation` and `seq`. Checkpoint coverage and delivery to a peer are separate observations. |
+| Sheets | `command_id`, `expected_generation`, policy and original preconditions | Read `data.receipt_id` and `data.marker` from the command status. Compare the workbook's current marker by generation and position. |
+| Review | `external_system` and `external_assignment_id` bind the assignment to a revision. The outcome carries `source_version` and `event_hash`. | Read the approval ID, assigned revision, state and source version. Keep the delivery key separate from the assignment. |
+| AI | Proposal ID and digest, authorized resource and `command_id` | Poll `office.status` for the same command. Verify `receipt_id` with `at_commit` and `current` separately. |
+
+Each owner controls its replay window and error codes. For example, Sheets and AI use
+`idempotency_conflict` and `idempotency_window_expired`. Preserve the owner's code and inspect its
+recovery instructions. On the Core outbox, `event_id` identifies an occurrence and
+`(event_id, consumer_id)` tracks delivery. A delivery retry may trigger another authorized read.
+It must never trigger a new restore. Keep request bodies, tokens and document text out of telemetry.
+
+Run the host examples from the Vaulter checkout. The second command checks restoration of journal
+checkpoints and rejection of an edit using the previous session.
+
+<!-- snippet: shell -->
+
+```bash
+scripts/t sqlite -p integration -j 1 --no-skips -- tests/Integration/Recipes/OfficeWriteResultsTest.php
+scripts/t sqlite -p documents -j 1 --no-skips -- tests/Http/CollaborationSessionV1Test.php tests/Collaboration/SecondProtocolTest.php
+```
+
 ## Pruning & retention
 
 The history is bounded by `config('vaulter-documents.revisions.limit')` — the number of most-recent
