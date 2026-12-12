@@ -26,6 +26,7 @@ final class OfficePublicationProvider extends ServiceProvider
     public function register(): void
     {
         require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficePublicationModule.php';
+        require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficeFileDelivery.php';
         require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficePublications.php';
         $this->offerModule(OfficePublicationModule::class);
     }
@@ -113,6 +114,7 @@ it('rechecks the audience and source after restore and cannot use a surviving co
     $id = ($this->publish)();
     $url = '/editions/'.$id;
     $this->getJson($url)->assertOk();
+    expect($this->editions->read($this->drive->asSystem('Not the publisher'), $this->reader, $id))->toBeNull();
     $this->drive->nodes()->trash($this->note);
     $this->getJson($url)->assertNotFound();
     $this->audience = false;
@@ -143,3 +145,15 @@ it('preserves both assigned versions through pruning and lets only the publicati
     $remaining = array_column($this->docs->revisions($this->note)->items, 'id');
     expect($remaining)->toContain($other->id)->not->toContain($this->revision);
 });
+
+it('withholds both channels if edition access ends while preparing the attachment', function (string $channel): void {
+    $file = V1::file($this->drive);
+    $this->drive->access()->grant($file, new GrantInput(Subject::ofModel($this->reader), RoleRegistry::READER));
+    $id = ($this->publish)(['node' => $file->id, 'revision' => $file->file->revisionId]);
+    $calls = 0;
+    Gate::define('read-edition', function ($user) use (&$calls): bool {
+        return $user->is($this->reader) && ++$calls === 1;
+    });
+    expect($this->editions->{$channel}($this->drive, $this->reader, $id))->toBeNull()
+        ->and($calls)->toBe(2);
+})->with(['read', 'attachment']);

@@ -40,22 +40,24 @@ final readonly class OfficePublications implements RevisionPruneProtection
 
         $docs = Documents::in($publisher);
         $selected = $docs->content($source, $revision);
-        if ($selected->type !== 'vaulter/rich-text' || $selected->revision?->id !== $revision
+        if ($selected->type !== 'vaulter/rich-text' || $selected->nodeId !== $source || $selected->revision?->id !== $revision
             || $selected->contentHash !== $selected->content->contentHash()) {
             throw new LogicException('The exact revision is unavailable.');
         }
+        $fileDigest = null;
         if ($file !== null) {
             $stream = $publisher->files()->read($file['node'], $file['revision']);
+            $fileDigest = $stream->revision->sha256;
             fclose($stream->stream);
         }
         $intent = hash('sha256', json_encode([$privateFolder, $expires, $file['node'] ?? null, $file['revision'] ?? null], JSON_THROW_ON_ERROR));
 
-        return $this->database->transaction(static function (Connection $db) use ($docs, $drive, $source, $revision, $selected, $privateFolder, $expires, $file, $intent): string {
+        return $this->database->transaction(static function (Connection $db) use ($docs, $drive, $source, $revision, $selected, $privateFolder, $expires, $file, $intent, $fileDigest): string {
             $key = ['drive' => $drive, 'source' => $source, 'revision' => $revision];
             $db->table('office_editions')->insertOrIgnore($key + [
                 'id' => (string) Str::uuid(), 'source_document' => $selected->documentId,
                 'attachment' => $file['node'] ?? null, 'attachment_revision' => $file['revision'] ?? null,
-                'expires' => $expires, 'digest' => $selected->contentHash, 'intent' => $intent,
+                'attachment_digest' => $fileDigest, 'expires' => $expires, 'digest' => $selected->contentHash, 'intent' => $intent,
             ]);
             $editions = $db->table('office_editions')->where($key);
             $row = (clone $editions)->lockForUpdate()->first();
@@ -81,12 +83,11 @@ final readonly class OfficePublications implements RevisionPruneProtection
     /** @return array{id: string, content: array<string, mixed>, attachment: bool}|null */
     public function read(DriveHandle $publisher, Authorizable $viewer, string $id): ?array
     {
-        $edition = $this->resolve($publisher, $viewer, $id);
+        $edition = $this->verified($publisher, $viewer, $id);
         if ($edition === null) {
             return null;
         }
-        [$row, $content] = $edition;
-        $file = $this->openFile($publisher, $viewer, $row);
+        [$content, $file] = $edition;
         if ($file !== null) {
             fclose($file->stream);
         }
@@ -97,31 +98,57 @@ final readonly class OfficePublications implements RevisionPruneProtection
     /** The caller streams the bytes, closes the stream and chooses a neutral download name. */
     public function attachment(DriveHandle $publisher, Authorizable $viewer, string $id): ?FileStream
     {
-        $edition = $this->resolve($publisher, $viewer, $id);
+        return $this->verified($publisher, $viewer, $id)[1] ?? null;
+    }
 
-        return $edition === null ? null : $this->openFile($publisher, $viewer, $edition[0]);
+    /** @return array{array<string, mixed>, ?FileStream}|null */
+    private function verified(DriveHandle $publisher, Authorizable $viewer, string $id): ?array
+    {
+        $edition = $this->resolve($publisher, $viewer, $id);
+        if ($edition === null) {
+            return null;
+        }
+        [$row, $content] = $edition;
+        if ($row->attachment === null) {
+            return [$content, null];
+        }
+
+        $file = $this->openFile($publisher, $viewer, $row);
+        try {
+            // Access to the attachment and the edition are independent and may change while staging.
+            $current = $this->resolve($publisher, $viewer, $id);
+            if ($current === null || (array) $current[0] !== (array) $row) {
+                return null;
+            }
+            $result = [$current[1], $file];
+            $file = null;
+
+            return $result;
+        } finally {
+            if ($file !== null) {
+                fclose($file->stream);
+            }
+        }
     }
 
     private function openFile(DriveHandle $publisher, Authorizable $viewer, object $row): ?FileStream
     {
-        if ($row->attachment === null || $row->attachment_revision === null) {
+        if ($row->attachment === null || $row->attachment_revision === null || $row->attachment_digest === null) {
             return null;
         }
-        try {
-            return $publisher->actingAs($viewer)->files()->read($row->attachment, $row->attachment_revision);
-        } catch (VaulterException) {
-            return null;
-        }
+        return OfficeFileDelivery::open(
+            $publisher, $viewer, $row->attachment, $row->attachment_revision, $row->attachment_digest,
+        );
     }
 
     /** @return array{object, array<string, mixed>}|null */
     private function resolve(DriveHandle $publisher, Authorizable $viewer, string $id): ?array
     {
         $drive = $publisher->snapshot()->id;
-        if (Gate::forUser($viewer)->denies('read-edition', [$drive, $id])) {
+        if ($publisher->actor()->isSystem() || Gate::forUser($viewer)->denies('read-edition', [$drive, $id])) {
             return null;
         }
-        $row = $this->database->connection()->table('office_editions')
+        $row = $this->database->connection()->table('office_editions')->useWritePdo()
             ->where(['drive' => $drive, 'id' => $id, 'withdrawn' => false])
             ->where('expires', '>', now()->getTimestamp())->first();
         if ($row === null || $row->copy_revision === null || $row->copy === null) {
@@ -154,7 +181,7 @@ final readonly class OfficePublications implements RevisionPruneProtection
     /** Retention and reader visibility have independent lifetimes. */
     public function protectedRevisionIds(string $documentId): array
     {
-        $editions = $this->database->connection()->table('office_editions')->where('expires', '>', now()->getTimestamp());
+        $editions = $this->database->connection()->table('office_editions')->useWritePdo()->where('expires', '>', now()->getTimestamp());
 
         return [
             ...(clone $editions)->where('source_document', $documentId)->pluck('revision')->all(),

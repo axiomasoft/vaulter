@@ -86,3 +86,62 @@ sync key. With the feature disabled, cached records need a full bootstrap before
 Host external-role/profile/tenant changes call `AccessInvalidation::changed()` after host
 commit with durable retry. Failure is not successful revocation; the integration window
 before notification is bounded by current authorization and the finite cursor horizon.
+
+## Repair a review task after missed delivery
+
+This host owns one assignment per tenant, drive and file. Register the example as a
+durable `OutboxConsumer` with contribution id and key `office.reviews` in the
+[host module](/concepts/modules). Run the host migration on the Vaulter connection.
+When enrolling a file, insert the authoritative assignment with
+`OfficeProjection::key($tenant, $driveId, $nodeId)`, a typed reviewer identity
+and generation 1. Call `refresh($key)` in the same transaction. On reassignment
+or closure lock that row, increase its generation, update its reviewer (null for
+closure) and refresh again. Keep the key and generation on closure.
+
+The owner row serializes each file's updates. Even a recorded event refreshes the
+task from that row. Receipts and pending notices survive a projection rebuild.
+After a gap, pause the consumer, walk **all** assignment keys including closed
+ones, refresh each without an event and then resume the retained queue. Do not
+advance the delivery cursor on a failed transaction.
+
+A notice is a pending intent. Before sending, compare its reviewer and generation
+with the owner and check the recipient's current access. Drop obsolete intents and
+send only an opaque link. Use the review key and generation as the mail provider's
+idempotency key and mark `sent_at` after acknowledgement. Without provider support,
+a worker crash after delivery still requires reconciliation. Never use a task row
+or a notice as authority to disclose the file.
+
+::: details Host projection and migration
+<<< @/guides/examples/OfficeProjection.php
+
+<<< @/guides/examples/OfficeProjectionMigration.php
+:::
+
+## Verified file delivery
+
+Resume an interrupted tus upload at the offset returned by HEAD. Keep it pending
+until completion returns a node and file revision. Save the revision and its
+plaintext SHA-256 from the trusted owner when attaching the file. A completed
+outbox delivery says nothing about the health of the stored bytes.
+
+For each download call `OfficeFileDelivery::open` with the current viewer and
+those pinned values. On null, show unavailable for this viewer and return a
+generic missing response before sending file headers. Never mark the file
+globally corrupt based on a viewer's failure. On success stream the temporary
+file once and close it in a finally block. The example uses private temporary
+storage and a 64 MiB plaintext ceiling. Budget disk space per concurrent read
+and use a protected temporary volume. Large exhibits need a separate bounded
+verification policy. No partial ranges are served.
+
+<<< @/guides/examples/OfficeFileDelivery.php
+
+## Check optional integrations separately
+
+Start with a permitted reader, a denied reader and one pinned file. Record both
+outcomes again after each change and restart workers with the new module registry.
+
+| Integration | Enable and exercise | Disable and repeat |
+| --- | --- | --- |
+| [Webhooks](/guides/webhooks) | Enable the module and use an isolated receiver. Re-send one event ID and compare receipts. | Pause delivery, preserve pending rows and turn off the module. Confirm the local consumer still repairs tasks without an HTTP call. |
+| [Filament](/guides/filament) | Register the panel plugin. Compare the panel's visible rows with the same actor's Drive listing. | Remove panel registration. Check panel routes disappear and authorized Drive reads still work. |
+| [AzGuard](/guides/recipes) | Install the bridge, select its driver, validate the user adapter and compare allowed and denied reads. | Keep that profile closed if the driver is absent. Exercise a separate database profile with explicit grants before switching users to it. Never fall back on a driver lookup failure. |
