@@ -40,7 +40,7 @@ final readonly class OfficePublications implements RevisionPruneProtection
 
         $docs = Documents::in($publisher);
         $selected = $docs->content($source, $revision);
-        if ($selected->type !== 'vaulter/rich-text' || $selected->revision?->id !== $revision
+        if ($selected->type !== 'vaulter/rich-text' || $selected->nodeId !== $source || $selected->revision?->id !== $revision
             || $selected->contentHash !== $selected->content->contentHash()) {
             throw new LogicException('The exact revision is unavailable.');
         }
@@ -118,7 +118,7 @@ final readonly class OfficePublications implements RevisionPruneProtection
     private function resolve(DriveHandle $publisher, Authorizable $viewer, string $id): ?array
     {
         $drive = $publisher->snapshot()->id;
-        if (Gate::forUser($viewer)->denies('read-edition', [$drive, $id])) {
+        if ($publisher->actor()->isSystem() || Gate::forUser($viewer)->denies('read-edition', [$drive, $id])) {
             return null;
         }
         $row = $this->database->connection()->table('office_editions')

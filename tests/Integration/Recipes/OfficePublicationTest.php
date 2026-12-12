@@ -113,6 +113,7 @@ it('rechecks the audience and source after restore and cannot use a surviving co
     $id = ($this->publish)();
     $url = '/editions/'.$id;
     $this->getJson($url)->assertOk();
+    expect($this->editions->read($this->drive->asSystem('Not the publisher'), $this->reader, $id))->toBeNull();
     $this->drive->nodes()->trash($this->note);
     $this->getJson($url)->assertNotFound();
     $this->audience = false;
