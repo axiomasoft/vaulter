@@ -116,8 +116,10 @@ its previous catalogue without changing persisted data.
 Run the base checks with the Vaulter development dependencies. The second command additionally
 requires trusted sibling checkouts of `vaulter-collaboration`, `vaulter-sheets` and `vaulter-editor-pro`.
 
+<!-- snippet: shell -->
+
 ```bash
-scripts/t sqlite -p integration tests/Integration/Recipes/OfficeCapabilitiesTest.php --no-skips
+scripts/t sqlite -p integration -j 1 --no-skips -- tests/Integration/Recipes/OfficeCapabilitiesTest.php
 php scripts/ci/check-office-extensions.php
 ```
 
