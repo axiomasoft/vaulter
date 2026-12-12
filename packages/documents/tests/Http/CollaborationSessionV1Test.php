@@ -63,8 +63,17 @@ it('restores the write mode of each checkpoint even when both bindings have empt
 
     $this->postJson($base.'/revisions/'.$snapshot.'/restore', [], ['If-Match' => Docs::etag($id)])->assertOk();
     Docs::put($id, ['columns' => []], Docs::etag($id))->assertOk();
-    $this->postJson($base.'/revisions/'.$journal.'/restore', [], ['If-Match' => Docs::etag($id)])->assertOk();
+    $old = Docs::etag($id);
+    $epoch = Granted::aggregate($node)->collab_epoch;
+    $restored = $this->postJson($base.'/revisions/'.$journal.'/restore', [], ['If-Match' => $old])->assertOk()
+        ->assertJsonPath('data.collab_epoch', $epoch + 1);
+    $head = DocumentRevision::query()->findOrFail($restored->json('data.revision_id'));
+    expect((string) $head->getKey())->not->toBe((string) $journal)
+        ->and($head->write_mode)->toBe(DocumentWriteMode::Journal)
+        ->and(Granted::aggregate($node)->write_mode)->toBe(DocumentWriteMode::Journal);
+    Docs::put($id, ['columns' => []], $old)->assertConflict()->assertJsonPath('code', 'document_command_required');
     Docs::put($id, ['columns' => []], Docs::etag($id))->assertConflict()->assertJsonPath('code', 'document_command_required');
+    expect(Docs::etag($id))->toBe($restored->headers->get('ETag'));
 });
 
 it('preserves journal writes when restoring a bound checkpoint saved by an older writer', function (): void {

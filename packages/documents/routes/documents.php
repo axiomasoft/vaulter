@@ -19,6 +19,7 @@ use Vaulter\Documents\Http\Controllers\Revisions\ListDocumentRevisionsController
 use Vaulter\Documents\Http\Controllers\Revisions\RestoreDocumentRevisionController;
 use Vaulter\Documents\Http\Controllers\Revisions\ShowDocumentRevisionController;
 use Vaulter\Documents\Http\Controllers\Revisions\UpdateDocumentRevisionController;
+use Vaulter\Documents\Http\Middleware\PreserveInitialContent;
 use Vaulter\Http\Middleware\ReadIdempotencyKey;
 
 /*
@@ -45,7 +46,8 @@ Route::prefix($routes->versionedPrefix())
     ->where(['drive' => $id, 'node' => $id, 'revision' => $id, 'comment' => $id, 'format' => '[A-Za-z0-9._-]+'])
     ->group(static function (): void {
         Route::post('documents/{node}/collaboration/session', CreateCollaborationSessionController::class)->name('documents.collaboration.session');
-        Route::post('drives/{drive}/documents', CreateDocumentController::class)->name('documents.store')->middleware(ReadIdempotencyKey::ALIAS);
+        Route::post('drives/{drive}/documents', CreateDocumentController::class)->name('documents.store')
+            ->middleware([PreserveInitialContent::class, ReadIdempotencyKey::ALIAS]);
 
         Route::get('documents/{node}/content', ShowDocumentContentController::class)->name('documents.content.show');
         Route::put('documents/{node}/content', UpdateDocumentContentController::class)->name('documents.content.update');

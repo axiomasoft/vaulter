@@ -6,6 +6,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Vaulter\Drive\Access\AccessResolver;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\Node;
@@ -101,5 +102,39 @@ it('reads the grants once for the candidate ids of drives that expand the actor 
     sort($ids);
     sort($expected);
     expect($ids)->toBe($expected)
+        ->and($reads)->toBe(1);
+});
+
+it('resolves a page in one ancestor walk and keeps the reference order across boundaries', function (): void {
+    $actor = AccessTestHelpers::user();
+    $drive = AccessTestHelpers::storage();
+    $root = AccessTestHelpers::folder($drive, null, 'Root');
+    AccessTestHelpers::grant($root, RoleRegistry::READER, scope: GrantScope::Subtree);
+    $rows = [];
+    foreach (range(1, 50) as $index) {
+        $parent = AccessTestHelpers::folder($drive, $root, 'Folder '.$index, inheritGrants: $index % 3 !== 0);
+        $child = AccessTestHelpers::folder($drive, $parent, 'Same name');
+        if ($index % 5 === 0) {
+            AccessTestHelpers::grant($child, RoleRegistry::READER, scope: GrantScope::Item);
+        }
+        $rows[] = $child;
+    }
+    $resolver = app(AccessResolver::class);
+    $reference = array_filter($rows, static fn (Node $node): bool => $resolver->can($actor, Ability::View, $node));
+    $walks = 0;
+    $reads = 0;
+    $table = (new NodeGrant)->getTable();
+    DB::listen(static function (QueryExecuted $event) use (&$walks, &$reads, $table): void {
+        $walks += (int) str_contains(strtolower($event->sql), 'with recursive');
+        $reads += (int) str_contains($event->sql, $table);
+    });
+    $stream = static function () use ($rows): Generator {
+        foreach ($rows as $node) {
+            yield 0 => $node;
+        }
+    };
+    $visible = $resolver->filterSharedWith($actor, $stream());
+    expect(array_column($visible, 'id'))->toBe(array_column($reference, 'id'))
+        ->and($walks)->toBe(1)
         ->and($reads)->toBe(1);
 });

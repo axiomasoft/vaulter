@@ -23,6 +23,7 @@ use Vaulter\Drive\Contracts\Access\PermissionDriver;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Enums\Access\Effect;
+use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
@@ -315,7 +316,7 @@ final class AccessResolver
     /**
      * The "shared with me" view: the nodes an actor holds a grant on,
      * re-resolved through the full algorithm. The fast subject-index pass yields
-     * candidate node ids; each candidate is then re-checked with can(View), because
+     * candidate node ids. Recheck View in bounded batches per drive because
      * a previewer-free role, a host override or a disabled feature may still hide it.
      *
      * @param  iterable<Node> $candidates already-loaded candidate nodes (e.g. the
@@ -325,14 +326,44 @@ final class AccessResolver
     public function filterSharedWith(Authorizable $actor, iterable $candidates): array
     {
         $visible = [];
-
+        $batch = [];
         foreach ($candidates as $node) {
-            if ($this->can($actor, Ability::View, $node)) {
-                $visible[] = $node;
+            $batch[] = $node;
+            if (count($batch) === 200) {
+                $this->appendShared($actor, $batch, $visible);
+                $batch = [];
             }
+        }
+        if ($batch !== []) {
+            $this->appendShared($actor, $batch, $visible);
         }
 
         return $visible;
+    }
+
+    /**
+     * @param list<Node> $batch
+     * @param list<Node> $visible
+     */
+    private function appendShared(Authorizable $actor, array $batch, array &$visible): void
+    {
+        if ($this->boundary->enforced()) {
+            // Like fresh(), read current inheritance under strict tenancy. Keep the candidate
+            // order even when the caller supplied a generator with repeated keys.
+            $this->boundary->assertNodes($batch);
+            $model = $this->vaulterConfig->model('node');
+            $keys = array_map(static fn (Node $node): string => Identity::stringify($node->getRawOriginal($node->getKeyName())), $batch);
+            $current = $model::query()->whereKey($keys)->get()->keyBy(static fn (Node $node): string => Identity::stringify($node->id));
+            $batch = array_map(static fn (string $key): Node => $current->get($key)
+                ?? throw NodeNotFoundException::forId('node'), $keys);
+        }
+
+        $sets = $this->evaluateMany($actor, $batch);
+        foreach ($batch as $node) {
+            if ($sets[Identity::stringify($node->id)]->allows(Ability::View)) {
+                $visible[] = $node;
+            }
+        }
     }
 
     /**

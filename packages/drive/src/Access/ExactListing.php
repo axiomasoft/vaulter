@@ -95,19 +95,22 @@ final readonly class ExactListing
                 $last = null;
                 break;
             }
-            $sets = $actor === null ? [] : $this->access->evaluateMany($actor, $batch);
+            // The operation guard reloads candidates and resolves both ACLs and profile policy.
+            // Reuse that decision instead of walking the same ancestors before the guard.
+            $sets = $operation !== null
+                ? app(OperationGuard::class)->visibleGrants($operation, $batch)
+                : ($actor === null ? [] : $this->access->evaluateMany($actor, $batch));
             if ($actor instanceof Model) {
                 // The listing actor's own stars, one query per batch (viewer.starred).
                 $batch->load(['userStates' => static function (Relation $states) use ($actor): void {
                     $states->where('actor_type', $actor->getMorphClass())->where('actor_id', $actor->getKey());
                 }]);
             }
-            $allowed = $operation === null ? null : array_fill_keys(array_map(static fn (Node $node): string => (string) $node->id, app(OperationGuard::class)->visible($operation, $batch)), true);
             foreach ($batch as $node) {
                 $scanned++;
                 $last = array_map(static fn (array $sort) => $node->getRawOriginal($sort['column']), $order);
-                $set = $operation?->actor->isSystem() === true ? GrantSet::superAllowed() : $sets[Identity::stringify($node->id)];
-                if ($allowed === null ? $set->allows(Ability::View) : isset($allowed[(string) $node->id])) {
+                $set = $sets[Identity::stringify($node->id)] ?? null;
+                if ($set !== null && $set->allows(Ability::View)) {
                     $visible[] = $node;
                     $this->grants[$node] = $set;
                     if (count($visible) === $perPage) {

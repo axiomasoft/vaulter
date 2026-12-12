@@ -24,3 +24,15 @@ export const emitsUnknown = (c: Crumb): void => { c.$emit('nope') }
 export const emitsBadPayload = (c: Crumb): void => { c.$emit('navigate', 42) }
 // @ts-expect-error rootLabel is a string
 export const badProp: Crumb['$props'] = { rootLabel: 42 }
+
+// The old editor props still work. Both the direct shell and the built-in viewer
+// forward typed status slots, including the localized announcement.
+import { VaulterDocumentNode, VaulterViewer } from '@vaulter/vue'
+import type { Node, DocumentSaveState } from '@vaulter/vue'
+type Shell = InstanceType<typeof VaulterDocumentNode>
+type Viewer = InstanceType<typeof VaulterViewer>
+export const documentProps = (node: Node): Shell['$props'] => ({ node })
+export const statusLabel = (slot: Parameters<NonNullable<Viewer['$slots']['status']>>[0]): string => {
+  const state: DocumentSaveState = slot.saveState
+  return state === 'error' ? slot.message : slot.announcement
+}

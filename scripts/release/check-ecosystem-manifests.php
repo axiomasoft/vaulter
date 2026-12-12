@@ -10,7 +10,7 @@ require_once __DIR__.'/manifest-lib.php';
  * per-repo manifest schema, on-disk package paths, global package name uniqueness,
  * cross-repo release_line/tag_prefix non-collision, and internal tested_ranges consistency.
  */
-$options = getopt('', ['root:', 'repos:', 'json']);
+$options = getopt('', ['root:', 'repos:', 'json', 'office', 'executor:']);
 $workspaceRoot = is_string($options['root'] ?? null) ? rtrim($options['root'], '/') : dirname(__DIR__, 3);
 $defaultRepos = [
     'vaulter',
@@ -20,7 +20,7 @@ $defaultRepos = [
     'vaulter-ai',
 ];
 $repos = is_string($options['repos'] ?? null)
-    ? array_values(array_filter(array_map('trim', explode(',', $options['repos']))))
+    ? array_values(array_filter(array_map('trim', explode(',', $options['repos'])), static fn (string $name): bool => $name !== ''))
     : $defaultRepos;
 $jsonMode = array_key_exists('json', $options);
 
@@ -30,6 +30,10 @@ $globalLines = [];
 $globalPrefixes = [];
 $pendingRanges = [];
 $summary = [];
+$catalog = [];
+// getopt drops an empty required value. Never treat a bad executor choice as catalog mode.
+$emptyExecutor = in_array('--executor=', $argv, true) || (in_array('--executor', $argv, true) && !isset($options['executor']));
+$checkOffice = isset($options['office']) || isset($options['executor']) || $emptyExecutor;
 
 foreach ($repos as $repo) {
     $repoDir = $workspaceRoot.'/'.$repo;
@@ -81,6 +85,12 @@ foreach ($repos as $repo) {
                 $errors[] = "duplicate {$kind} package {$name} across {$globalPackages[$kind][$name]} and {$repo}";
             }
             $globalPackages[$kind][$name] = $repo;
+            if ($checkOffice) {
+                if (isset($catalog[$name])) {
+                    $errors[] = "{$manifestPath}: duplicate Office package {$name}";
+                }
+                $catalog[$name] = ['repo' => $repo, 'kind' => $kind] + $entry;
+            }
 
             if (isset($globalLines[$line]) && $globalLines[$line] !== $repo) {
                 $errors[] = "release line collision: {$line} used by {$globalLines[$line]} and {$repo}";
@@ -127,15 +137,30 @@ foreach ($pendingRanges as $check) {
     }
 }
 
+$office = [];
+if ($checkOffice) {
+    require_once __DIR__.'/office-profiles.php';
+    $executor = $options['executor'] ?? null;
+    if ($emptyExecutor || is_array($executor)) {
+        $errors[] = 'Select only one --executor';
+        $executor = null;
+    }
+    $office = officeProfiles($workspaceRoot, $catalog, $executor, $errors);
+}
+
 if ($jsonMode) {
     echo json_encode([
         'ok' => $errors === [],
         'repos' => $summary,
         'errors' => $errors,
+        ...$office,
     ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR).PHP_EOL;
 } else {
     foreach ($summary as $repo => $info) {
         echo "  {$repo}: {$info['packages']} package(s) scanned\n";
+    }
+    foreach ($office['profiles'] ?? [] as $id => $profile) {
+        echo "  {$id}: ".count($profile['packages']).' package(s) in catalog, '.count($profile['required'])." required\n";
     }
     if ($errors === []) {
         echo 'check-ecosystem-manifests: OK ('.count($summary)." repos verified)\n";

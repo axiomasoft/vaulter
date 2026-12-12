@@ -2,6 +2,18 @@ import { inject, type InjectionKey } from 'vue'
 
 /** The strings the built-in viewers render; hosts override any of them per locale. */
 export type VaulterMessageKey =
+  | 'document.viewing'
+  | 'document.readonly'
+  | 'document.dirty'
+  | 'document.saving'
+  | 'document.saved'
+  | 'document.conflict'
+  | 'document.refreshFailed'
+  | 'document.loadFailed'
+  | 'document.saveFailed'
+  | 'document.sessionFailed'
+  | 'document.downloadDraft'
+  | 'document.noEditor'
   | 'viewer.unsupported.title'
   | 'viewer.unsupported.typeUnavailable'
   | 'viewer.unsupported.noViewer'
@@ -23,6 +35,18 @@ export type VaulterMessages = Partial<Record<VaulterMessageKey, string>>
 
 const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
   en: {
+    'document.viewing': 'Viewing document',
+    'document.readonly': 'Read only',
+    'document.dirty': 'Edits in this tab',
+    'document.saving': 'Waiting for confirmation',
+    'document.saved': 'Saved',
+    'document.conflict': 'Someone saved this document first. Your edits are still in this tab. Compare both versions before saving again.',
+    'document.refreshFailed': 'The document changed. The new version could not be loaded. Your edits are still in this tab.',
+    'document.loadFailed': 'Could not load this document.',
+    'document.saveFailed': 'Save not confirmed. Keep this tab open and check the server version.',
+    'document.sessionFailed': 'The editing session is unavailable. Read only.',
+    'document.downloadDraft': 'Download my version',
+    'document.noEditor': 'No editor is mounted for this document. Register a viewer for {key} or fill the editor slot.',
     'viewer.unsupported.title': 'This item cannot be opened here',
     'viewer.unsupported.typeUnavailable': 'The document type "{type}" is not available in this application.',
     'viewer.unsupported.noViewer': 'No viewer is registered for this item.',
@@ -41,6 +65,18 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'name.too_long': 'The name must be at most 255 characters.',
   },
   ru: {
+    'document.viewing': 'Просмотр документа',
+    'document.readonly': 'Только чтение',
+    'document.dirty': 'Правки в этой вкладке',
+    'document.saving': 'Ждём подтверждения',
+    'document.saved': 'Сохранено',
+    'document.conflict': 'Другой автор сохранил документ раньше. Ваши правки остались в этой вкладке. Сравните обе версии перед повторным сохранением.',
+    'document.refreshFailed': 'Документ изменился. Новую версию загрузить не удалось. Ваши правки остались в этой вкладке.',
+    'document.loadFailed': 'Не удалось загрузить документ.',
+    'document.saveFailed': 'Нет подтверждения сохранения. Оставьте вкладку открытой и проверьте версию на сервере.',
+    'document.sessionFailed': 'Сеанс редактирования недоступен. Документ открыт для чтения.',
+    'document.downloadDraft': 'Скачать мой вариант',
+    'document.noEditor': 'Для документа нет редактора. Подключите просмотрщик для {key} или заполните слот редактора.',
     'viewer.unsupported.title': 'Этот элемент нельзя открыть здесь',
     'viewer.unsupported.typeUnavailable': 'Тип документа «{type}» недоступен в этом приложении.',
     'viewer.unsupported.noViewer': 'Для этого элемента не зарегистрирован просмотрщик.',

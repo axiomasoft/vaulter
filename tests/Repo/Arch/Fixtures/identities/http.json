@@ -1349,6 +1349,7 @@
                 "Vaulter\\Http\\Middleware\\AddApiVersionHeader",
                 "Vaulter\\Http\\Middleware\\ApplyResponseCachePolicy",
                 "Vaulter\\Http\\Middleware\\RecordVaulterRequestMetrics",
+                "Vaulter\\Documents\\Http\\Middleware\\PreserveInitialContent",
                 "vaulter.idempotency"
             ],
             "name": "vaulter.v1.documents.store",

@@ -3654,6 +3654,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/documents/src/Http/Middleware/PreserveInitialContent.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Middleware\\PreserveInitialContent",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Middleware\\PreserveInitialContent"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/documents/src/Http/Problems/DocumentsProblemCodes.php",
             "fqcn": "Vaulter\\Documents\\Http\\Problems\\DocumentsProblemCodes",
             "kind": "final-class",
@@ -3860,6 +3874,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Http\\Support\\DocumentsRouteLabels"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Http/Support/JsonDocumentContent.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Support\\JsonDocumentContent",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Support\\JsonDocumentContent"
         },
         {
             "action": "keep",
@@ -16068,6 +16096,34 @@
             "rule": "core-kernel:fqcn:Vaulter\\Observability\\OtlpOpenTelemetryTraceRecorder",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Observability\\OtlpOpenTelemetryTraceRecorder"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Observability/OtlpSpanEncoder.php",
+            "fqcn": "Vaulter\\Observability\\OtlpSpanEncoder",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Observability\\OtlpSpanEncoder",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Observability\\OtlpSpanEncoder"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Observability/ProtobufFields.php",
+            "fqcn": "Vaulter\\Observability\\ProtobufFields",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Observability\\ProtobufFields",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Observability\\ProtobufFields"
         },
         {
             "action": "keep",

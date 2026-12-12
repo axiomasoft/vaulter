@@ -300,6 +300,83 @@ await revoke(created.id)
 A `grant()` prepends to the reactive list; `revoke(grantId)` removes that one grant. The `VaulterGrantsPanel` component wraps this for a drop-in grants UI — see
 [Vue components](/guides/vue).
 
+## Recovery after a team change
+
+Partition stored state by tenant, actor and drive. On a principal change drop
+the prior cache and ignore late responses from the previous request. On
+`410 cursor_expired` hide the old branches, links, snippets and totals
+immediately. Start a new snapshot. An independently shared folder below a moved
+private branch can still be readable. Include its descendants even when the drive
+root returns 404. Restrict the cross-drive shared listing to the drive being rebuilt.
+
+<!-- recipe: packages/vue/tests/recipes/office-tree.recipe.test.ts#office-tree -->
+
+```ts
+import { VaulterApiError, type CursorPage, type Node, type VaulterClient } from '@vaulter/vue'
+
+async function readOfficeTree(client: VaulterClient, driveId: string) {
+  const cursor = await client.changes.start(driveId)
+  const nodes = new Map<string, Node>()
+  const folders: string[] = []
+
+  async function collect(read: (after: string | null) => Promise<CursorPage<Node>>) {
+    const seen = new Set<string>()
+    let after: string | null = null
+    do {
+      const page = await read(after)
+      for (const node of page.data) {
+        if (node.drive_id !== driveId || node.parent_id === null) continue
+        if (!node.sync_key) throw new Error('Missing reader key')
+        if (node.kind === 'folder' && !nodes.has(node.id)) folders.push(node.id)
+        nodes.set(node.id, node)
+      }
+      after = page.meta.next_cursor
+      if (after !== null) {
+        if (seen.has(after)) throw new Error('Repeated list cursor')
+        seen.add(after)
+      }
+    } while (after !== null)
+  }
+
+  try {
+    await collect(after => client.nodes.children(driveId, { cursor: after }))
+  } catch (error) {
+    // A drive can have visible nested grants while its root is hidden.
+    if (!(error instanceof VaulterApiError && error.status === 404 && error.code === 'drive_not_found')) throw error
+    nodes.clear()
+    folders.length = 0
+  }
+  await collect(after => client.nodes.shared({ cursor: after }))
+  for (const parent of folders) {
+    await collect(after => client.nodes.children(driveId, { parent, cursor: after }))
+  }
+  return { cursor, nodes: [...nodes.values()] }
+}
+```
+
+Stage this snapshot privately. See [applying a page](/concepts/events#applying-a-page). Starting at the returned cursor, apply all feed
+pages in order, including subtree reconciliation, before publishing and saving
+the tree and cursor together. On another expiry discard the staged tree. Keep
+the view unavailable on failure and retry with backoff. Persist neither a
+partial page nor a cursor from another viewer. Use this full listing during
+recovery. Normal synchronization continues from the committed cursor.
+
+For source, assignment and attachment cards, authorize the host records first.
+`OfficeVisibleCards` batches the
+metadata check for one drive. Pass every required node, including each companion.
+Render links only after filtering and use the visible page count. Recheck the
+corresponding owner's policy for opening, downloading or quoting content.
+A metadata grant alone cannot authorize an excerpt. Never cache the returned
+cards across viewers or permission changes.
+
+<<< @/guides/examples/OfficeVisibleCards.php
+
+When membership changes outside Drive, refresh the subjects returned by
+your permission driver. After the host transaction commits, call
+`app(\Vaulter\Drive\Access\AccessInvalidation::class)->changed($driveRef, 'host-role')` for the affected drive (or all drives if
+necessary). Existing change cursors expire so readers rebuild the tree
+under the new permissions. The team's grant stays in place for other members.
+
 ## See also
 
 - [Authorization](/concepts/access-model) — how grants are walked and unioned up to a boundary.

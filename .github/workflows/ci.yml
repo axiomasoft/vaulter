@@ -697,6 +697,7 @@ jobs:
       # The harness is exercised without any Laravel matrix: scripts/t, the selector, the zone map and the groups.
       - name: Repo harness tests
         run: |
+          python3 -B tests/Repo/Release/OfficeArtifactsTest.py
           PHP84_BIN="$(command -v php)"
           export PHP84_BIN
           scripts/t sqlite -p repo

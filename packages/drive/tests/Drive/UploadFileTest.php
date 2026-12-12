@@ -9,6 +9,7 @@ use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Data\UploadOptions;
 use Vaulter\Drive\Data\UploadSource;
 use Vaulter\Drive\Enums\NodeKind;
+use Vaulter\Drive\Enums\OnNameConflict;
 use Vaulter\Drive\Events\Files\FileRevisionAdded;
 use Vaulter\Drive\Events\Files\FileUploaded;
 use Vaulter\Drive\Exceptions\Quota\QuotaExceededException;
@@ -72,6 +73,24 @@ it('quota: an upload past the quota is rejected BEFORE the blob is committed', f
     expect(Blob::query()->count())->toBe(0)
         ->and(Node::query()->where('kind', NodeKind::File->value)->count())->toBe(0)
         ->and($drive->model()->refresh()->used_bytes)->toBe(0);
+});
+
+it('resolves a name conflict in the selected folder and keeps that destination on revision', function (): void {
+    $drive = DriveTestHelpers::drive();
+    $folder = $drive->folders()->create('Reports');
+    $options = new UploadOptions(parent: $folder, name: 'report.txt', onConflict: OnNameConflict::Rename);
+
+    $drive->files()->upload(UploadSource::fromString('first', 'a.txt'), $options);
+    $node = $drive->files()->upload(UploadSource::fromString('second', 'b.txt'), $options);
+
+    expect($node->parentId)->toBe($folder->id)->and($node->name)->toBe('report (2).txt');
+
+    $revision = $drive->files()->addRevision($node, UploadSource::fromString('updated', 'report.txt'));
+    $updated = $drive->nodes()->find($node->id);
+
+    expect($revision->fileNodeId)->toBe($node->id)
+        ->and($updated->parentId)->toBe($folder->id)
+        ->and($updated->name)->toBe($node->name);
 });
 
 it('new version: bumps number, repoints head and supersedes the previous one', function (): void {

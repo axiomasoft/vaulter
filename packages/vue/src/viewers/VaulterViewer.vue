@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type VaulterDocumentNode from '../components/VaulterDocumentNode.vue'
 import VaulterUnsupportedNode from '../components/VaulterUnsupportedNode.vue'
 import type { Node } from '../api/types'
 import { VIEWER_KEYS } from './builtin'
@@ -18,6 +19,9 @@ const props = withDefaults(
 )
 
 const registry = useViewerRegistry()
+defineSlots<InstanceType<typeof VaulterDocumentNode>['$slots']>()
+const documentSlots = computed(() => props.node.presentation?.type_available
+  && props.node.presentation.viewer.key === VIEWER_KEYS.tiptap)
 
 const viewer = computed(() => {
   const presentation = props.node.presentation
@@ -43,5 +47,9 @@ const viewerProps = computed(() => ({
 </script>
 
 <template>
-  <component :is="viewer" v-bind="viewerProps" class="vaulter-viewer" />
+  <component :is="viewer" v-bind="viewerProps" class="vaulter-viewer">
+    <template v-for="(_, name) in documentSlots ? $slots : {}" #[name]="scope">
+      <slot :name="name" v-bind="scope ?? {}" />
+    </template>
+  </component>
 </template>

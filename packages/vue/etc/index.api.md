@@ -5694,12 +5694,12 @@ export interface VaulterApiErrorInit {
     title?: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_component" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_Slots" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_3" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component_3" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_3" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterBreadcrumb: __VLS_WithSlots<typeof __VLS_component, __VLS_Slots>;
+export const VaulterBreadcrumb: __VLS_WithSlots_3<typeof __VLS_component_3, __VLS_Slots_3>;
 
 // @public
 export interface VaulterClient {
@@ -5859,43 +5859,43 @@ export interface VaulterClientOptions {
 // @public
 export const VaulterCollaborationKey: InjectionKey<CollaborationAdapter>;
 
-// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_2" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_component_2" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_2" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const VaulterCommentsPanel: __VLS_WithSlots_2<typeof __VLS_component_2, __VLS_Slots_2>;
-
-// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_3" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_component_3" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_3" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const VaulterDocumentNode: __VLS_WithSlots_3<typeof __VLS_component_3, __VLS_Slots_3>;
-
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_4" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_4" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_4" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterDrive: __VLS_WithSlots_4<typeof __VLS_component_4, __VLS_Slots_4>;
+export const VaulterCommentsPanel: __VLS_WithSlots_4<typeof __VLS_component_4, __VLS_Slots_4>;
 
-// @public
-export type VaulterErrorCode = 'api_version_mismatch' | 'node_sequence_mismatch' | 'document_state_mismatch' | 'precondition_required' | 'validation_failed' | 'invalid_node_name' | 'permission_denied' | 'node_not_found' | 'idempotency_key_reused' | 'operation_in_progress' | 'stale_write' | 'content_unavailable' | (string & {});
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_2" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component_2" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_2" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const VaulterDocumentNode: __VLS_WithSlots_2<typeof __VLS_component_2, __VLS_Slots_2>;
 
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_5" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_5" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_5" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterFolderPicker: __VLS_WithSlots_5<typeof __VLS_component_5, __VLS_Slots_5>;
+export const VaulterDrive: __VLS_WithSlots_5<typeof __VLS_component_5, __VLS_Slots_5>;
+
+// @public
+export type VaulterErrorCode = 'api_version_mismatch' | 'node_sequence_mismatch' | 'document_state_mismatch' | 'precondition_required' | 'validation_failed' | 'invalid_node_name' | 'permission_denied' | 'node_not_found' | 'idempotency_key_reused' | 'operation_in_progress' | 'stale_write' | 'content_unavailable' | (string & {});
 
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_6" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_6" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_6" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterGrantsPanel: __VLS_WithSlots_6<typeof __VLS_component_6, __VLS_Slots_6>;
+export const VaulterFolderPicker: __VLS_WithSlots_6<typeof __VLS_component_6, __VLS_Slots_6>;
+
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_7" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component_7" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_7" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const VaulterGrantsPanel: __VLS_WithSlots_7<typeof __VLS_component_7, __VLS_Slots_7>;
 
 // @public (undocumented)
 export interface VaulterI18n {
@@ -5912,24 +5912,24 @@ export interface VaulterI18nOptions {
 }
 
 // @public
-export type VaulterMessageKey = 'viewer.unsupported.title' | 'viewer.unsupported.typeUnavailable' | 'viewer.unsupported.noViewer' | 'viewer.download' | 'viewer.loading' | 'viewer.previewFailed' | 'viewer.downloadNotAllowed' | 'name.empty' | 'name.path_alias' | 'name.separator' | 'name.control_char' | 'name.reserved_char' | 'name.trailing_dot_or_space' | 'name.leading_or_trailing_space' | 'name.reserved_name' | 'name.too_long';
+export type VaulterMessageKey = 'document.viewing' | 'document.readonly' | 'document.dirty' | 'document.saving' | 'document.saved' | 'document.conflict' | 'document.refreshFailed' | 'document.loadFailed' | 'document.saveFailed' | 'document.sessionFailed' | 'document.downloadDraft' | 'document.noEditor' | 'viewer.unsupported.title' | 'viewer.unsupported.typeUnavailable' | 'viewer.unsupported.noViewer' | 'viewer.download' | 'viewer.loading' | 'viewer.previewFailed' | 'viewer.downloadNotAllowed' | 'name.empty' | 'name.path_alias' | 'name.separator' | 'name.control_char' | 'name.reserved_char' | 'name.trailing_dot_or_space' | 'name.leading_or_trailing_space' | 'name.reserved_name' | 'name.too_long';
 
 // @public (undocumented)
 export type VaulterMessages = Partial<Record<VaulterMessageKey, string>>;
-
-// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_7" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_component_7" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_7" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const VaulterNameDialog: __VLS_WithSlots_7<typeof __VLS_component_7, __VLS_Slots_7>;
 
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_8" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_8" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_8" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterNodeList: __VLS_WithSlots_8<typeof __VLS_component_8, __VLS_Slots_8>;
+export const VaulterNameDialog: __VLS_WithSlots_8<typeof __VLS_component_8, __VLS_Slots_8>;
+
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_9" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component_9" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_9" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const VaulterNodeList: __VLS_WithSlots_9<typeof __VLS_component_9, __VLS_Slots_9>;
 
 // @public (undocumented)
 const VaulterPlugin: {
@@ -5946,19 +5946,19 @@ export interface VaulterPluginOptions extends VaulterClientOptions {
     viewers?: Record<string, ViewerEntry>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_9" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_component_9" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_9" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const VaulterSharedWithMe: __VLS_WithSlots_9<typeof __VLS_component_9, __VLS_Slots_9>;
-
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_10" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_10" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_10" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterSharePanel: __VLS_WithSlots_10<typeof __VLS_component_10, __VLS_Slots_10>;
+export const VaulterSharedWithMe: __VLS_WithSlots_10<typeof __VLS_component_10, __VLS_Slots_10>;
+
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_11" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component_11" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_11" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const VaulterSharePanel: __VLS_WithSlots_11<typeof __VLS_component_11, __VLS_Slots_11>;
 
 // Warning: (ae-forgotten-export) The symbol "__VLS_Props_12" needs to be exported by the entry point index.d.ts
 //
@@ -6117,19 +6117,19 @@ revision_id: string | null;
 }) => any) | undefined;
 }>, {}, {}, {}, {}, string, ComponentProvideOptions, false, {}, any>;
 
-// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_11" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_component_11" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_11" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_12" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component_12" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots_12" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterUploader: __VLS_WithSlots_11<typeof __VLS_component_11, __VLS_Slots_11>;
+export const VaulterUploader: __VLS_WithSlots_12<typeof __VLS_component_12, __VLS_Slots_12>;
 
-// Warning: (ae-forgotten-export) The symbol "__VLS_Props" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_component" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Slots" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterViewer: DefineComponent<__VLS_Props, {}, {}, {}, {}, ComponentOptionsMixin, ComponentOptionsMixin, {}, string, PublicProps, Readonly<__VLS_Props> & Readonly<{}>, {
-readonly: boolean;
-}, {}, {}, {}, string, ComponentProvideOptions, false, {}, any>;
+export const VaulterViewer: __VLS_WithSlots<typeof __VLS_component, __VLS_Slots>;
 
 // @public
 export const VIEWER_KEYS: {
