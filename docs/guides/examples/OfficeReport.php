@@ -95,47 +95,27 @@ final readonly class OfficeReport
     {
         $approval = $this->approved($publisher, $node, $request, $decisionDigest);
         $actor = $publisher->actor()->authorizable() ?? throw new LogicException('A publisher is required.');
-        Gate::forUser($actor)->authorize('issue-office-report', [$publisher->snapshot()->id, $node, $approval]);
-        $row = $this->desk->confirmed($publisher, $node, $approval);
-        if ($row->release_id !== null) {
-            $saved = $this->exchange->releases($publisher)->find($node, $row->release_id);
-            $this->matchRelease($approval, $saved);
-            if ($saved->artifactSha256 !== $row->artifact_sha256) {
-                throw new LogicException('Reconcile the existing release.');
+        $gate = Gate::forUser($actor);
+        $arguments = [$publisher->snapshot()->id, $node, $approval];
+        $gate->authorize('issue-office-report', $arguments);
+
+        return $this->desk->issueOnce($publisher, $approval, function (?string $existing) use (
+            $publisher, $node, $approval, $gate, $arguments,
+        ): DocumentReleaseData {
+            $gate->authorize('issue-office-report', $arguments);
+            if ($existing === null) {
+                $key = hash('sha256', json_encode([self::SYSTEM, $approval->id, $approval->snapshotDigest], JSON_THROW_ON_ERROR));
+                $release = $this->exchange->releases($publisher->withIdempotencyKey($key))->create(
+                    $node, $approval->revisionId, new CreateReleaseInput(approvalId: $approval->id),
+                );
+            } else {
+                $release = $this->exchange->releases($publisher)->find($node, $existing);
             }
+            $this->matchRelease($approval, $release);
+            $gate->authorize('issue-office-report', $arguments);
 
-            return $saved;
-        }
-        if ((int) $row->retain_until <= now()->getTimestamp()) {
-            throw new LogicException('The assignment retention period has ended.');
-        }
-        $this->desk->reserve($publisher, $approval);
-        $key = hash('sha256', json_encode([self::SYSTEM, $approval->id, $approval->snapshotDigest], JSON_THROW_ON_ERROR));
-        $release = $this->exchange->releases($publisher->withIdempotencyKey($key))->create(
-            $node, $approval->revisionId, new CreateReleaseInput(approvalId: $approval->id),
-        );
-        $this->matchRelease($approval, $release);
-        $this->desk->issued($release);
-
-        return $release;
-    }
-
-    /** Recover a lost create response using the existing Exchange record, never another conversion. */
-    public function reconcile(
-        DriveHandle $publisher,
-        string $node,
-        string $request,
-        string $decisionDigest,
-        string $releaseId,
-    ): DocumentReleaseData {
-        $approval = $this->approved($publisher, $node, $request, $decisionDigest);
-        $actor = $publisher->actor()->authorizable() ?? throw new LogicException('A publisher is required.');
-        Gate::forUser($actor)->authorize('issue-office-report', [$publisher->snapshot()->id, $node, $approval]);
-        $release = $this->exchange->releases($publisher)->find($node, $releaseId);
-        $this->matchRelease($approval, $release);
-        $this->desk->issued($release);
-
-        return $release;
+            return $release;
+        });
     }
 
     public function approved(DriveHandle $drive, string $node, string $request, string $decisionDigest): RevisionApprovalData

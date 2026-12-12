@@ -105,12 +105,13 @@ $this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookRelease
    Block direct decision routes outside that service. In `issue-office-report`
    authorize the publisher against the terminal host decision and snapshot
    digest. Persist the returned release ID and SHA-256 with that decision.
-   Call `issue` outside a transaction. The first publisher reserves the
-   decision before conversion, even if a different user races them. For a
-   lost response, locate the existing DOCX by approval and publisher in
-   Exchange and call `OfficeReport::reconcile` with that ID. A pending
-   reservation blocks further attempts. Only clear it manually after all
-   workers stop and the owner confirms the attempt produced no release.
+   Call `issue` from a worker outside a transaction. The worker locks one
+   host decision through bounded conversion. The Exchange record and host
+   receipt commit together on the Vaulter connection. A rollback leaves
+   neither visible. After a lost response, repeat `issue` with the same
+   request and decision digest. It can only reopen the linked release or
+   publish if the first transaction did not commit. Test this by racing
+   two publishers, denying the final gate and repeating after a lost reply.
    This example issues ordinary DOCX reports. Use separate host decisions
    for named deliveries or PDF.
 5. Change the working workbook and verify the downloaded DOCX still contains

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Office;
 
+use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -120,36 +121,48 @@ final readonly class OfficeReportDesk
         ])->first() ?? throw new LogicException('Missing release decision.');
     }
 
-    /** Commit a single publisher claim before conversion. An unknown outcome requires reconciliation. */
-    public function reserve(DriveHandle $publisher, RevisionApprovalData $approval): void
-    {
+    /**
+     * Serialize conversions for one decision and persist the exact Exchange receipt in the same commit.
+     *
+     * @param Closure(?string): DocumentReleaseData $resolve
+     */
+    public function issueOnce(
+        DriveHandle $publisher,
+        RevisionApprovalData $approval,
+        Closure $resolve,
+    ): DocumentReleaseData {
         $subject = self::subject($publisher);
-        if (strlen($subject) > 255 || $this->database->connection()->transactionLevel() !== 0
-            || $this->requests()->where([
-                'drive' => $publisher->snapshot()->id, 'approval' => $approval->id,
-                'state' => ApprovalState::Approved->value, 'digest' => $approval->snapshotDigest,
-                'version' => $approval->sourceVersion, 'event_hash' => $approval->eventHash,
-            ])->whereNull('publisher')->whereNull('release_id')->where('retain_until', '>', now()->getTimestamp())
-                ->update(['publisher' => $subject]) !== 1) {
-            throw new LogicException('Check the existing issue request before publishing.');
+        if (strlen($subject) > 255 || $this->database->connection()->transactionLevel() !== 0) {
+            throw new LogicException('Run the publisher as a named user outside a transaction.');
         }
-    }
 
-    public function issued(DocumentReleaseData $release): void
-    {
-        if ($release->recipientSubject !== null || $release->format->value !== 'docx' || $release->approvalId === null
-            || $release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())) {
-            throw new LogicException('Expected an active approved report.');
-        }
-        $rows = $this->requests()->where([
-            'approval' => $release->approvalId, 'state' => ApprovalState::Approved->value,
-            'publisher' => $release->createdBySubject, 'revision' => $release->revisionId,
-        ]);
-        $result = ['release_id' => $release->id, 'artifact_sha256' => $release->artifactSha256];
-        (clone $rows)->whereNull('release_id')->update($result);
-        if (!$rows->where($result)->exists()) {
-            throw new LogicException('Reconcile the existing release before publishing.');
-        }
+        return $this->database->transaction(function () use ($publisher, $approval, $resolve, $subject): DocumentReleaseData {
+            $query = $this->requests()->where(['drive' => $publisher->snapshot()->id, 'approval' => $approval->id]);
+            $row = (clone $query)->lockForUpdate()->first();
+            if (!$row || $row->state !== ApprovalState::Approved->value || $row->voter !== $row->reviewer
+                || !$this->matches($row, $approval)
+                || ($row->release_id === null && ($row->publisher !== null || (int) $row->retain_until <= now()->getTimestamp()))) {
+                throw new LogicException('Check the host decision and retention period.');
+            }
+            $release = $resolve($row->release_id);
+            if ($release->approvalId !== $approval->id || $release->revisionId !== $row->revision
+                || $release->createdBySubject !== ($row->publisher ?? $subject)
+                || $release->recipientSubject !== null || $release->format->value !== 'docx'
+                || $release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())) {
+                throw new LogicException('Expected an active approved report.');
+            }
+            if ($row->release_id === null) {
+                if ((int) $row->retain_until <= now()->getTimestamp() || $query->whereNull('release_id')->update([
+                    'publisher' => $subject, 'release_id' => $release->id, 'artifact_sha256' => $release->artifactSha256,
+                ]) !== 1) {
+                    throw new LogicException('Could not link the approved report.');
+                }
+            } elseif ($row->release_id !== $release->id || $row->artifact_sha256 !== $release->artifactSha256) {
+                throw new LogicException('Reconcile the existing release.');
+            }
+
+            return $release;
+        }, attempts: 1);
     }
 
     private function transition(
