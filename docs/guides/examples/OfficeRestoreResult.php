@@ -34,10 +34,13 @@ final class OfficeRestoreResult
         }
 
         $current = 'unchecked';
-        if ($head?->ok() === true && is_int($head->json('data.collab_epoch')) && is_string($head->json('data.etag'))) {
+        if ($head?->ok() === true) {
+            $headEpoch = $head->json('data.collab_epoch');
+            $headTag = $head->json('data.etag');
             $current = match (true) {
-                $head->json('data.collab_epoch') !== $epoch => 'generation_changed',
-                $head->json('data.etag') !== $tag => 'changed',
+                !is_int($headEpoch) || !is_string($headTag) || $headTag === '' => 'unchecked',
+                $headEpoch !== $epoch => 'generation_changed',
+                $headTag !== $tag => 'changed',
                 default => 'same',
             };
         }

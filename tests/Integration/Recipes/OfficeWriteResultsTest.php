@@ -110,6 +110,7 @@ it('distinguishes an expired receipt from a stale base or loss of access', funct
 
 it('never promotes an incomplete reply or unavailable head to a verified current write', function (): void {
     $incomplete = new Response(new PsrResponse(200, [], '{"data":{"revision_id":"1"}}'));
+    $emptyTag = new Response(new PsrResponse(200, [], '{"data":{"collab_epoch":1,"etag":""}}'));
     $offline = new Response(new PsrResponse(503));
     $first = $this->postJson($this->restore, [], Docs::ifMatch($this->id) + ['Idempotency-Key' => 'restore-19'])->assertOk();
     $write = officeResponse($first);
@@ -117,6 +118,8 @@ it('never promotes an incomplete reply or unavailable head to a verified current
         ->and(OfficeRestoreResult::observe($offline)['outcome'])->toBe('unknown')
         ->and(OfficeRestoreResult::observe($write, $offline)['current'])->toBe('unchecked')
         ->and(OfficeRestoreResult::observe($write, $incomplete)['current'])->toBe('unchecked')
+        ->and(OfficeRestoreResult::observe($write, $emptyTag))
+        ->toBe(['outcome' => 'confirmed', 'revision' => $first->json('data.revision_id'), 'current' => 'unchecked'])
         ->and(OfficeRestoreResult::observe($write)['current'])->toBe('unchecked');
 });
 
@@ -129,7 +132,7 @@ it('restores an unbound legacy checkpoint as snapshot and fences a pending edit'
     $legacy = DocumentRevision::query()->findOrFail($this->source);
     expect($legacy->syncState)->toBeNull()->and($legacy->write_mode)->toBeNull();
     Docs::put($this->id, Docs::doc('Before restore'), Docs::etag($this->id))->assertOk();
-    // The later working state is in journal mode. Restoring this legacy source must leave it.
+    // Restore must switch the newer journal back to snapshot mode for this unbound source.
     app(VaulterDatabase::class)->write(fn () => Granted::aggregate($this->node)->forceFill(['write_mode' => DocumentWriteMode::Journal])->save());
     $old = Docs::etag($this->id);
     $epoch = Granted::aggregate($this->node)->collab_epoch;
