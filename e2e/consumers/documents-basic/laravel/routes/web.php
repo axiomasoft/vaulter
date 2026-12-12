@@ -5,9 +5,14 @@ declare(strict_types=1);
 use App\Models\Project;
 use App\Models\User;
 use App\Office\OfficeProject;
+use Illuminate\Auth\Middleware\AuthenticateWithBasicAuth;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Vaulter\Drive\Facades\Vaulter;
+
+// Laravel sorts auth:web ahead of unlisted route middleware. Authenticate the test client first.
+app(Kernel::class)->prependToMiddlewarePriority(AuthenticateWithBasicAuth::class);
 
 Route::get('/', function () {
     $path = public_path('app/index.html');
