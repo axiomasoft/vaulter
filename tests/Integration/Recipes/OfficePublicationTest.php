@@ -177,3 +177,39 @@ it('hides the entire approved edition when a required source is revoked', functi
         $this->getJson($url.$suffix)->assertNotFound()->assertDontSee('Published A');
     }
 });
+
+it('stages only the issued report and reauthorizes the audience and workbook after opening it', function (string $change): void {
+    $id = $this->editions->publish(
+        $this->drive, $this->note->id, $this->revision, $this->vault->id, $this->expires,
+        reportRelease: 'report-1',
+    );
+    $workbookAccess = $downloadAccess = true;
+    Gate::define('read-edition-report', static function () use (&$workbookAccess): bool {
+        return $workbookAccess;
+    });
+    Gate::define('download-edition-report', static function () use (&$downloadAccess): bool {
+        return $downloadAccess;
+    });
+    $original = null;
+    $open = function ($publisher, $node, $revision, $release) use ($change, &$original, &$workbookAccess, &$downloadAccess) {
+        expect([$publisher, $node, $revision, $release])->toBe([$this->drive, $this->note->id, $this->revision, 'report-1']);
+        $original = fopen('php://temp', 'w+b');
+        fwrite($original, $change === 'digest' ? '44' : '41');
+        rewind($original);
+        $workbookAccess = $change !== 'source';
+        $downloadAccess = $change !== 'download';
+
+        return ['stream' => $original, 'size' => 2, 'sha256' => hash('sha256', '41')];
+    };
+    $stream = $this->editions->report($this->drive, $this->reader, $id, $open);
+    expect(is_resource($original))->toBeFalse();
+    if ($change === 'none') {
+        try {
+            expect(stream_get_contents($stream))->toBe('41');
+        } finally {
+            fclose($stream);
+        }
+    } else {
+        expect($stream)->toBeNull();
+    }
+})->with(['none', 'digest', 'source', 'download']);

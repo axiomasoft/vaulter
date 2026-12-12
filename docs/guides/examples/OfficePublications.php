@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Office;
 
+use Closure;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Gate;
@@ -100,6 +101,48 @@ final readonly class OfficePublications implements RevisionPruneProtection
     public function attachment(DriveHandle $publisher, Authorizable $viewer, string $id): ?FileStream
     {
         return $this->verified($publisher, $viewer, $id)[1] ?? null;
+    }
+
+    /**
+     * Only the trusted host supplies the Exchange reader. The public route accepts an edition ID alone.
+     *
+     * @param Closure(DriveHandle, string, string, string): array{stream: resource, size: int, sha256: string} $open
+     * @return resource|null Caller closes the staged DOCX. Do not copy private filenames to the response.
+     */
+    public function report(DriveHandle $publisher, Authorizable $viewer, string $id, Closure $open): mixed
+    {
+        $edition = $this->resolve($publisher, $viewer, $id);
+        $row = $edition[0] ?? null;
+        $gate = Gate::forUser($viewer);
+        if ($row?->report_release === null || $gate->denies('download-edition-report', [$row->drive, $id])) {
+            return null;
+        }
+        $source = $copy = null;
+        try {
+            $source = $open($publisher, $row->source, $row->revision, $row->report_release);
+            $copy = OfficeFileDelivery::stage($source['stream'], $source['size'], $source['sha256']);
+            if ($copy === null) {
+                return null;
+            }
+            $current = $this->resolve($publisher, $viewer, $id);
+            if ($current === null || (array) $current[0] !== (array) $row
+                || $gate->denies('download-edition-report', [$row->drive, $id])) {
+                return null;
+            }
+            $verified = $copy;
+            $copy = null;
+
+            return $verified;
+        } catch (VaulterException|LogicException) {
+            return null;
+        } finally {
+            if (is_resource($source['stream'] ?? null)) {
+                fclose($source['stream']);
+            }
+            if (is_resource($copy)) {
+                fclose($copy);
+            }
+        }
     }
 
     /** @return array{array<string, mixed>, ?FileStream}|null */

@@ -179,6 +179,29 @@ final readonly class OfficeReport
         }
     }
 
+    /**
+     * Internal reader for OfficePublications::report, after both audience checks.
+     *
+     * @return array{stream: resource, size: int, sha256: string}
+     */
+    public function openIssued(DriveHandle $publisher, string $node, string $revision, string $releaseId): array
+    {
+        $releases = $this->exchange->releases($publisher);
+        $release = $releases->find($node, $releaseId);
+        $row = $this->desk->forRelease($publisher->snapshot()->id, $node, $release);
+        if ($release->revisionId !== $revision || $release->artifactBytes < 1 || $release->artifactBytes > 67_108_864) {
+            throw new LogicException('Invalid report attachment.');
+        }
+        $this->matchRelease($this->approved($publisher, $node, $row->request_id, $row->digest), $release);
+        $download = $releases->download($node, $releaseId);
+        if ($download->sha256 !== $row->artifact_sha256) {
+            fclose($download->stream);
+            throw new LogicException('Report digest changed.');
+        }
+
+        return ['stream' => $download->stream, 'size' => $release->artifactBytes, 'sha256' => $row->artifact_sha256];
+    }
+
     public function matchRelease(RevisionApprovalData $approval, DocumentReleaseData $release): void
     {
         $expected = $approval->sources[0] ?? null;

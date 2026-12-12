@@ -631,6 +631,7 @@ Laravel gates in the host before enabling the endpoints.
 | `publish-edition` | Publisher, tenant, drive, source, approved revision, private destination and authorized attachment pair. Check any embedded links and media against the audience policy. |
 | `read-edition` | Current viewer, tenant, drive, host edition ID and current audience. A revoked membership must take effect on the next request. |
 | `read-edition-report` | For a report edition, check the exact release, its expiry and the viewer's live workbook access on every channel, including AI. A missing gate denies the report. |
+| `download-edition-report` | Separately authorize the current viewer to download the issued DOCX for this drive and edition. |
 | `withdraw-edition` | Current publisher, tenant, drive and right to withdraw this edition. |
 
 Resolve the publisher from trusted host records in the current tenant. Use a
@@ -691,6 +692,29 @@ $edition = $editions->read($publisher, $request->user(), $id);
 abort_if($edition === null, 404);
 
 return response()->json($edition)->header('Cache-Control', 'private, no-store');
+```
+
+For the DOCX route accept only the opaque edition ID. Supply the trusted
+reader on the server. It uses the approved release and a private publisher
+handle. The viewer needs the audience grant, the live workbook grant and
+the host's explicit permission to download the edition. Both audience and
+source checks run again after staging up to 64 MiB. Keep
+`OfficeReport::openIssued` internal to the host. A direct route to that
+method would bypass the edition gates.
+
+<!-- snippet: host -->
+
+```php
+$stream = $editions->report($publisher, $request->user(), $id, app(OfficeReport::class)->openIssued(...));
+abort_if($stream === null, 404);
+
+return response()->streamDownload(static function () use ($stream) {
+    try {
+        fpassthru($stream);
+    } finally {
+        fclose($stream);
+    }
+}, 'report.docx', ['Cache-Control' => 'private, no-store']);
 ```
 
 Render JSON with the host's read-only schema. Resolve attachments separately
