@@ -21,7 +21,10 @@ final class JsonDocumentContent
         }
 
         if (is_string($raw)) {
-            $trimmed = Str::trim($raw);
+            // Avoid running Laravel's Unicode pattern for every padded ASCII cell.
+            $trimmed = preg_match('/[\x80-\xff]/', $raw) === 0
+                ? trim($raw, " \t\n\r\0\v\f")
+                : Str::trim($raw);
 
             return $input === $trimmed || ($input === null && $trimmed === '');
         }

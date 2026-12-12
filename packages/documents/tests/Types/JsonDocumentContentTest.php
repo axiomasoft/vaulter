@@ -17,7 +17,7 @@ beforeEach(function (): void {
         'name' => '  Budget  ',
         'type' => OpaqueNoteType::KEY,
         'content' => [
-            'cells' => [['v' => ''], ['v' => null], ['v' => " \t "], ['v' => "  North\u{a0}"]],
+            'cells' => [['v' => ''], ['v' => null], ['v' => " \t "], ['v' => "  North\u{a0}"], ['v' => "\f5\v"], ['v' => '0']],
             'resources' => [['data' => '']],
         ],
     ];
