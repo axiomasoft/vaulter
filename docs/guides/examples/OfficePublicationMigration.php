@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('copy', 64)->nullable();
             $table->string('copy_document', 64)->nullable()->index();
             $table->string('copy_revision', 64)->nullable();
+            $table->string('report_release', 64)->nullable();
             $table->string('attachment', 64)->nullable();
             $table->string('attachment_revision', 64)->nullable();
             $table->string('attachment_digest', 64)->nullable();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Office;
 
 use DateTimeImmutable;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\Gate;
 use LogicException;
 use Vaulter\Collaboration\Review\ReviewCheckpoint;
@@ -12,6 +13,7 @@ use Vaulter\Collaboration\Review\ReviewCheckpoints;
 use Vaulter\Collaboration\Review\ReviewTarget;
 use Vaulter\Documents\Data\Snapshots\DocumentRevisionSnapshot;
 use Vaulter\Drive\Contracts\DriveHandle;
+use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\EditorPro\Exchange\Data\CreateReleaseInput;
 use Vaulter\EditorPro\Exchange\Data\DocumentReleaseData;
 use Vaulter\EditorPro\Exchange\ExchangeManager;
@@ -20,6 +22,8 @@ use Vaulter\EditorPro\Review\Data\BindRevisionApprovalInput;
 use Vaulter\EditorPro\Review\Data\RevisionApprovalData;
 use Vaulter\EditorPro\Review\Enums\ApprovalState;
 use Vaulter\EditorPro\Review\ReviewManager;
+use Vaulter\Exceptions\VaulterException;
+use Vaulter\Sheets\Data\WorkbookProblem;
 use Vaulter\Sheets\Operations\DriveWorkbookReviewSource;
 
 /** One signed-off memo with one pinned workbook range. All business decisions belong to the host. */
@@ -113,6 +117,41 @@ final readonly class OfficeReport
         ));
 
         return $approval;
+    }
+
+    /** Additional edition gate. Readers need the workbook grant but never the private working memo. */
+    public function allowsEdition(
+        DriveHandle $publisher,
+        Authorizable $viewer,
+        string $memo,
+        string $revision,
+        string $releaseId,
+    ): bool {
+        try {
+            if ($publisher->actor()->isSystem()) {
+                return false;
+            }
+            $release = $this->exchange->releases($publisher)->find($memo, $releaseId);
+            if ($release->revisionId !== $revision || $release->approvalId === null
+                || $release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())
+                || count($release->sources) !== 1) {
+                return false;
+            }
+            $source = $release->sources[0];
+            $reader = $publisher->actingAs($viewer);
+            $node = $reader->nodes()->find($source->sourceNodeId);
+            if ($node->trashedAt !== null || !($reader->nodes()->abilities($node)->flags[Ability::Download->value] ?? false)) {
+                return false;
+            }
+            $this->recheck($reader, new ApprovalSourceInput(
+                $source->sourceKind, $source->sourceNodeId, $source->sourceRevisionId,
+                $source->sourceSelector, $source->resolvedPayload, $source->valueSha256,
+            ));
+
+            return true;
+        } catch (VaulterException|WorkbookProblem|LogicException) {
+            return false;
+        }
     }
 
     public function matchRelease(RevisionApprovalData $approval, DocumentReleaseData $release): void

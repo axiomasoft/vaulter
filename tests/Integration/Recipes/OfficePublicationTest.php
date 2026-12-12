@@ -157,3 +157,23 @@ it('withholds both channels if edition access ends while preparing the attachmen
     expect($this->editions->{$channel}($this->drive, $this->reader, $id))->toBeNull()
         ->and($calls)->toBe(2);
 })->with(['read', 'attachment']);
+
+it('hides the entire approved edition when a required source is revoked', function (): void {
+    $id = $this->editions->publish(
+        $this->drive, $this->note->id, $this->revision, $this->vault->id, $this->expires,
+        reportRelease: 'report-1',
+    );
+    $url = '/editions/'.$id;
+    $this->getJson($url)->assertNotFound();
+    $allowed = true;
+    Gate::define('read-edition-report', function ($user, $drive, $source, $revision, $release) use (&$allowed): bool {
+        return $allowed && $user->is($this->reader) && $drive === $this->drive->snapshot()->id
+            && $source === $this->note->id && $revision === $this->revision && $release === 'report-1';
+    });
+    $this->getJson($url)->assertOk()->assertSee('Published A');
+    expect(fn () => ($this->publish)())->toThrow(LogicException::class);
+    $allowed = false;
+    foreach (['', '/preview', '/history'] as $suffix) {
+        $this->getJson($url.$suffix)->assertNotFound()->assertDontSee('Published A');
+    }
+});

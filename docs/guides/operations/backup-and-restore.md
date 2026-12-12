@@ -71,7 +71,7 @@ use Vaulter\EditorPro\Exchange\Policies\WorkbookReleaseSources;
 use Vaulter\Sheets\Operations\WorkbookReviewSource;
 
 $this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookReleaseSources(
-    $app->make(WorkbookReviewSource::class), 'https://office.example', '/office/workbooks',
+    $app->make(WorkbookReviewSource::class)->freeze(...), 'https://office.example', '/office/workbooks',
 ));
 ```
 

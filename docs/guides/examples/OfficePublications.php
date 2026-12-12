@@ -30,10 +30,11 @@ final readonly class OfficePublications implements RevisionPruneProtection
         string $privateFolder,
         int $expires,
         ?array $file = null,
+        ?string $reportRelease = null,
     ): string {
         $drive = $publisher->snapshot()->id;
         $actor = $publisher->actor()->authorizable() ?? throw new LogicException('Expected an authenticated publisher.');
-        Gate::forUser($actor)->authorize('publish-edition', [$drive, $source, $revision, $privateFolder, $file]);
+        Gate::forUser($actor)->authorize('publish-edition', [$drive, $source, $revision, $privateFolder, $file, $reportRelease]);
         if ($expires <= now()->getTimestamp()) {
             throw new LogicException('Publication has expired.');
         }
@@ -52,16 +53,16 @@ final readonly class OfficePublications implements RevisionPruneProtection
         }
         $intent = hash('sha256', json_encode([$privateFolder, $expires, $file['node'] ?? null, $file['revision'] ?? null], JSON_THROW_ON_ERROR));
 
-        return $this->database->transaction(static function (Connection $db) use ($docs, $drive, $source, $revision, $selected, $privateFolder, $expires, $file, $intent, $fileDigest): string {
+        return $this->database->transaction(static function (Connection $db) use ($docs, $drive, $source, $revision, $selected, $privateFolder, $expires, $file, $intent, $fileDigest, $reportRelease): string {
             $key = ['drive' => $drive, 'source' => $source, 'revision' => $revision];
             $db->table('office_editions')->insertOrIgnore($key + [
                 'id' => (string) Str::uuid(), 'source_document' => $selected->documentId,
-                'attachment' => $file['node'] ?? null, 'attachment_revision' => $file['revision'] ?? null,
+                'report_release' => $reportRelease, 'attachment' => $file['node'] ?? null, 'attachment_revision' => $file['revision'] ?? null,
                 'attachment_digest' => $fileDigest, 'expires' => $expires, 'digest' => $selected->contentHash, 'intent' => $intent,
             ]);
             $editions = $db->table('office_editions')->where($key);
             $row = (clone $editions)->lockForUpdate()->first();
-            if ($row === null || $row->withdrawn || $row->intent !== $intent || $row->digest !== $selected->contentHash) {
+            if ($row === null || $row->withdrawn || $row->intent !== $intent || $row->report_release !== $reportRelease || $row->digest !== $selected->contentHash) {
                 throw new LogicException('The publication was withdrawn or has a different basis.');
             }
             if ($row->copy === null) {
@@ -152,6 +153,11 @@ final readonly class OfficePublications implements RevisionPruneProtection
             ->where(['drive' => $drive, 'id' => $id, 'withdrawn' => false])
             ->where('expires', '>', now()->getTimestamp())->first();
         if ($row === null || $row->copy_revision === null || $row->copy === null) {
+            return null;
+        }
+        if ($row->report_release !== null && Gate::forUser($viewer)->denies('read-edition-report', [
+            $drive, $row->source, $row->revision, $row->report_release,
+        ])) {
             return null;
         }
         try {

@@ -630,6 +630,7 @@ Laravel gates in the host before enabling the endpoints.
 | --- | --- |
 | `publish-edition` | Publisher, tenant, drive, source, approved revision, private destination and authorized attachment pair. Check any embedded links and media against the audience policy. |
 | `read-edition` | Current viewer, tenant, drive, host edition ID and current audience. A revoked membership must take effect on the next request. |
+| `read-edition-report` | For a report edition, check the exact release, its expiry and the viewer's live workbook access on every channel, including AI. A missing gate denies the report. |
 | `withdraw-edition` | Current publisher, tenant, drive and right to withdraw this edition. |
 
 Resolve the publisher from trusted host records in the current tenant. Use a
@@ -648,6 +649,32 @@ $id = $editions->publish($publisher, $sourceId, $approvedRevisionId, $folderId, 
     'node' => $fileId,
     'revision' => $fileRevisionId,
 ]);
+```
+
+For a workbook-dependent edition resolve the approved report from the host
+decision and pass its ID as `reportRelease:`. The publish gate must require
+this link for every dependent memo and verify the release belongs to that
+decision, memo and revision. Never trust a client-supplied classification.
+An optional file may disappear while an ordinary edition remains readable.
+Losing access to a required workbook instead hides the entire edition.
+
+For the [single-range report example](/guides/operations/backup-and-restore#create-an-approved-report),
+bind `read-edition-report` to the following check. Resolve the publisher again
+in the current tenant. Keep the independent audience gate enabled.
+For an earlier installation add nullable `report_release` before deploying
+and suspend dependent addresses until the host has backfilled the binding.
+
+<!-- snippet: host -->
+
+```php
+use App\Office\OfficeReport;
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('read-edition-report', function ($viewer, $driveId, $memo, $revision, $release) use ($publishers) {
+    $actor = $publishers->forCurrentTenant($driveId);
+
+    return $actor !== null && app(OfficeReport::class)->allowsEdition($actor, $viewer, $memo, $revision, $release);
+});
 ```
 
 Store the opaque ID against the host address. The unique key keeps the
