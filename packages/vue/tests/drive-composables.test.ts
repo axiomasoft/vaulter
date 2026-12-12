@@ -516,9 +516,11 @@ describe('useDocument — overlapping saves', () => {
     vi.useRealTimers()
   })
 
-  it('a failed save does not block the ones queued after it', async () => {
+  it.each(['save', 'flush'] as const)('does not let a queued %s confirm an unseen conflict', async (method) => {
+    const first = deferred<ReturnType<typeof content>>()
+    const stale = problem(412, 'document_state_mismatch')
     const update = vi.fn()
-      .mockRejectedValueOnce(problem(412, 'document_state_mismatch'))
+      .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(content({ v: 'C3' }, '"20.1.3"'))
     const { vm } = mountWith(
       {
@@ -533,14 +535,73 @@ describe('useDocument — overlapping saves', () => {
     )
     await vm.load()
 
+    vm.setContent({ v: 'C2' })
+    const a = vm.save()
+    await nextTick()
     vm.setContent({ v: 'C3' })
-    const a = vm.save().catch((error: unknown) => error)
-    const b = vm.save()
-    await a
-    await b
+    const b = vm[method]()
+    const outcomes = Promise.allSettled([a, b])
+    first.reject(stale)
+    expect(await outcomes).toEqual([
+      { status: 'rejected', reason: stale },
+      { status: 'rejected', reason: stale },
+    ])
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(vm.content.value).toEqual({ v: 'C3' })
+    expect(vm.head.value?.content).toEqual({ v: 'theirs' })
+    expect(vm.conflict.value).toBe(stale)
+    expect(vm.saveState.value).toBe('conflict')
+    expect(vm.lastSavedAt.value).toBeNull()
 
+    // Only a new action after the comparison is available authorizes this overwrite.
+    await vm.save()
     expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' })
     expect(vm.conflict.value).toBeNull()
+  })
+
+  it('blocks saves requested during a conflict refresh and disarms edits made while waiting', async () => {
+    const refresh = deferred<ReturnType<typeof content>>()
+    const refreshing = deferred<void>()
+    const stale = problem(412, 'document_state_mismatch')
+    const update = vi.fn().mockRejectedValueOnce(stale)
+    const read = vi.fn().mockResolvedValueOnce(content({ v: 'original' })).mockImplementationOnce(() => {
+      refreshing.resolve()
+      return refresh.promise
+    })
+    const { vm } = mountWith({ documents: { content: read, update } }, () => useDocument('20'))
+    await vm.load()
+    vm.setContent({ v: 'mine' })
+    const first = vm.save()
+    await refreshing.promise
+    const queued = vm.save()
+    vm.setContent({ v: 'latest' })
+    const outcomes = Promise.allSettled([first, queued])
+    refresh.resolve(content({ v: 'other' }, '"20.1.2"'))
+    expect(await outcomes).toEqual([
+      { status: 'rejected', reason: stale },
+      { status: 'rejected', reason: stale },
+    ])
+    expect(await vm.flush()).toBeNull()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(vm.conflict.value).toBe(stale)
+    expect(vm.content.value).toEqual({ v: 'latest' })
+  })
+
+  it('requires a new decision when an explicit overwrite hits another conflict', async () => {
+    const stale = problem(412, 'document_state_mismatch')
+    // Reusing the same error tests that each conflict is a distinct decision.
+    const update = vi.fn().mockRejectedValue(stale)
+    const read = vi.fn().mockResolvedValueOnce(content({ v: 'original' }))
+      .mockResolvedValueOnce(content({ v: 'other' }, '"20.1.2"'))
+      .mockResolvedValueOnce(content({ v: 'newer' }, '"20.1.3"'))
+    const { vm } = mountWith({ documents: { content: read, update } }, () => useDocument('20'))
+    await vm.load()
+    vm.setContent({ v: 'mine' })
+    await expect(vm.save()).rejects.toBe(stale)
+    await Promise.allSettled([vm.save(), vm.save()])
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(vm.head.value?.content).toEqual({ v: 'newer' })
+    expect(vm.conflict.value).toBe(stale)
   })
 
   it('tracks dirty, lastSavedAt, saveState and disposes pending timers across reactive nodeId switches and unmount', async () => {
