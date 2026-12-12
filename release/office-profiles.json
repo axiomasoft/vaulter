@@ -69,7 +69,7 @@
                 "sheets.reconcile"
             ],
             "document_types": [
-                "axiomasoft/workbook"
+                "vaulter/spreadsheet"
             ],
             "packages": {
                 "php": [

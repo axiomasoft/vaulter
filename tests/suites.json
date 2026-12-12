@@ -2144,6 +2144,7 @@
             "tests/Repo/ConsumerCheckTest.php",
             "tests/Repo/Release/ArchiveCheckTest.php",
             "tests/Repo/Release/BcCheckTest.php",
+            "tests/Repo/Release/OfficeProfilesTest.php",
             "tests/Repo/ReleaseManifestLibTest.php",
             "tests/Repo/TestGroupsTest.php",
             "tests/Repo/TestRunnerTest.php",
