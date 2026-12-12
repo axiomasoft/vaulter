@@ -126,6 +126,23 @@ final readonly class OperationGuard
     }
 
     /**
+     * Return only the sets that passed both current View and the profile policy.
+     * These decisions are valid for this batch, never for a later request.
+     *
+     * @param  iterable<Node>          $nodes
+     * @return array<string, GrantSet>
+     */
+    public function visibleGrants(DriveContext $context, iterable $nodes): array
+    {
+        $visible = [];
+        foreach ($this->decide($context, $nodes) as [$node, $set]) {
+            $visible[Identity::stringify($node->id)] = $set ?? GrantSet::superAllowed();
+        }
+
+        return $visible;
+    }
+
+    /**
      * Visible nodes with whether the actor also holds $ability on each, from the same
      * single batch evaluation. A system actor holds every ability.
      *
