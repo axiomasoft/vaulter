@@ -670,7 +670,12 @@ Render JSON with the host's read-only schema. Resolve attachments separately
 through `attachment($publisher, $viewer, $id)`. A missing stream means 404.
 Use a neutral download name, stream the bytes and close the handle in
 `finally`. This checks the reader's current Download permission on the
-exact file revision. If its retention ends sooner, the attachment becomes
+exact file revision. Include [OfficeFileDelivery](/concepts/events#verified-file-delivery)
+in the host. Both the attachment badge and download verify up to 64 MiB
+before returning, so avoid this call in unbounded listings. For existing
+editions add the nullable `attachment_digest` column first, then backfill
+from each authorized original revision. Missing digests hide attachments.
+If its retention ends sooner, the attachment becomes
 unavailable. The publishing host must arrange matching file retention for
 required exhibits or refuse publication.
 

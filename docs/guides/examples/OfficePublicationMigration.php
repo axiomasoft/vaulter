@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('copy_revision', 64)->nullable();
             $table->string('attachment', 64)->nullable();
             $table->string('attachment_revision', 64)->nullable();
+            $table->string('attachment_digest', 64)->nullable();
             $table->string('digest', 64);
             $table->string('intent', 64);
             $table->bigInteger('expires');

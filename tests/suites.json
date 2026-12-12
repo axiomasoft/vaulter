@@ -336,6 +336,7 @@
             "tests/Integration/Modules/CleanInstallMatrixTest.php",
             "tests/Integration/Modules/ModuleUninstallTest.php",
             "tests/Integration/Operations/OperationRunnerContractTest.php",
+            "tests/Integration/Recipes/OfficeProjectionTest.php",
             "tests/Integration/Recipes/OfficeVisibilityTest.php"
           ]
         },

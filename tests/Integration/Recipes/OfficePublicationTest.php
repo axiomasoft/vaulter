@@ -26,6 +26,7 @@ final class OfficePublicationProvider extends ServiceProvider
     public function register(): void
     {
         require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficePublicationModule.php';
+        require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficeFileDelivery.php';
         require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficePublications.php';
         $this->offerModule(OfficePublicationModule::class);
     }
