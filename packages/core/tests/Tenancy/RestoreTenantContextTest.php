@@ -172,4 +172,6 @@ it('verifies delivery against a live host even outside hydrated middleware', fun
         ->and(fn () => $context->run('7', fn () => null))->toThrow(InvalidArgumentException::class);
     $host->scope = new ScopeRef('global');
     expect($context->matches('0'))->toBeFalse()->and(RestoreTenantContext::current())->toBeNull();
+    $host->scope = null;
+    expect($context->matches('007'))->toBeFalse()->and(RestoreTenantContext::current())->toBeNull();
 });

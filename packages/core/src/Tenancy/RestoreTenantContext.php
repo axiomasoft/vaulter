@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
 use InvalidArgumentException;
 use Packman\Attributes\Api;
+use Packman\Context\Exceptions\ScopeUnavailableException;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Tenancy\HostTenantResolver;
 use Vaulter\Contracts\Tenancy\TenantResolver;
@@ -142,7 +143,11 @@ final readonly class RestoreTenantContext
             return true;
         }
 
-        $active = ($resolver ?? $container->make(TenantResolver::class))->current();
+        try {
+            $active = ($resolver ?? $container->make(TenantResolver::class))->current();
+        } catch (ScopeUnavailableException) {
+            return false;
+        }
 
         return $active !== null && (string) $active === $tenantId;
     }
@@ -168,11 +173,16 @@ final readonly class RestoreTenantContext
         // A host-owned frame must already be restored. Never shadow it with the job payload.
         if ($previousResolver instanceof HostTenantResolver) {
             $active = $previousResolver->current();
+            if ($active === '') {
+                throw new InvalidArgumentException('The active host tenant key cannot be empty.');
+            }
             if ($tenant !== null && $active !== $tenant) {
                 throw new InvalidArgumentException('Work tenant_id does not match the active host scope.');
             }
             if ($active !== null) {
                 Context::add(self::CONTEXT_KEY, $active);
+            } else {
+                Context::forget(self::CONTEXT_KEY);
             }
 
             return $next();
