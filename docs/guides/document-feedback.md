@@ -37,7 +37,8 @@ With a fresh server head and permission to view, edit and download, the default 
 UI lets the user download their local JSON as `draft.json`. A custom `#conflict` slot replaces
 this UI. When `head` is null, keep the draft in memory and disable comparison and overwrite.
 Calling `load()` explicitly discards the draft on a successful read. Never automatically invoke
-`save()` on conflict. A second explicit save uses the refreshed tag. While it runs, display
+`save()` on conflict. A save or flush queued before the conflict became visible rejects
+without writing. Only a new explicit save after review uses the refreshed tag. While it runs, display
 `saving`. If the response is lost or access is denied, the old comparison ends, `head`
 becomes null and the draft stays in the tab. Check current access and read the server
 version separately before replacing a draft. For collaboration, bind to the provided

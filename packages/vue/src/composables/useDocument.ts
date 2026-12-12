@@ -37,7 +37,7 @@ export interface UseDocumentReturn {
   setContent: (content: DocumentBody) => void
   /** Force-flush a pending autosave immediately (null when none is pending). */
   flush: () => Promise<DocumentContent | null>
-  /** Save the current content now (no debounce). */
+  /** Save now. Only a call made after a conflict is reported can overwrite that version. */
   save: () => Promise<DocumentContent>
   exportAs: (format: string, options?: { revision?: string }) => Promise<DocumentExport>
 }
@@ -84,6 +84,7 @@ export function useDocumentSession(
   })
 
   let generation = 0
+  let conflictGeneration = 0
   let timer: ReturnType<typeof setTimeout> | null = null
   // Loads and saves run one at a time. A second save started while the first is in flight must
   // carry the tag the first answered, or it repeats the old one, loses the race with itself (412)
@@ -181,20 +182,21 @@ export function useDocumentSession(
       return
     }
     const armedGen = generation
+    const armedConflict = conflictGeneration
     timer = setTimeout(() => {
       timer = null
       // A failed autosave is surfaced through `error`/`conflict`; do not leave a rejection unhandled.
       void enqueue(async () => {
         // A conflict or failed overwrite may have invalidated the head while queued.
         if (armedGen === generation && canWrite() && !autosavePaused()) {
-          await persist(armedGen)
+          await persist(armedGen, armedConflict)
         }
       }).catch(() => undefined)
     }, debounceMs)
   }
 
   async function flush(): Promise<DocumentContent | null> {
-    if (timer === null) {
+    if (timer === null || autosavePaused()) {
       return null
     }
     clearTimer()
@@ -205,13 +207,19 @@ export function useDocumentSession(
     // An explicit save carries the latest content, so a pending autosave has nothing left to add.
     clearTimer()
     const myGen = generation
+    const knownConflict = conflictGeneration
 
-    return enqueue(() => persist(myGen))
+    return enqueue(() => persist(myGen, knownConflict))
   }
 
-  async function persist(myGen: number): Promise<DocumentContent> {
+  async function persist(myGen: number, knownConflict: number): Promise<DocumentContent> {
     if (myGen !== generation || !canWrite()) {
       throw new Error('[Vaulter] This document is no longer editable.')
+    }
+    // A queued save may use a preceding success's tag, but never a tag read after
+    // a 412 the caller had not seen. Preserve the comparison and the working draft.
+    if (knownConflict !== conflictGeneration) {
+      throw conflict.value ?? new Error('[Vaulter] A conflict superseded this save.')
     }
     const currentId = toValue(nodeId)
 
@@ -263,6 +271,10 @@ export function useDocumentSession(
             }
           }
           if (myGen === generation) {
+            // Edits can also arm a timer during the re-read. Publish the new
+            // generation only now, when callers can actually see the conflict.
+            clearTimer()
+            conflictGeneration += 1
             conflict.value = caught
           }
         } else if (retrying) {
