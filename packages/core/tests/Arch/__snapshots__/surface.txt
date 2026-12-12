@@ -911,6 +911,9 @@ Vaulter\Tenancy\RestoreTenantContext api since 1.0 final readonly class
   public function __construct(?Illuminate\Contracts\Container\Container $container = null)
   public static function current(): ?string
   public function handle(mixed $passable, Closure $next): mixed
+  public function hostResolver(): ?Vaulter\Contracts\Tenancy\HostTenantResolver
+  public function matches(string $tenantId): bool
+  public function run(string $tenantId, Closure $work): mixed
 
 Vaulter\Tenancy\Tenancy api since 1.0 final class
   public static function without(Closure $callback): mixed

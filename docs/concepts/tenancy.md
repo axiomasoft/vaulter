@@ -53,6 +53,13 @@ A conflicting queued key is refused. The resolver stays live inside the handler 
 clears `vaulter.tenant_id` on exit. Only explicit `global` and `system` scopes map to a null tenant.
 An unavailable scope raises `ScopeUnavailableException`.
 
+For synchronous scheduled work, inject `RestoreTenantContext` and call
+`$context->run($tenantId, $callback)`. The callback inherits the same checks as a job.
+On return or exception, the previous Laravel context and resolver are restored.
+`hostResolver()` distinguishes a host-managed central frame from a standalone installation.
+Use `matches($tenantId)` for a read-only delivery check, including a queue failure callback.
+A strict delivery needs a matching live resolver even when Laravel has no hydrated metadata.
+
 ### A note on the `tenant_id` column
 
 The Drive tables (`v_drives`, `v_nodes`, `v_blobs`, `v_files`, …) **always** carry

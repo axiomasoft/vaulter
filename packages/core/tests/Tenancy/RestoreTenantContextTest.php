@@ -132,3 +132,44 @@ it('checks job keys against the live host scope without replacing its resolver',
     expect(fn () => $middleware->handle($job, fn () => null))->toThrow(ScopeUnavailableException::class)
         ->and(RestoreTenantContext::current())->toBeNull();
 });
+
+it('restores nested synchronous scopes on exceptions without consuming hydrated work', function (): void {
+    $context = new RestoreTenantContext;
+    $original = new class implements TenantResolver
+    {
+        public function current(): ?string
+        {
+            return null;
+        }
+    };
+    $this->app->instance(TenantResolver::class, $original);
+    expect(fn () => $context->run('', fn () => null))->toThrow(InvalidArgumentException::class);
+    $context->run('0', function () use ($context): void {
+        $outer = app(TenantResolver::class);
+        expect($outer->current())->toBe('0')->and($context->matches('0'))->toBeTrue();
+        expect(fn () => $context->run('00', fn () => null))->toThrow(InvalidArgumentException::class);
+        expect(fn () => $context->run('0', fn () => throw new RuntimeException('nested')))->toThrow(RuntimeException::class, 'nested');
+        expect(RestoreTenantContext::current())->toBe('0')->and(app(TenantResolver::class))->toBe($outer);
+    });
+    expect(app(TenantResolver::class))->toBe($original)->and(RestoreTenantContext::current())->toBeNull();
+});
+
+it('verifies delivery against a live host even outside hydrated middleware', function (): void {
+    $host = new class implements ContextResolverInterface
+    {
+        public ?ScopeRef $scope = null;
+
+        public function current(): ?ScopeRef
+        {
+            return $this->scope;
+        }
+    };
+    $this->app->instance(TenancyOptions::class, new TenancyOptions(true, PackmanTenantResolver::class));
+    $this->app->instance(TenantResolver::class, new PackmanTenantResolver($host));
+    $context = new RestoreTenantContext;
+    $host->scope = new ScopeRef('007');
+    expect($context->matches('007'))->toBeTrue()->and($context->matches('7'))->toBeFalse()
+        ->and(fn () => $context->run('7', fn () => null))->toThrow(InvalidArgumentException::class);
+    $host->scope = new ScopeRef('global');
+    expect($context->matches('0'))->toBeFalse()->and(RestoreTenantContext::current())->toBeNull();
+});
