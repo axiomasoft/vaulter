@@ -42,7 +42,7 @@ The allowed preparation steps are adding the version, removing source
 repositories and expanding `self.version` to that version. Inside the consumer
 the tool reads Composer 2 installed metadata, the npm lock and the files under
 `vendor` and `node_modules`. Build npm packages in their checkout to compare
-compiled `dist` files too. The metapackage has no installed files.
+compiled `dist` files and runtime `contracts` in both directions. The metapackage has no installed files.
 
 ## Extended profiles
 

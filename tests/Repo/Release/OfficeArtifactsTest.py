@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts/release"))
-from office_artifacts import compare
+from office_artifacts import check_files, compare
 
 
 class OfficeArtifactsTest(unittest.TestCase):
@@ -106,6 +106,23 @@ class OfficeArtifactsTest(unittest.TestCase):
         self.profile["required"].remove(self.dep)
         self.add_php(self.dep, {}, "1.0.2")
         self.assertTrue(any("1.0.2" in e and self.php in e for e in self.check()["errors"]))
+
+    def test_npm_build_must_contain_every_distributed_runtime_file(self):
+        for member in ("dist/index.js", "contracts/command.json"):
+            with self.subTest(member=member):
+                src = self.root / "vaulter" / self.js
+                dest = self.app / "node_modules" / self.js
+                self.write(dest / member, "stale")
+                files = {member: hashlib.sha256((dest / member).read_bytes()).hexdigest()}
+                with self.assertRaisesRegex(ValueError, member):
+                    check_files(src, dest, files, "npm")
+                self.write(src / member, "stale")
+                check_files(src, dest, files, "npm")
+                self.write(src / member, "updated")
+                with self.assertRaisesRegex(ValueError, member):
+                    check_files(src, dest, files, "npm")
+                (src / member).unlink()
+                (dest / member).unlink()
 
     def test_npm_integrity_and_nested_packages(self):
         lock = self.app / "package-lock.json"

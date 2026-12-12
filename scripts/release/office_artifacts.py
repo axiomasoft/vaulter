@@ -93,7 +93,7 @@ def check_files(source, dest, files, kind):
             raise ValueError(f"{path} differs from archive")
     runtime = {
         "php": ("src", "config", "database", "resources", "routes"),
-        "npm": ("dist",),
+        "npm": ("dist", "contracts"),
         "python": ("vaulter_office",),
     }
     for folder in runtime[kind]:
@@ -103,10 +103,9 @@ def check_files(source, dest, files, kind):
                     continue
                 if files.get(path.relative_to(base).as_posix()) != digest(path):
                     raise ValueError(f"{path} differs from archive")
-        if kind != "npm":
-            for member in files:
-                if member.startswith(folder + "/") and not (source / member).is_file():
-                    raise ValueError(f"{source / member} missing from source")
+        for member in files:
+            if member.startswith(folder + "/") and not (source / member).is_file():
+                raise ValueError(f"{source / member} missing from source")
 
 
 def check_ranges(results, catalog, app):
