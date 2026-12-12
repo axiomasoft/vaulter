@@ -39,3 +39,127 @@ Repeat schema diagnosis and the bounded scrub; record checked count, bytes, fail
 ## Rollback
 
 Keep the pre-cutover database/object/key set intact. If validation fails, keep writers stopped and return to that coordinated set under owner authorization. Restoring an older database alone can lose newer writes and break references; do not mix recovery points. See [CAS integrity](./cas-integrity-incident) for damaged objects.
+
+## Office rehearsal on PostgreSQL
+
+The release tools include a laboratory controller in
+`scripts/release/office_recovery.py` and a host verifier in
+`scripts/release/office_replay.php`. Use a trusted, disposable, single-tenant
+application with the default `v_` prefix, one local Media disk, the same
+encryption configuration and the PostgreSQL 18 tools. Run as the database
+owner with a private Unix socket directory (0700), database name
+`office_drill_source` and database comment `vaulter:isolated-office-drill`.
+Keep the source laboratory online for comparison. Block outbound traffic,
+stop all writers, maintenance, Hub and queues together before capture.
+Only the local review consumer will be replayed. A production database,
+S3 bucket or external webhook receiver is outside this rehearsal.
+
+### Create an approved report
+
+Install the regulated profile and repeat with the AI profile. Use
+[the review consumer and migration](/concepts/events#repair-a-review-task-after-missed-delivery),
+copy the OfficeReport class below into the app and register both the host
+projection module and the Editor Pro workbook source resolver. Bind the
+resolver with the actual origin and path used by the document link.
+A report in this example contains one approved workbook range.
+
+<!-- snippet: host -->
+
+```php
+use Vaulter\EditorPro\Contracts\EmbeddedSourceResolver;
+use Vaulter\EditorPro\Exchange\Policies\WorkbookReleaseSources;
+use Vaulter\Sheets\Operations\WorkbookReviewSource;
+
+$this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookReleaseSources(
+    $app->make(WorkbookReviewSource::class), 'https://office.example', '/office/workbooks',
+));
+```
+
+1. Edit and calculate the workbook. Keep its immutable revision and selected
+   row and column IDs. Call `OfficeReport::select` under the author's identity.
+   Embed the pinned semantic link in the memo. For example, the path
+   `/office/workbooks/42/tables/budget?rows=total&cols=amount&sheet=summary&rev=89`
+   belongs to the configured origin. Use actual node and revision IDs.
+2. With two strict clients, capture the committed update ID, digest, generation
+   and sequence as a `ReviewTarget`. Present the memo from
+   `ReviewCheckpoints::prepare` and the selected calculation together. Keep
+   these values and a unique request ID on the server. In the assisted run
+   have a person approve the proposed comment and keep its run receipt.
+   The manual path does not require the AI SDK.
+3. Authorize the stored request, actor, drive, memo, checkpoint, source,
+   reviewer and retention deadline in the `assign-office-report` gate.
+   Pass that exact selection to `OfficeReport::assign`. A status other than
+   `accepted` requires a fresh read and explicit selection. On a lost response
+   look up the Review binding by external request before attempting a new
+   assignment. Use the same assignment ID for that request.
+4. Let the host decision service recheck the signed basis, current reviewer,
+   assignment version and access to both sources under a lock. Project the
+   reassignment and decision with increasing versions via `recordOutcome`.
+   Block direct decision routes outside that service. In `issue-office-report`
+   authorize the publisher against the terminal host decision and snapshot
+   digest. Persist the returned release ID and SHA-256 with that decision.
+   Reconcile an unknown result against that ID and approval before retrying,
+   especially after idempotency expiry or a change of publisher.
+5. Change the working workbook and verify the downloaded DOCX still contains
+   the previous amount and phrase. Revoke a reader's workbook access while
+   preserving Download on the memo. Stage two pending file events for files
+   with active host assignments. Pause the relay before it delivers them.
+
+::: details Bind a Collaboration checkpoint and a Sheets selection to Review
+<<< @/guides/examples/OfficeReport.php
+:::
+
+### Capture and replay
+
+Keep a private `case.json` with the actual owner facts below. Use strings for
+IDs and integer positions. Include no application keys, user content or tokens.
+
+<!-- snippet: data -->
+
+```json
+{
+  "publisher": "1", "revoked_reader": "3", "drive": "5", "memo": "12",
+  "request": "host-request-id", "snapshot_digest": "review-snapshot-sha256",
+  "release": "release-uuid", "artifact_sha256": "docx-sha256",
+  "memo_hash": "reviewed-memo-content-hash",
+  "ack": {"generation": 2, "seq": 17, "update_id": "update-uuid", "sha256": "update-sha256"}
+}
+```
+
+Supply the installation report from the same build. The controller records
+table and sequence fingerprints, the outbox boundary, confirmed operations,
+per-room positions and every Media hash. A change during capture invalidates
+the run. Keep the printed manifest digest independently. Protect the entire
+snapshot like the database. Only a trusted backup may be restored.
+
+<!-- snippet: shell -->
+
+```bash
+python3 scripts/release/office_recovery.py --socket "$socket" capture \
+    --media "$media" --case "$case" --installation "$installation"
+```
+
+Restore with an isolated clone of the same host, matching lockfiles, no
+environment files or cached configuration and the laboratory key provided
+through `OFFICE_DRILL_APP_KEY`. The rehearsal uses a fresh database and a
+private copy of the Media directory. The host must load the same providers
+and the CLI runtime must be on PATH. The optional newer source writes in
+the scenario stay on the original laboratory and outside the restored set.
+
+<!-- snippet: shell -->
+
+```bash
+python3 scripts/release/office_recovery.py --socket "$socket" restore \
+    --point "$snapshot" --sha256 "$recorded_digest" --host "$clean_host"
+```
+
+Inspect `recovery.json` for elapsed time, the restored boundary, later
+operations and receipts now absent on the source. The controller compares
+all rows and Media before replay. It requires the approved revision, ACK,
+source digest, original DOCX bytes and a denial specifically on the workbook.
+It drains the local consumer, redelivers the queued events in reverse, then
+rebuilds the host index on the restored database. A changed receipt, second
+notice or changed owner record fails the run. The controller retains the
+new database and directories for investigation. Keep external delivery
+stopped until later operations and downstream effects are reconciled.
+The rehearsal does not authorize cutover.

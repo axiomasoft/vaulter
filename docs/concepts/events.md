@@ -90,7 +90,7 @@ before notification is bounded by current authorization and the finite cursor ho
 ## Repair a review task after missed delivery
 
 This host owns one assignment per tenant, drive and file. Register the example as a
-durable `OutboxConsumer` with contribution id and key `office.reviews` in the
+durable `OutboxConsumer` with contribution id `office.reviews` in the
 [host module](/concepts/modules). Run the host migration on the Vaulter connection.
 When enrolling a file, insert the authoritative assignment with
 `OfficeProjection::key($tenant, $driveId, $nodeId)`, a typed reviewer identity
@@ -112,6 +112,8 @@ a worker crash after delivery still requires reconciliation. Never use a task ro
 or a notice as authority to disclose the file.
 
 ::: details Host projection and migration
+<<< @/guides/examples/OfficeProjectionModule.php
+
 <<< @/guides/examples/OfficeProjection.php
 
 <<< @/guides/examples/OfficeProjectionMigration.php
