@@ -155,6 +155,43 @@ IDs and integer positions. Include no application keys, user content or tokens.
 }
 ```
 
+For the full AI profile also include an `agent` object in `case.json`.
+Record an actual run and a human-approved `text.add_comment@1` from
+`EstimateComment::prepare` on this memo. Select the same workbook checkpoint
+as Review. Keep the initiator's access to both documents. Preserve the
+host's single-tenant configuration and `ApprovedCommandContextResolver`
+binding in the clean app. It must reconstruct the initiator's ordinary
+current context from the proposal without a delegated run or a provider
+call. Keep tenant IDs and policy settings in the drill host configuration,
+as the controller supplies a minimal process environment.
+
+<!-- snippet: data -->
+
+```json
+{
+  "agent": {
+    "proposal": "approved-proposal-uuid",
+    "command": "accepted-command-id",
+    "receipt": "owner-receipt-id",
+    "comment": "comment-id",
+    "anchor_sha256": "anchor_digest-from-the-comment",
+    "value_sha256": "citation.value_digest-from-the-comment",
+    "current": "failed"
+  }
+}
+```
+
+Record `current` using `office.verify` immediately before capture. The
+example expects `failed` after the price changed again, with an intact
+comment. Use `passed` for an unchanged source. `at_commit` must always
+pass. The comparison can cover different cells from the report total, so
+retain both digests. Restore before the comment proof expires (24 hours
+with the stock owner). A missing or expired proof leaves the assisted
+drill unverified. The controller checks the route, human decision, owner
+receipt, one matching comment, its citation and both verification modes.
+It compares new AI receipts by scope fingerprint. No AI request is sent
+to a model. Omit the entire `agent` object for the manual rehearsal.
+
 Supply the installation report from the same build. The controller records
 table and sequence fingerprints, the outbox boundary, confirmed operations,
 per-room positions and every Media hash. A change during capture invalidates

@@ -114,7 +114,19 @@ class Lab:
                 'pending', (SELECT count(*) FROM v_outbox_deliveries
                     WHERE consumer_id='office.reviews' AND state='pending')
             )""")
-        return json.loads(values)
+        boundary = json.loads(values)
+        boundary["agent"] = []
+        if self.sql(db, "SELECT to_regclass('public.v_ai_owner_routes') IS NOT NULL") == "t":
+            # Keep source, subject and project identifiers out of reconciliation reports.
+            agent = self.sql(db, """
+                SELECT coalesce(json_agg(proof ORDER BY proof), '[]') FROM (
+                    SELECT encode(sha256(convert_to(json_build_array(tenant_id, project_scope,
+                        effective_subject, resource_id, command_id, proposal_id, owner_key, receipt_id,
+                        encode(request_fingerprint, 'hex'))::text, 'UTF8')), 'hex') AS proof
+                    FROM v_ai_owner_routes WHERE receipt_id IS NOT NULL
+                ) routes""")
+            boundary["agent"] = json.loads(agent)
+        return boundary
 
     def capture(self, work, media, case, installation):
         self.require_source()
@@ -127,8 +139,18 @@ class Lab:
         if point["pending"] < 2 or not point["receipts"] or not point["sheets"]:
             raise ValueError("stage a confirmed edit, a Sheets change and two pending office.reviews deliveries")
         before = self.inventory(SOURCE)
-        if report["profile"] == "full-ai-office" and not before.get("v_ai_run_steps", {}).get("rows"):
-            raise ValueError("a full AI drill requires a recorded run")
+        assisted = report["profile"] == "full-ai-office"
+        evidence = read(case).get("agent")
+        if assisted:
+            if not isinstance(evidence, dict) or not point["agent"] or not before.get("v_ai_run_steps", {}).get("rows"):
+                raise ValueError("a full AI drill requires a recorded run and the approved comment receipt")
+            for field in ("proposal", "command", "receipt", "comment", "anchor_sha256", "value_sha256"):
+                if not isinstance(evidence.get(field), str) or not evidence[field]:
+                    raise ValueError(f"missing agent evidence: {field}")
+            if evidence.get("current") not in ("passed", "failed"):
+                raise ValueError("record the current verification before capture")
+        elif evidence is not None:
+            raise ValueError("use the full AI profile for assisted verification")
         objects = media_tree(media)
         subprocess.run(["pg_dump", "-w", "-Fc", "--no-owner", "--no-acl", "-f", work / "db.dump", SOURCE],
                        env=self.env, check=True)
@@ -190,7 +212,7 @@ class Lab:
             self.require_source()
         current = None if offline else self.boundary(SOURCE)
         counts, later, missing = {}, {}, {}
-        for category in ("receipts", "sheets", "commands", "effects"):
+        for category in ("receipts", "sheets", "commands", "effects", "agent"):
             known = {tuple(row) for row in point["boundary"][category]}
             counts[category] = len(known)
             if current is None:

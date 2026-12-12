@@ -8,7 +8,12 @@ use App\Office\OfficeReportDesk;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Vaulter\Ai\Core\Contracts\ApprovedCommandContextResolver;
+use Vaulter\Ai\Core\Contracts\Office;
+use Vaulter\Ai\Core\Data\OfficeRequest;
+use Vaulter\Ai\Core\Enums\OfficeOperation;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Documents\Facades\Documents;
 use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Facades\Vaulter;
@@ -22,6 +27,76 @@ function ensureDrill(bool $condition, string $reason): void
     if (!$condition) {
         throw new RuntimeException($reason);
     }
+}
+
+/** Only the assisted drill loads AI services. Never dispatch a write or replay a prompt. */
+function verifyRecoveredComment(array $case, object $source): array
+{
+    $agent = $case['agent'];
+    $db = app(VaulterDatabase::class)->connection();
+    $route = $db->table('v_ai_owner_routes as r')
+        ->join('v_ai_proposals as p', 'r.proposal_id', '=', 'p.proposal_id')
+        ->where([
+            'r.proposal_id' => $agent['proposal'], 'r.resource_id' => $case['memo'],
+            'r.command_id' => $agent['command'], 'r.receipt_id' => $agent['receipt'],
+            'p.command_name' => 'text.add_comment@1', 'p.approval_mode' => 'human', 'p.decision' => 'approved',
+        ])->whereNotNull('p.approver_subject')->whereNotNull('p.decided_at')->first(['r.*', 'p.policy_revision']);
+    ensureDrill($route !== null, 'No approved route for the recovered comment.');
+    $context = app(ApprovedCommandContextResolver::class)->resolve($route->tenant_id, $route->proposal_id);
+    ensureDrill($context !== null && $context->tenantId === $route->tenant_id
+        && $context->projectScope === $route->project_scope && $context->effectiveSubject === $route->effective_subject
+        && $context->policyRevision === $route->policy_revision && !isset($context->attributes['office_run_id']),
+        'Restore the original host policy and initiator before reconciling.');
+    $office = app(Office::class);
+    $query = static function (OfficeOperation $operation, array $input) use ($office, $context, $case): object {
+        $response = $office->handle($context, new OfficeRequest(1, $operation, (object) [
+            'resource_id' => $case['memo'], ...$input,
+        ]));
+        ensureDrill($response->ok && is_object($response->result), 'AI owner evidence unavailable.');
+
+        return $response->result;
+    };
+    $status = $query(OfficeOperation::Status, ['command_id' => $agent['command']]);
+    ensureDrill($status->state === 'committed' && $status->receipt_id === $agent['receipt']
+        && $status->command_id === $agent['command'], 'Command receipt changed.');
+    foreach (['at_commit' => 'passed', 'current' => $agent['current']] as $mode => $expected) {
+        $proof = $query(OfficeOperation::Verify, ['receipt_id' => $agent['receipt'], 'mode' => $mode]);
+        $checks = array_column($proof->checks, 'actual', 'name');
+        ensureDrill($proof->outcome === $expected && $proof->receipt_id === $agent['receipt']
+            && $proof->marker->generation === $status->marker->generation
+            && $checks['marks'] === [$agent['comment'], $agent['anchor_sha256']],
+            'Comment identity, anchor or verification changed.');
+        if ($mode === 'at_commit') {
+            $accepted = $checks['text_exact'];
+        } else {
+            ensureDrill($checks['text_exact'] === $accepted, 'Recovered comment body differs.');
+        }
+    }
+
+    $viewer = Vaulter::findDriveById($case['drive'])->actingAs($context->actor);
+    $comments = Documents::comments($viewer);
+    $cursor = null;
+    $matches = 0;
+    do {
+        $page = $comments->list($case['memo'], new ListOptions(perPage: 100, cursor: $cursor));
+        foreach ($page->items as $item) {
+            if (($item->anchor['anchor_digest'] ?? null) !== $agent['anchor_sha256'] || $item->body !== $accepted) {
+                continue;
+            }
+            $citation = $item->anchor['citation'] ?? [];
+            ensureDrill($item->id === $agent['comment'] && ($citation['kind'] ?? null) === 'sheet_ref'
+                && ($citation['resource_id'] ?? null) === $source->sourceNodeId
+                && ($citation['revision_id'] ?? null) === $source->sourceRevisionId
+                && ($citation['value_digest'] ?? null) === $agent['value_sha256'],
+                'Comment is detached from the reviewed workbook checkpoint.');
+            $matches++;
+        }
+        $cursor = $page->nextCursor;
+    } while ($cursor !== null);
+    ensureDrill($matches === 1, 'Expected exactly one accepted estimate comment.');
+
+    return ['at_commit' => 'passed', 'current' => $agent['current'],
+        'receipt_sha256' => hash('sha256', $agent['receipt']), 'matching_comments' => $matches];
 }
 
 ensureDrill(PHP_SAPI === 'cli' && $argc === 3 && getenv('APP_ENV') === 'testing'
@@ -158,8 +233,9 @@ $db->transaction(static function () use ($db, $projection): void {
     ensureDrill($expected->isNotEmpty() && $tasks->toJson() === $expected->toJson(), 'Incomplete task rebuild.');
 });
 ensureDrill($effects() === $first, 'Rebuild queued another notice.');
+$agent = isset($case['agent']) ? verifyRecoveredComment($case, $binding->sources[0]) : null;
 file_put_contents($work.'/replay.json', json_encode([
-    'ok' => true, 'redelivered' => count($events), 'tasks' => $db->table('office_tasks')->count(),
+    'ok' => true, 'agent' => $agent, 'redelivered' => count($events), 'tasks' => $db->table('office_tasks')->count(),
     'artifact_sha256' => $sha, 'revoked' => 'source_access_denied', 'approval' => $binding->id,
     'revision' => $binding->revisionId, 'workbook_revision' => $binding->sources[0]->sourceRevisionId,
     'value_sha256' => $binding->sources[0]->valueSha256, 'ack' => $ack,
