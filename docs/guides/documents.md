@@ -600,7 +600,7 @@ The prune **never** deletes:
 
 - a **`keep_forever`** version — these are excluded before the window is counted, so they
   never count against `max` and are never deleted; and
-- the **current head** — always excluded.
+- the **current head** and checkpoints protected by an active `RevisionPruneProtection` contribution.
 
 The newest `max` of the remaining (prunable) rows are kept; everything past that window is
 deleted. `versions.max` falls back to the legacy `max_versions` key if unset. The head is also
@@ -609,6 +609,95 @@ protected by the head foreign key on PostgreSQL/MySQL.
 ::: warning Pruning is permanent
 A pruned checkpoint is hard-deleted. Pin anything you must keep with a named,
 `keep_forever` checkpoint **before** it falls out of the `max` window.
+:::
+
+## Publish one checkpoint to a reader {#reader-edition}
+
+A reader can receive a host edition without gaining access to the working tree.
+The example supports rich text and one optional file revision. It uses
+`copyFromRevision` even if the working state has already changed. Ordinary
+node copy would carry the latest working text. Use a private destination
+in the same drive, accessible only to the publisher. Keep that folder out of
+public listings, share links and draft search.
+
+Copy the classes to `app/Office` and install the migration on the Vaulter
+connection. Register the module from a host provider using `OffersModules`
+and `$this->offerModule(OfficePublicationModule::class)` in `register()`.
+Keep the module active on workers that prune revisions. Configure these
+Laravel gates in the host before enabling the endpoints.
+
+| Gate | Checks on each call |
+| --- | --- |
+| `publish-edition` | Publisher, tenant, drive, source, approved revision, private destination and authorized attachment pair. Check any embedded links and media against the audience policy. |
+| `read-edition` | Current viewer, tenant, drive, host edition ID and current audience. A revoked membership must take effect on the next request. |
+| `withdraw-edition` | Current publisher, tenant, drive and right to withdraw this edition. |
+
+Resolve the publisher from trusted host records in the current tenant. Use a
+fresh acting user handle for this drive on every request. Never pass a system
+handle or a client-selected identity. Keep both source and copy private.
+Use a stable absolute Unix timestamp for retries. A different expiry or file
+for the same revision requires a new release decision.
+
+<!-- snippet: host -->
+
+```php
+use App\Office\OfficePublications;
+
+$editions = app(OfficePublications::class);
+$id = $editions->publish($publisher, $sourceId, $approvedRevisionId, $folderId, $until, [
+    'node' => $fileId,
+    'revision' => $fileRevisionId,
+]);
+```
+
+Store the opaque ID against the host address. The unique key keeps the
+drive, original node and revision together. Only the publisher should have
+a link back to that original. For the address, preview and every entry of
+the host's publication history, use the same authorized read. List only
+successful results, then count them. Never expose the working timeline,
+private folder, original title or revision metadata through the reader URL.
+
+<!-- snippet: host -->
+
+```php
+$edition = $editions->read($publisher, $request->user(), $id);
+abort_if($edition === null, 404);
+
+return response()->json($edition)->header('Cache-Control', 'private, no-store');
+```
+
+Render JSON with the host's read-only schema. Resolve attachments separately
+through `attachment($publisher, $viewer, $id)`. A missing stream means 404.
+Use a neutral download name, stream the bytes and close the handle in
+`finally`. This checks the reader's current Download permission on the
+exact file revision. If its retention ends sooner, the attachment becomes
+unavailable. The publishing host must arrange matching file retention for
+required exhibits or refuse publication.
+
+Trashing the original suspends every reader path. Restoration permits a
+fresh read only after rechecking the audience, original and copy. A purge
+makes the edition unavailable even if the copy survives. Call
+`withdraw($publisher, $id)` to stop reader access independently of storage.
+Withdrawal is terminal for this address. Neither a retry nor restoration
+reactivates a withdrawn edition.
+
+The host contributes a `RevisionPruneProtection` for both checkpoints until
+the exclusive expiry. It leaves all independent holds and `keep_forever`
+flags intact. At expiry the normal pruning window applies again. The copy
+itself remains private until the host reconciles all retention reasons and
+removes it under its own policy. Disable the routes first on rollback.
+Preserve the mapping and protection module until all obligations end.
+
+::: details Host migration
+<<< @/guides/examples/OfficePublicationMigration.php
+:::
+
+::: details Publication module
+<<< @/guides/examples/OfficePublicationModule.php
+:::
+
+::: details Publication service
+<<< @/guides/examples/OfficePublications.php
 :::
 
 ## Copying and deleting

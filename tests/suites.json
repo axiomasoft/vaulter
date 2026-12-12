@@ -297,6 +297,24 @@
           ]
         },
         {
+          "key": "DatabaseMigrations+OfficePublicationCase",
+          "fingerprint": "9bf90baf1f3b",
+          "lifecycle": "migrations",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql",
+            "mysql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "tests/Integration/Recipes/OfficePublicationTest.php"
+          ]
+        },
+        {
           "key": "DatabaseMigrations+TestCase",
           "fingerprint": "c83ff6c62f49",
           "lifecycle": "migrations",
