@@ -92,7 +92,9 @@ if ($host->status('documents.rich_text') === 'ready') {
 }
 ```
 
-The example targets `documents.content.update`. It suppresses snapshot writes for a journal document,
+The example checks `documents.documents.update_content` in `vaulter:operations`. The corresponding
+HTTP route is `vaulter.v1.documents.content.update`, listed under the suffix `documents.content.update`.
+The example suppresses snapshot writes for a journal document,
 a historical or degraded snapshot, an unknown type or a changed head. On a head mismatch read again.
 Keep an unsupported workbook as opaque content with the unsupported viewer. Never submit that payload
 through the text editor. Sheets registers `vaulter/spreadsheet` and uses workbook commands.
