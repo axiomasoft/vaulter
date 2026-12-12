@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Office\OfficeVisibleCards;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Vaulter\Contracts\Tenancy\TenantResolver;
+use Vaulter\Drive\Access\AccessInvalidation;
+use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Data\Access\GrantInput;
+use Vaulter\Drive\Data\DriveRef;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Testing\Http\V1;
 use Vaulter\Integration\Tests\TestCase;
@@ -30,8 +34,26 @@ beforeEach(function (): void {
 
 afterEach(fn () => MutableTenantResolver::clearFixtureStamps());
 
-it('withdraws a team member between pages without affecting an identically named project', function (): void {
-    $makeProject = function (string $tenant): array {
+it('withdraws access between pages without affecting an identically named project', function (bool $viaTeam): void {
+    $driver = new class extends DatabasePermissionDriver
+    {
+        /** @var list<string> */
+        public array $members = ['2', '3'];
+
+        public function subjectsFor(Authorizable $actor): array
+        {
+            $subjects = parent::subjectsFor($actor);
+            if (isset($subjects[0]) && in_array((string) $subjects[0]->id, $this->members, true)) {
+                $subjects[] = new Subject(type: 'team', id: 9);
+            }
+
+            return $subjects;
+        }
+    };
+    if ($viaTeam) {
+        app()->instance(DatabasePermissionDriver::class, $driver);
+    }
+    $makeProject = function (string $tenant) use ($viaTeam): array {
         $this->tenants->tenant = $tenant;
         $drive = V1::drive();
         $project = V1::folder($drive, 'Quarter');
@@ -40,7 +62,10 @@ it('withdraws a team member between pages without affecting an identically named
         foreach (['01-open', '02-forecast', '03-open'] as $name) {
             $file = V1::file($drive, $name.'.txt', 'Internal notes for '.$name, parent: $project->id);
             $files[] = $file->id;
-            $grants[] = $drive->access()->grant($file, new GrantInput($this->subject, RoleRegistry::READER));
+            $subject = $viaTeam && $tenant === 'A' && $name === '02-forecast'
+                ? new Subject(type: 'team', id: 9)
+                : $this->subject;
+            $grants[] = $drive->access()->grant($file, new GrantInput($subject, RoleRegistry::READER));
         }
 
         return [$drive, $project, $files, $grants];
@@ -56,7 +81,14 @@ it('withdraws a team member between pages without affecting an identically named
     $cursor = $first->json('meta.next_cursor');
     expect($cursor)->toBeString();
 
-    $drive->access()->revoke($files[1], $grants[1]->id);
+    if ($viaTeam) {
+        $feed = $this->getJson($base.'/changes/start')->assertOk()->json('data.cursor');
+        $driver->members = ['3'];
+        app(AccessInvalidation::class)->changed(DriveRef::of($drive), 'host-role');
+        $this->getJson($base.'/changes?cursor='.urlencode($feed))->assertGone()->assertDontSee('forecast');
+    } else {
+        $drive->access()->revoke($files[1], $grants[1]->id);
+    }
     $this->getJson($url.'&cursor='.urlencode($cursor))->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $files[2])->assertJsonMissingPath('meta.total')->assertDontSee('forecast');
     $this->getJson($base.'/search?q=forecast')->assertOk()->assertJsonPath('data', [])->assertJsonMissingPath('meta.total');
@@ -66,11 +98,16 @@ it('withdraws a team member between pages without affecting an identically named
         $this->getJson(V1::url($path))->assertNotFound()->assertDontSee('forecast');
     }
 
+    if ($viaTeam) {
+        $this->actingAs(V1::user(3));
+        $this->getJson(V1::url('nodes/'.$files[1]))->assertOk()->assertJsonPath('data.name', '02-forecast.txt');
+        $this->actingAs($this->reader);
+    }
     $this->tenants->tenant = 'B';
     $this->getJson(V1::url('drives/'.$other->snapshot()->id.'/nodes?parent='.$otherProject->id))
         ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('data.1.id', $otherFiles[1]);
     $this->getJson(V1::url('nodes/'.$otherFiles[1]))->assertOk()->assertJsonPath('data.name', '02-forecast.txt');
-});
+})->with(['individual grant' => false, 'host team membership' => true]);
 
 it('censors host cards, links and counts when any linked material becomes unavailable', function (): void {
     require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficeVisibleCards.php';

@@ -362,12 +362,20 @@ partial page nor a cursor from another viewer. Use this full listing during
 recovery. Normal synchronization continues from the committed cursor.
 
 For source, assignment and attachment cards, authorize the host records first.
-[OfficeVisibleCards](examples/OfficeVisibleCards.php) batches the
+`OfficeVisibleCards` batches the
 metadata check for one drive. Pass every required node, including each companion.
 Render links only after filtering and use the visible page count. Recheck the
 corresponding owner's policy for opening, downloading or quoting content.
 A metadata grant alone cannot authorize an excerpt. Never cache the returned
 cards across viewers or permission changes.
+
+<<< @/guides/examples/OfficeVisibleCards.php
+
+When membership changes outside Drive, refresh the subjects returned by
+your permission driver. After the host transaction commits, call
+`app(\Vaulter\Drive\Access\AccessInvalidation::class)->changed($driveRef, 'host-role')` for the affected drive (or all drives if
+necessary). Existing change cursors expire so readers rebuild the tree
+under the new permissions. The team's grant stays in place for other members.
 
 ## See also
 
