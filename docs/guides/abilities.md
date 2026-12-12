@@ -78,6 +78,7 @@ $host = new OfficeCapabilities(
     array_column($report['operations'], 'module', 'operation'),
 );
 
+$actions = [];
 if ($host->status('documents.rich_text') === 'ready') {
     $documents = Documents::in($drive);
     $snapshot = $documents->content($node);
@@ -107,6 +108,23 @@ through the text editor. Sheets registers `vaulter/spreadsheet` and uses workboo
 Do not reuse one edit check for every action. For example, a comment can be allowed on a document
 whose text the actor cannot change. A release must check each source separately. The host can revert to
 its previous catalogue without changing persisted data.
+
+### Verify the catalogue
+
+Run the base checks with the Vaulter development dependencies. The second command additionally
+requires trusted sibling checkouts of `vaulter-collaboration`, `vaulter-sheets` and `vaulter-editor-pro`.
+
+```bash
+scripts/t sqlite -p integration tests/Integration/Recipes/OfficeCapabilitiesTest.php --no-skips
+php scripts/ci/check-office-extensions.php
+```
+
+The second command boots the four extension modules enabled, disabled and enabled again. It checks
+their command owners, Sheets routes and document types against `release/office-profiles.json`.
+Supply the path to another profile file as the sole argument to test a candidate. Missing providers
+or mismatches produce a non-zero exit. The JSON result includes module fingerprints and active
+operation counts for all three boots. This source check leaves external runtime and AI adapters
+absent and runs no migrations. Qualify actual services separately.
 
 ### Example host catalogue
 
