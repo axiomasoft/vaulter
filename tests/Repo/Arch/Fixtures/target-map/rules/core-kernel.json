@@ -895,6 +895,22 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Observability\\OtlpSpanEncoder",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: Наблюдаемость — OTLP span protobuf encoder extracted from OtlpOpenTelemetryTraceRecorder (V07)"
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Observability\\ProtobufFields",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: Наблюдаемость — protobuf wire-format field encoder extracted from OtlpOpenTelemetryTraceRecorder (V07)"
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Observability\\TracingAttributes",
             "owner": "core",
             "action": "keep",
