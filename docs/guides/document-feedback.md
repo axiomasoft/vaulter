@@ -61,6 +61,8 @@ editor for rich documents.
 From the repository root with the workspace dependencies installed, run the following in a shell.
 The temporary Playwright installation is separate from the published Vue package.
 
+<!-- snippet: shell -->
+
 ```bash
 npm run build --workspace @vaulter/vue
 tools=$(mktemp -d)

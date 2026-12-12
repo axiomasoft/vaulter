@@ -64,17 +64,8 @@ projection module and the Editor Pro workbook source resolver. Bind the
 resolver with the actual origin and path used by the document link.
 A report in this example contains one approved workbook range.
 
-<!-- snippet: host -->
-
-```php
-use Vaulter\EditorPro\Contracts\EmbeddedSourceResolver;
-use Vaulter\EditorPro\Exchange\Policies\WorkbookReleaseSources;
-use Vaulter\Sheets\Operations\WorkbookReviewSource;
-
-$this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookReleaseSources(
-    $app->make(WorkbookReviewSource::class)->freeze(...), 'https://office.example', '/office/workbooks',
-));
-```
+The resolver binding lives in the Editor Pro guide, where it is checked against
+the Exchange classes: [Release a workbook value](https://github.com/axiomasoft/vaulter-editor-pro/blob/main/docs/guides/workflow-approvals.md#release-a-workbook-value).
 
 1. Edit and calculate the workbook. Keep its immutable revision and selected
    row and column IDs. Call `OfficeReport::select` under the author's identity.
