@@ -137,6 +137,10 @@ final readonly class OfficeReportDesk
 
     public function issued(DocumentReleaseData $release): void
     {
+        if ($release->recipientSubject !== null || $release->format->value !== 'docx' || $release->approvalId === null
+            || $release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())) {
+            throw new LogicException('Expected an active approved report.');
+        }
         $rows = $this->requests()->where([
             'approval' => $release->approvalId, 'state' => ApprovalState::Approved->value,
             'publisher' => $release->createdBySubject, 'revision' => $release->revisionId,
