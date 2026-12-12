@@ -187,6 +187,74 @@ await refresh()
 and the node listing, with row actions wired to the API. It emits `open-node` for non-folder
 nodes so your app decides how to open them.
 
+## Open a project with a memo and an optional estimate {#office-project}
+
+This host recipe uses Drive, Documents and the project's default drive. Sheets is optional.
+Copy the class below to `app/Office/OfficeProject.php` and the migration to a timestamped
+file in `database/migrations`. Run the migration on the Vaulter connection.
+
+When your application creates a project, call `app(OfficeProject::class)->register($project, $owner)`
+once in trusted code. This handles the root grant in step 1 and reserves a row for each material.
+The drive identifies the project and its profile. The primary key adds the purpose, so renaming
+a node or changing a template cannot create a second binding. Never run registration from the
+open route. The owner and invited reviewer come from trusted project records.
+
+On a signed-in **POST** to open the project, check current membership first. For example, a host
+can let the owner create missing materials and give a reviewer comment access only to the memo.
+
+<!-- snippet: host -->
+
+```php
+use App\Office\OfficeProject;
+use Illuminate\Support\Facades\Gate;
+use Vaulter\Documents\Facades\Documents;
+
+Gate::authorize('view', $project);
+$actor = request()->user();
+$materials = app(OfficeProject::class)->open(
+    project: $project,
+    actor: $actor,
+    templateVersion: '2026-04',
+    memo: ['type' => 'doc', 'content' => [['type' => 'paragraph']]],
+    estimate: static fn (): array => Documents::types()->get('vaulter/spreadsheet')->defaultContent()->toArray(),
+    reviewer: $project->reviewer,
+    createMissing: $actor->is($project->owner),
+);
+```
+
+The example calls the estimate factory only when the spreadsheet type is registered and
+creation is allowed. Omit `estimate` for documents alone. Use a local, repeatable factory
+because a transaction may retry. A host with its own estimate document type can pass that
+registered key to the constructor. Call `open` **outside any surrounding transaction**.
+Each material locks its own row and commits its node, first grant if requested, and template
+version together. The memo survives an estimate failure.
+
+| Result for each of `memo` and `estimate` | What the host shows |
+| --- | --- |
+| `ready` | Open `node` and display the stored `template`. A memo created with v1 can sit next to an estimate added on retry with v2. |
+| `pending` | Creation is off for this request. A reviewer who arrived first can refresh after the owner creates the memo. |
+| `optional` | The estimate factory or spreadsheet type is absent. The memo still works. |
+| `unavailable` | Hide the link. Verify access or restore the linked item from trash. |
+| `failed` | Check the reported error. Fix the cause and repeat the POST. Keep the existing binding for repair. |
+
+On every open the service reads existing nodes as the current user. It never writes template
+content over a linked node or repeats its invitation. Use [grants](/guides/grants) for subsequent
+membership changes. To turn off automatic creation, set `createMissing: false` for everyone
+and retain the mapping table and existing nodes.
+
+For an invited reviewer, mount `VaulterSharedWithMe` and handle `open-node` with
+`VaulterViewer` and your document viewer. **Tab** to the list and press **Enter** on the
+memo. After commenting, return to **Shared with me**. This path uses `GET /api/vaulter/v1/shared`
+and works without access to the project root. See [the Vue guide](/guides/vue).
+
+::: details Host migration
+<<< ../guides/examples/OfficeProjectMigration.php
+:::
+
+::: details Project service
+<<< ../guides/examples/OfficeProject.php
+:::
+
 ## Done — where next?
 
 - [**Files & folders**](/concepts/nodes-and-revisions) — the full CRUD surface, REST and Vue.

@@ -424,6 +424,24 @@
           ]
         },
         {
+          "key": "DatabaseMigrations+OperationsTestCase",
+          "fingerprint": "6a4c8e099d78",
+          "lifecycle": "migrations",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql",
+            "mysql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "tests/Integration/Recipes/OfficeProjectTest.php"
+          ]
+        },
+        {
           "key": "OperationsTestCase+RefreshDatabase",
           "fingerprint": "f5033cd4a41c",
           "lifecycle": "refresh",
