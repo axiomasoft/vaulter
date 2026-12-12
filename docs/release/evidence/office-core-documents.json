@@ -1,0 +1,49 @@
+{
+  "profile": "core-documents",
+  "errors": [],
+  "packages": {
+    "@vaulter/vue": {
+      "version": "1.0.0",
+      "archive": "vaulter-vue-1.0.0.tgz",
+      "sha256": "120438ea0172a03e32509c1d2b7c6bbf79ca95bd4fe86430a08bc6508fb3c0b0"
+    },
+    "axiomasoft/vaulter": {
+      "version": "1.0.0",
+      "archive": "axiomasoft-vaulter-1.0.0.zip",
+      "sha256": "25212666f8651e18cb56403bd39061d26ab1b4ca65226272e7843535579a63ae"
+    },
+    "axiomasoft/vaulter-core": {
+      "version": "1.0.0",
+      "archive": "axiomasoft-vaulter-core-1.0.0.zip",
+      "sha256": "e41589fbe2c82bd64592dd6aeeec478372285ed91ef982854de7a6920689b146"
+    },
+    "axiomasoft/vaulter-documents": {
+      "version": "1.0.0",
+      "archive": "axiomasoft-vaulter-documents-1.0.0.zip",
+      "sha256": "8a3e22e769be0259f019a14389b0e0f61309697367c7af703ca884a3c27f076d"
+    },
+    "axiomasoft/vaulter-drive": {
+      "version": "1.0.0",
+      "archive": "axiomasoft-vaulter-drive-1.0.0.zip",
+      "sha256": "742b1f160de36aac7e2ad11435a8912e635e45e3232d6c3eff902350dbb1b2e1"
+    },
+    "axiomasoft/vaulter-media": {
+      "version": "1.0.0",
+      "archive": "axiomasoft-vaulter-media-1.0.0.zip",
+      "sha256": "1a237874dd806d794ee22f7fedbd9e477e8232ad5836730e409d9f1d4d2d816b"
+    }
+  },
+  "revisions": {
+    "vaulter": "389e1cf753662cae22f4ff310f5029b54d472400",
+    "vaulter-collaboration": "0c607664ae71090956c08f40263d61fff10de68e",
+    "vaulter-sheets": "cefcbde685a80a7f28c0057e4f75f79560dd21f5",
+    "vaulter-editor-pro": "aa130e7a1766bcce08cd8d9ecb7c9bf869c0174e",
+    "vaulter-ai": "528bd1ece4763d6ef71e6a27eef22c1ad1b3b8d7"
+  },
+  "dirty": [],
+  "locks": {
+    "composer.lock": "7d471e85882abbba3a3a65ca72cbd28a0537885c2aaf88affba691a30bf25130",
+    "package-lock.json": "4b446c1a591a9d55aae02da1d4c72140eeb2e93cb26250e89989a53d7936f762"
+  },
+  "ok": true
+}
