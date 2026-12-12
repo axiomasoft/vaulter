@@ -161,8 +161,9 @@ php artisan key:generate
 php artisan package:discover
 mkdir -p app/Office
 cp "$here/laravel/Project.php" app/Models/Project.php
-git -C "$src" show "$vaulter_ref:docs/guides/examples/OfficeProject.php" > app/Office/OfficeProject.php
-git -C "$src" show "$vaulter_ref:docs/guides/examples/OfficeProjectMigration.php" > database/migrations/2026_01_01_000000_create_office_project_materials.php
+# The host stays current even when the candidate package predates the project example.
+cp "$src/docs/guides/examples/OfficeProject.php" app/Office/OfficeProject.php
+cp "$src/docs/guides/examples/OfficeProjectMigration.php" database/migrations/2026_01_01_000000_create_office_project_materials.php
 php artisan migrate --force --no-interaction
 php artisan vaulter:install --migrate --no-interaction
 sed -i "s/'auth:sanctum'/'auth:web'/" config/vaulter.php
