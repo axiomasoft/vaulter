@@ -143,14 +143,17 @@ def composer_packages(path):
 def check_composer(app, path, metadata, package, locked):
     index = app / "vendor/composer/installed.json"
     dist = package.get("dist")
-    if package.get("version") != metadata["version"] or not isinstance(dist, dict) or dist.get("type") != "zip":
+    meta = metadata.get("type") == "metapackage"
+    if package.get("version") != metadata["version"] or package.get("type", "library") != metadata.get("type", "library"):
+        raise ValueError(f"{index} has a different package type or version for {metadata['name']}")
+    if not (meta and dist is None) and (not isinstance(dist, dict) or dist.get("type") != "zip"):
         raise ValueError(f"{index} requires ZIP version {metadata['version']}")
     if package.get("require", {}) != metadata.get("require", {}):
         raise ValueError(f"dependency drift in {index}")
     expected_path = None if metadata.get("type") == "metapackage" else "../" + metadata["name"]
     if package.get("install-path") != expected_path:
         raise ValueError(f"unexpected install-path in {index}")
-    if dist.get("shasum"):
+    if dist and dist.get("shasum"):
         # Composer artifact repositories record a SHA-1 checksum in addition to our SHA-256.
         with path.open("rb") as stream:
             checksum = hashlib.file_digest(stream, "sha1").hexdigest()

@@ -64,3 +64,43 @@ clean checkouts for a release. Continue to run the archive checks, clean-host
 migrations, doctor, client import and application tests separately. To roll back
 this additional gate, leave the comparison in report-only mode and retain the
 existing manifest and distribution checks.
+
+## Repeat installation from each channel
+
+Use `scripts/release/office_install.py` from clean sibling checkouts with Python
+3.12+, PHP, Composer, npm and, for full Office, Docker and pip. Provide the
+reviewed, versioned distributions described above including the metapackage,
+a single ZIP for each PHP package, and source builds of any non-registry
+dependencies such as Packman. Only use trusted candidates. Laravel discovery
+and migrations execute their code. Use disposable package-manager accounts
+and a private temporary directory. No existing Laravel directory is used.
+
+<!-- snippet: shell -->
+
+```bash
+for channel in source-consumer customer-dist; do
+    python3 scripts/release/office_install.py --archives "$dist" --channel "$channel" \
+        --profile core-documents
+    python3 scripts/release/office_install.py --archives "$dist" --channel "$channel" \
+        --profile full-ai-office --executor axiomasoft/vaulter-ai-laravel-ai
+done
+```
+
+Source mode installs the built ZIPs, npm archives and wheel, and inspects
+locally staged images by digest. Customer mode uses the distributions only
+as expected versions and fingerprints. It resolves packages through registries,
+rejects local lock URLs and npm links, pulls the pinned images and inspects their
+repository digests. A registry may omit the distribution for a Composer
+metapackage, which carries requirements only. For a private registry pass
+`--composer-registry` with its HTTPS index and configure package-manager
+authentication outside this checkout. Keep npm scoped registry configuration
+in the user configuration and pip index configuration in its config file.
+Use the same executor and policy for both runs.
+
+Each invocation prints the path to `installation.json`. It includes the
+channel, source commits, package and lock hashes, doctor summary and failing
+stage. Keep the adjacent doctor JSON and lock files privately. A missing
+registry, candidate or image leaves the channel unverified. A source success
+does not qualify customer distribution. The SQLite web-auth skeleton checks
+installation only. Qualify runtime services and PostgreSQL recovery separately.
+The script leaves the fresh directory for inspection and never deploys it.
