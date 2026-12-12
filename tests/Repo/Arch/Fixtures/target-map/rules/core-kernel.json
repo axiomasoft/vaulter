@@ -2085,6 +2085,22 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Contracts\\Tenancy\\HostTenantResolver",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Optional read-only tenant authority for host-managed execution frames."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Tenancy\\PackmanTenantResolver",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Optional host scope adapter for the core tenant resolver."
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Tenancy\\RestoreTenantContext",
             "owner": "core",
             "action": "keep",

@@ -35,6 +35,31 @@ hard-coding one.
 - `tenancy.enabled` — the global flag, read by `TenancyConfig::enabled()`.
 - The column is always `tenant_id` (`TenancyConfig::COLUMN`).
 
+### Using the active Packman scope
+
+Set `vaulter.tenancy.resolver` to `Vaulter\Tenancy\PackmanTenantResolver::class` and bind
+`Packman\Context\Contracts\ContextResolverInterface` in the host. For Axiomasoft Tenant,
+`new RuntimeScopeResolver($runtime, namespace: 'org')` exposes the local identifier for
+the `org` namespace. Use this form when your column stores that identifier directly.
+Match the configured host key type, including UUID or ULID sentinel conventions.
+
+Hosts with another tenancy library can implement `Vaulter\Contracts\Tenancy\HostTenantResolver`
+directly. It extends `TenantResolver` with a stable string key. Vaulter checks queued keys against
+this resolver and leaves the binding in place. Existing `TenantResolver` implementations keep
+their previous job restoration behavior.
+
+Initialize the host frame before `vaulter.tenant` middleware and restore it before each queued job.
+A conflicting queued key is refused. The resolver stays live inside the handler and the middleware
+clears `vaulter.tenant_id` on exit. Only explicit `global` and `system` scopes map to a null tenant.
+An unavailable scope raises `ScopeUnavailableException`.
+
+For synchronous scheduled work, inject `RestoreTenantContext` and call
+`$context->run($tenantId, $callback)`. The callback inherits the same checks as a job.
+On return or exception, the previous Laravel context and resolver are restored.
+`hostResolver()` distinguishes a host-managed central frame from a standalone installation.
+Use `matches($tenantId)` for a read-only delivery check, including a queue failure callback.
+A strict delivery needs a matching live resolver even when Laravel has no hydrated metadata.
+
 ### A note on the `tenant_id` column
 
 The Drive tables (`v_drives`, `v_nodes`, `v_blobs`, `v_files`, …) **always** carry
