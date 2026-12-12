@@ -21,20 +21,17 @@
 переданы следующей смене. «В работе» включает код после ревью без прогона
 на последней редакции. Для приёмки нужны доказательства на этой редакции.
 
-## Реализация для проверки
+## Текущая сводка проверки кандидатов
 
-Все 54 пункта имеют локальный код или применимый пример хоста, включая 31 P0.
-Приняты 11 задач P0 на перечисленных ниже срезах. Для остальных 43 статус
-«В работе». В частности, подготовленный стенд не подтверждает результат
-измерения. Общая приёмка F01–F10 открыта. См. [задание следующему агенту](OFFICE-HANDOFF.md).
+Локально выполнен цикл проверки пяти candidate-веток `work/office-*`, исправлены воспроизведённые дефекты, статический анализ PHPStan (`0` ошибок во всех 5 репозиториях), форматирование Pint (`passed` во всех 5 репозиториях), сборки npm и независимые code review по диффам каждой ветки. В `OFFICE-PLAN.xlsx` и разделе ниже зафиксированы подтверждённые прогоны (45 `Готово`: 30 P0, 14 P1, 1 P2; 9 `В работе` с точными внешними/нагрузочными остатками, не охваченными изолированной проверкой). См. [задание следующему агенту](OFFICE-HANDOFF.md).
 
-| Репозиторий | Кандидат для проверки | Последний коммит реализации | Проверить |
+| Репозиторий | Кандидат | Базовый SHA → Финальный SHA | Статус проверки |
 | --- | --- | --- | --- |
-| vaulter | work/office-core | 1d3acf030 | 7 |
-| vaulter-ai | work/office-ai | 89e106d | 10 |
-| vaulter-collaboration | work/office-collaboration | 6a32d4e | 8 |
-| vaulter-editor-pro | work/office-editor-pro | 3d0a7c6 | 8 |
-| vaulter-sheets | work/office-sheets | 57794bd | 10 |
+| vaulter | work/office-core | `774daa647` → `91516f969` | PHPStan 0, Pint 0, SQLite/PG18 профильные наборы, Vue 37, V06 Chromium, `documents-basic` consumer E2E, `office_install.py` `source-consumer` |
+| vaulter-ai | work/office-ai | `89e106d` → `351f31d` | PHPStan 0, Pint 0, SQLite (`57` + `105` + `37` после финальных правок) и PG18 (`36` + `61` после `Commit`), MCP/SDK/rails, Vue 52, `bench/office/compare.php` PG18.4 |
+| vaulter-collaboration | work/office-collaboration | `6a32d4e` → `3b4b1f5` | PHPStan 0, Pint 0, PG18 (651+10 полный прогон и 46/325 после правок), Hub 393 + `check:hub`, Vue 10 файлов, `collab-e2e.sh` 14/14 |
+| vaulter-editor-pro | work/office-editor-pro | `3d0a7c6` → `fe7b07d` | PHPStan 0, Pint 0, полный PG18 (`review` 172/4369 + `exchange` 69/1005), DOCX 46 + LibreOffice D1–D6, Playwright 16/16, Vue 90, `office-profile.mjs` |
+| vaulter-sheets | work/office-sheets | `57794bd` → `d93e44b` | PHPStan 0, Pint 0, PG18 (`42/1052`, 3 `FORK_RACE_PROOF` + S12 `7/167`), runtime/vue/realtime/tiptap `173/173`, Playwright PG18 `26/26`, схемы и медиана `468 мс` |
 
 Код в пяти рабочих каталогах объединён локально. Ветки приёмки содержат
 принятую часть и в ядре также журнал. SHA ядра в таблице не включает
@@ -427,13 +424,42 @@ Vue 81, typecheck, build и Pint прошли. На 12 абзацах p95 воз
 | A10 | a41ced9, f6364fb, aec95bd, b5e9a1b, Sheets 0524f45 | review_s01. Проверить область заполнения, защищённую строку, булевы назначения, сдвиг и изменение формул. |
 | A11 | d3f71e2, 71c98e1 | c01. Миграция 000711 до переключения обработчиков. Проверить права руководителя, частичное исполнение, очистку контекста и сохранение данных незавершённых команд под нагрузкой. |
 
-## Что потребуется от среды пилота
+## Верификация кандидатов work/office-* (12 декабря 2026)
 
-Применимые изменения сделаны без запуска новой матрицы. До допуска
-к пилоту нужны отдельная проверка каналов поставки, рабочие версии
-адаптеров, тестовый хост и фактические данные восстановления. Не получены
-образец реестра с актом, реальные книги и утверждённые шаблоны владельца.
-Excel, PDF, внешний провайдер и публикации прежних версий требуют
-проверки на доступных владельцу поставках. Для V11 реализован стенд
-с PostgreSQL, одним арендатором и одним локальным диском Media.
-За пределами этих условий нужен отдельный прогон хоста.
+Все проверки ниже выполнены локально на PHP 8.4.27, Composer 2.9.3, Node 26.13.1 и локальном PostgreSQL 18.4 (`test-db.sh --provision pgsql`, `VAULTER_DB_ROOT=/dev/shm`, без загрузки контейнерных образов БД). Внешние интеграции (`origin/refactor/tenant-integration-20261212`) в ветки `work/office-*` на этом этапе не вливались и учтены как ориентир для последующего rebase.
+
+### Vaulter (`work/office-core`, `91516f969`)
+* Исправления: Pint-форматирование в `OtlpOpenTelemetryTraceRecorder.php`, `SharedWithMeTest.php`, `office_replay.php`, `OfficePublications.php`, `OfficeFileDelivery.php`.
+* Статический анализ и манифесты: `composer lint:check`, `composer phpstan` (`0` ошибок), `composer php-api` (8 пакетов), `check-ecosystem-manifests.php --office --json` (`ok: true`, 32 пакета, `errors: []`), `check-office-extensions.php` (`73 -> 48 -> 73`).
+* Тесты и замеры:
+  * V01/V02/V03: `OfficeProfilesTest`, `ReleaseManifestLibTest`, `TestRunnerTest`, `KernelBudgetTest` (`51/620`), `OfficeArtifactsTest.py` (`10/10` OK после Pint), `OfficeCapabilitiesTest`, `OfficeWriteResultsTest`, `OfficeVisibilityTest` (`16/265`).
+  * V04: `BindingsRegistrarTest`, `ExactListingTest`, `SharedWithMeTest`, `WideNodeListingTest` (`34/1258`, повторно `SharedWithMeTest` `5/12` после Pint) и `VAULTER_OFFICE_LISTING_PROFILE=1`: 1 000 узлов search `p50=122.01 / p95=123.16 мс`, deep `p50=85.09 / p95=87.89 мс`; shared first `p50=63.40 / p95=65.42 мс`, deep `41.52 / 42.36 мс`; 10 000 subtree shared first `65.31 / 65.75 мс`, deep `42.58 / 43.24 мс`.
+  * V06/V07/V08/V09: `@vaulter/vue` (`37/37`), `V06` Chromium `feedback.mjs` (`en PASS`, `ru PASS`), `TraceRecorderBindingTest` (`6/1164` после Pint), `OfficeProjectTest` + `OfficePublicationTest` + `OfficeProjectionTest` (SQLite `19/134`, PG18 `19/136` с `FORK_RACE_PROOF`).
+  * V11 / F01: `e2e/consumers/documents-basic/run.sh` (SQLite, 7 публичных ZIP + `@vaulter/vue` TGZ, Laravel `v13.11.0`, Playwright `open-save.spec.ts` `DOCUMENTS-BASIC-PASS` + `project.spec.ts` `PROJECT-KEYBOARD-PASS`) и `office_install.py --profile core-documents --channel source-consumer` (`ok: true`, `doctor: 31 ok, 4 warn, 0 error`, lock-хеши сверены).
+
+### Vaulter Collaboration (`work/office-collaboration`, `3b4b1f5`)
+* Исправления: устранены 24 исходные ошибки PHPStan и 1 файл Pint (`CheckpointMonitor::ticketFromCache()`, `PendingDocuments` `@phpstan-impure`, `PendingRemovalGuard`, `ReviewCheckpoints`, `ReviewTarget`), а также исправлены `packages/hub/test/presence.test.js` (`destroy()` вместо no-op `disconnect()`) и `packages/vue-collaboration/tests/renewal-recovery.test.ts` (формат `room` + `drive_id` на generation 1).
+* Проверки: `composer lint:check` (`passed`), `composer phpstan` (`0` ошибок), полный PG18 прогон (`651` параллельных / `4003` утверждения + `10` последовательных гонок / `88` утверждений, `0` пропусков), повторно на PG18 после правок (`46/325` по `ProtocolVersionTest`, `CollaborationDiagnosticsTest`, `ManagedDrainTest`, `UninstallGuardTest`, `ReviewCheckpointsTest`), `npm test` (`10` файлов Vue + `393` тестов Hub), `npm run check:hub`, `stop-cranes.py` (`0 hits`), `bash scripts/collab-e2e.sh` (`restore-epoch 3/3`, `collab.spec.ts 7/7`, `command-crash 2/2`, `strict 11-variant 2/2`).
+
+### Vaulter Sheets (`work/office-sheets`, `d93e44b`)
+* Исправления: `SheetsModule.php` (`'drive' => '^1.0'`), `WorkbookRealtimeTest.php:242-244` (учёт `ON DELETE CASCADE` на `sheets_realtime_links` при сохранении 3 записей `v_sheets_commands`), `mountWorkbook.ts` (отложенный `requestAnimationFrame` для `sheet.scrollToCell` с проверкой `workbook === targetWorkbook`), `VaulterSpreadsheet.vue` (ожидание `while (activeMount)` в `changeRange`, разделение `onState` и `onProgress` для счётчика рендеров, проверки `current !== version`), `spreadsheet.test.ts` (прямой тест `onProgress` без `workbook-changed`), устранение 25 ошибок PHPStan и 5 файлов Pint (`ExchangeShape`, `ReconciliationPreview`, `WorkbookExchange`, `LaravelWorkbookOperations`, `WorkbookReviewSource`, `AppendWorkbookMutation`, `DriveWorkbookReviewSource`, `EquipmentRegister*`).
+* Проверки: `composer lint:check` (`passed`), `composer phpstan` (`0` ошибок), PG18 (`42` теста / `1052` утверждений по `WorkbookExchangeTest`, `WorkbookRealtimeTest`, `WorkbookReconcileExchangeTest`, `WorkbookSemanticReferenceTest`, `EquipmentRegisterTest` + 3 `FORK_RACE_PROOF`; S12 отдельно `7/167` на `EquipmentRegisterTest`, `WorkbookTableLifecycleTest`, `WorkbookProvisionTest`), `@vaulter/sheets-vue` build + все 4 JS-пакета (`173/173`: vue `20`, realtime `38`, runtime `96`, tiptap `19`), схемы `runtime-v1.schema.json` и `workbook-v2.schema.json`, `cold-cycle-median.mjs` (`[467, 468, 472]`, медиана `468 мс`), Chromium PG18 (`26/26`: `workbook 16/16` и `realtime 3/3` перепроверены после финальной правки `sheets-vue`, ранее `exchange 2/2` и `workbook-reference 5/5`).
+
+### Vaulter Editor Pro (`work/office-editor-pro`, `fe7b07d`)
+* Исправления: `ApprovedReleaseLookup` SPI-контракт в `packages/review/src/Contracts/` (убрана прямая зависимость `exchange -> #[Internal] RevisionApprovalRepository`, ломавшая `ExchangeBoundaryAndPolicyTest`), `PilotReview.vue` (`shallowRef` для `draftBase`), `DocumentReleaseTest.php` (`finally`-отзыв до отката SQLite), `RevisionApprovalRaceTest.php` & `WorkbookReleaseTest.php` (`$results[0]->value` для `RaceOutcome`), 9 ошибок PHPStan и 7 файлов Pint.
+* Проверки: `composer lint:check` (`passed`), `composer phpstan` (`0` ошибок), полный PG18 `composer test` (`review`: `172` теста / `4369` утверждений; `exchange`: `69` тестов / `1005` утверждений + `1` mysql-only пропуск), `WorkbookReleaseTest --group=office-sheets` на PG18 с реальным CLI `vaulter-sheets` (`2 FORK_RACE_PROOF`), `ProposalMirrorProjectionTest` PG18 (`11/107`), `@vaulter/editor-pro-vue` (`90/90`), `@vaulter/editor-pro-docx` (`46/46`), `docx-libreoffice.sh` (D1–D6 PASS), Playwright (`16/16`: `pilot-review-compat 4/4` и 12 остальных спецификаций), `node scripts/office-profile.mjs` (`20` выборок: `50/1%` compare p95 `0.405 мс`; `500/30%` compare p95 `3.312 мс`; `2000/30%` compare p95 `11.513 мс`, render `38.40 мс`, import `20.54 мс`, `peak_rss 195 756 KiB`).
+
+### Vaulter AI (`work/office-ai`, `351f31d`)
+* Исправления: `OfficeServiceProvider` (`scoped(RunControls::class)`), `CacheRunDelegations` (единый `$clock->now()` для TTL), `AiSheetsModule` (`DriveExtension` slot для `DriveEstimateSnapshots`), `SheetCommandOwner` (разделение `UnsupportedContent` 422 для non-snapshot `writeMode` и `PreconditionFailed` 409), `RunStateReducer` (учёт первичной failed `verify(current)` при отсутствии `at_commit`), `Commit::authorizeRoute` + `StepCommitCoordinator` (`allowViewRecovery: true` только в host `resumeStep()` при сохранении обязательного `editableResource` для `office_commit` / `bindForCommit` / `executeOrResume`, устранившее сбой `ConfirmedWriteTest:328`), `VaulterResourceDirectory`/`RunAuthority`/`RunStateReducer` (`strval` на строковых/числовых ключах и `!array_key_exists` в `citationCurrent`), исправление тестов (`RunAuthorityTest`, `PartialCommentRecoveryTest`, `EstimateCommentTest`, `LiveJournalGateTest`, `CalculationTest`, `AgentFlowTest`, `AddCommentCommandTest`, `PilotJourneyContractTest`, `TransportTest`, `ProposalStatusTest`, `McpHelpers`), устранение 54 ошибок PHPStan и 13 файлов Pint.
+* Проверки: `composer lint:check` (`passed`), `composer phpstan` (`0` ошибок), SQLite после финальных правок (`57/574` по `ConfirmedWriteTest` + `StepCommitCoordinatorTest` + `PartialCommentRecoveryTest` + `RunAuthorityTest` + `RunReportTest` + `HostRevisionTest` + `RecoveryTest` + `AgentFlowTest`; `105/1559` по MCP + Workspace + `ReviewMirrorContractTest` + `FillFormulaAdditionTest` + `FillFormulaOperandTest`; `37/441` по `RunAuthorityTest` + `RunStateProjectionTest` + `SearchPageTest` + `AgentFlowTest` + `EstimateCommentTest`; до финальной правки в `Commit` полный SQLite прогон дал `494 passed / 10 PG-skipped / 1 fail` в `ConfirmedWriteTest:328`), PG18 после правки `Commit` (`61` тест / `549` утверждений + `1` SQLite-only пропуск; ранее PG18 `36/472` по `ProposalDecisionRaceTest` / `ProposalDecisionTest` / `ChatTest` / `RunReportTest`), `@vaulter/ai-vue` (`52/52`), `verify-sdk-vectors.py` & `engineering-rails.py` (`stop-cranes: 0`), `ProposalDecisionTest` (`consumers/office`: `1 passed`, `1` isolated-text skip), `bench/office/compare.php` на PG18.4 (`comparison_valid: true`, `blks_hit: 1471`, `10x` snapshot bytes `24 926 -> 0`, `warm_read_p95_ms 316.44 -> 219.70`, `cold_read_sql 204 -> 86`).
+
+## Что потребуется от среды пилота и открытые границы
+
+Изолированные проверки пакетов, static analysis, контракты и браузерные спецификации в 5 репозиториях пройдены на текущих HEAD. За рамками локального Linux/PostgreSQL окружения остаются только внешние/многокомпонентные испытания пилота (`9` задач оставлены в статусе `В работе`):
+* **V11 (канал `customer-dist`)**: `source-consumer core-documents` и `documents-basic` E2E пройдены, но приватный клиентский HTTPS/OCI-реестр (`--channel customer-dist`) и расширенные профили с OCI digest вне стенда не проверялись.
+* **V10 / C10 / E10 / F10**: `OfficeArtifactsTest.py`, `office_replay.php`, PG18 `OfficePublicationTest`/`OfficeProjectionTest`, `ProtocolVersionTest`/`ManagedDrainTest`, `ProposalMirrorProjectionTest` пройдены; живой сквозной цикл `office_recovery.py capture/restore` с отстающими очередями, реальным Hub/Media и проверкой целостности всей инсталляции выполняется на едином стенде пилота.
+* **C08**: браузерная и protocol-логика подтверждены (`collab-e2e.sh` 14/14, Hub 393), но многоклиентский стенд `C08` (`2/10/15` редакторов и длительное измерение памяти) отдельно не запускался.
+* **S03 / S04 / S08 / S11**: пройдены XLSX/CSV/PG18/Chromium/LibreOffice фикстуры и `cold-cycle-median.mjs` (`468 мс`), однако нативный Windows/macOS Microsoft Excel, частоты формул реальных корпоративных смет (`S08`) и нагрузочный прогон на 100 000 ячеек (`S11`) в изолированном прогоне не выполнялись.
+* **E08**: `DocumentReleaseTest` с mock `VerifiedDocumentPdfExporter` и Playwright `16/16` пройдены, но реальный адаптер печати PDF хоста (FlexCRM/Gotenberg) в монорепо не запускался.
+* **A08 / A11**: все контрактные/MCP/UI/бенчмарк-проверки пройдены на `OfficeAgent::fake` и PG18.4, но платный вызов живого провайдера LLM (`live-smoke` opt-in) требует ключа и бюджета среды пилота.
+* **Сценарии F01–F10**: для `F01` локально подтверждены `documents-basic` E2E (`open-save` + `project` keyboard) и `V06` RU/EN Chromium (комментарий внутри этого consumer-сценария не автоматизирован); остальные сценарии `F02–F10` подтверждены по отдельным пакетам и требуют финальной сквозной прогонки поверх единого host-приложения после влития `origin/refactor/tenant-integration-20261212`.
