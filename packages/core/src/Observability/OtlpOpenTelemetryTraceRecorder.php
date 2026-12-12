@@ -19,6 +19,7 @@ use Vaulter\Contracts\Observability\TraceRecorder;
  * breaks business operations.
  *
  * @phpstan-type ParsedTraceparent array{traceId: string, spanId: string, flags: int}
+ *
  * @phpstan-import-type RecordedSpan from OtlpSpanEncoder
  */
 #[Internal]

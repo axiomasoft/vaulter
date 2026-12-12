@@ -6,6 +6,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Vaulter\Drive\Access\AccessResolver;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\Node;
@@ -119,7 +120,7 @@ it('resolves a page in one ancestor walk and keeps the reference order across bo
         $rows[] = $child;
     }
     $resolver = app(AccessResolver::class);
-    $reference = array_filter($rows, static fn (Node $node): bool => $resolver->can($actor, \Vaulter\Drive\Enums\Access\Ability::View, $node));
+    $reference = array_filter($rows, static fn (Node $node): bool => $resolver->can($actor, Ability::View, $node));
     $walks = 0;
     $reads = 0;
     $table = (new NodeGrant)->getTable();

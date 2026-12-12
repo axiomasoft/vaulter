@@ -57,7 +57,7 @@ final class OfficeFileDelivery
     }
 
     /**
-     * @param resource $input Caller owns the original stream.
+     * @param  resource      $input Caller owns the original stream.
      * @return resource|null Verified, rewound copy for the response.
      */
     public static function stage(mixed $input, int $size, string $expectedDigest, int $limit = 67_108_864): mixed

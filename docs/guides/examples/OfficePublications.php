@@ -107,8 +107,8 @@ final readonly class OfficePublications implements RevisionPruneProtection
     /**
      * Only the trusted host supplies the Exchange reader. The public route accepts an edition ID alone.
      *
-     * @param Closure(DriveHandle, string, string, string): array{stream: resource, size: int, sha256: string} $open
-     * @return resource|null Caller closes the staged DOCX. Do not copy private filenames to the response.
+     * @param  Closure(DriveHandle, string, string, string): array{stream: resource, size: int, sha256: string} $open
+     * @return resource|null                                                                                    Caller closes the staged DOCX. Do not copy private filenames to the response.
      */
     public function report(DriveHandle $publisher, Authorizable $viewer, string $id, Closure $open): mixed
     {
@@ -182,6 +182,7 @@ final readonly class OfficePublications implements RevisionPruneProtection
         if ($row->attachment === null || $row->attachment_revision === null || $row->attachment_digest === null) {
             return null;
         }
+
         return OfficeFileDelivery::open(
             $publisher, $viewer, $row->attachment, $row->attachment_revision, $row->attachment_digest,
         );
