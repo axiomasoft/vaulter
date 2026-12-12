@@ -11,7 +11,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
 use InvalidArgumentException;
 use Packman\Attributes\Api;
+use Packman\Context\Exceptions\ScopeUnavailableException;
 use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Contracts\Tenancy\HostTenantResolver;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Support\Identity;
 
@@ -45,15 +47,18 @@ final readonly class RestoreTenantContext
      */
     public function handle(mixed $passable, Closure $next): mixed
     {
-        if ($passable instanceof Request) {
-            return $this->handleRequest($passable, $next);
+        if (!is_object($passable)) {
+            return $next($passable);
         }
 
-        if (is_object($passable)) {
-            return $this->handleJob($passable, $next);
+        try {
+            return $passable instanceof Request
+                ? $this->handleRequest($passable, $next)
+                : $this->within($this->jobTenantId($passable), static fn () => $next($passable));
+        } finally {
+            // Resolution and validation can fail before the handler runs.
+            Context::forget(self::CONTEXT_KEY);
         }
-
-        return $next($passable);
     }
 
     /**
@@ -80,32 +85,108 @@ final readonly class RestoreTenantContext
             Context::forget(self::CONTEXT_KEY);
         }
 
-        try {
-            return $next($request);
-        } finally {
-            Context::forget(self::CONTEXT_KEY);
+        return $next($request);
+    }
+
+    /**
+     * Run synchronous work without consuming an enclosing request or job's context.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn $work
+     * @return TReturn
+     */
+    public function run(string $tenantId, Closure $work): mixed
+    {
+        if ($tenantId === '') {
+            throw new InvalidArgumentException('A synchronous tenant key cannot be empty.');
         }
+
+        return Context::scope(fn () => $this->within($tenantId, $work));
+    }
+
+    /** Null means the host does not own restoration. A live resolver can itself report central work. */
+    public function hostResolver(): ?HostTenantResolver
+    {
+        $resolver = $this->resolver();
+
+        return $resolver instanceof HostTenantResolver ? $resolver : null;
+    }
+
+    private function resolver(): ?TenantResolver
+    {
+        $container = $this->resolveContainer();
+        $configured = $container->make(TenancyOptions::class)->resolver;
+        $hostOwned = $configured !== null && is_a($configured, HostTenantResolver::class, true);
+        if (!$hostOwned && !$container->resolved(TenantResolver::class)) {
+            return null;
+        }
+        $resolver = $container->make(TenantResolver::class);
+        if ($hostOwned && !$resolver instanceof HostTenantResolver) {
+            throw new InvalidArgumentException('Configured host tenancy requires a live host resolver.');
+        }
+
+        return $resolver;
+    }
+
+    /** Read-only check for deliveries, including failure callbacks outside queue middleware. */
+    public function matches(string $tenantId): bool
+    {
+        $hydrated = self::current();
+        if ($tenantId === '' || ($hydrated !== null && $hydrated !== $tenantId)) {
+            return false;
+        }
+
+        $container = $this->resolveContainer();
+        $resolver = $this->resolver();
+        if (!$resolver instanceof HostTenantResolver && !$container->make(TenancyOptions::class)->enabled) {
+            return true;
+        }
+
+        try {
+            $active = ($resolver ?? $container->make(TenantResolver::class))->current();
+        } catch (ScopeUnavailableException) {
+            return false;
+        }
+
+        return $active !== null && (string) $active === $tenantId;
     }
 
     /**
      * @template TReturn
      *
-     * @param  Closure(object): TReturn $next
+     * @param  Closure(): TReturn $next
      * @return TReturn
      */
-    private function handleJob(object $job, Closure $next): mixed
+    private function within(?string $fromJob, Closure $next): mixed
     {
         $container = $this->resolveContainer();
         $fromContext = self::current();
-        $fromJob = $this->jobTenantId($job);
 
         if ($fromContext !== null && $fromJob !== null && $fromContext !== $fromJob) {
-            throw new InvalidArgumentException('Queued job tenant_id does not match hydrated Context.');
+            throw new InvalidArgumentException('Work tenant_id does not match hydrated Context.');
         }
 
         $tenant = $fromContext ?? $fromJob;
-        $hadResolved = $container->resolved(TenantResolver::class);
-        $previousResolver = $hadResolved ? $container->make(TenantResolver::class) : null;
+        $previousResolver = $this->resolver();
+
+        // A host-owned frame must already be restored. Never shadow it with the job payload.
+        if ($previousResolver instanceof HostTenantResolver) {
+            $active = $previousResolver->current();
+            if ($active === '') {
+                throw new InvalidArgumentException('The active host tenant key cannot be empty.');
+            }
+            if ($tenant !== null && $active !== $tenant) {
+                throw new InvalidArgumentException('Work tenant_id does not match the active host scope.');
+            }
+            if ($active !== null) {
+                Context::add(self::CONTEXT_KEY, $active);
+            } else {
+                Context::forget(self::CONTEXT_KEY);
+            }
+
+            return $next();
+        }
 
         if ($tenant !== null && $tenant !== '') {
             Context::add(self::CONTEXT_KEY, $tenant);
@@ -123,9 +204,8 @@ final readonly class RestoreTenantContext
         }
 
         try {
-            return $next($job);
+            return $next();
         } finally {
-            Context::forget(self::CONTEXT_KEY);
             if ($tenant !== null && $tenant !== '') {
                 if ($previousResolver instanceof TenantResolver) {
                     $container->instance(TenantResolver::class, $previousResolver);

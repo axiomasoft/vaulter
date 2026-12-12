@@ -1260,6 +1260,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Contracts/Tenancy/HostTenantResolver.php",
+            "fqcn": "Vaulter\\Contracts\\Tenancy\\HostTenantResolver",
+            "kind": "interface",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Contracts\\Tenancy\\HostTenantResolver",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Contracts\\Tenancy\\HostTenantResolver"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Contracts/Tenancy/ResolvesOwnerTenant.php",
             "fqcn": "Vaulter\\Contracts\\Tenancy\\ResolvesOwnerTenant",
             "kind": "interface",
@@ -16754,6 +16768,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Support\\RequestContext",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Support\\RequestContext"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Tenancy/PackmanTenantResolver.php",
+            "fqcn": "Vaulter\\Tenancy\\PackmanTenantResolver",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Tenancy\\PackmanTenantResolver",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Tenancy\\PackmanTenantResolver"
         },
         {
             "action": "keep",
