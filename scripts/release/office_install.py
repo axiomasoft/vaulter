@@ -9,9 +9,11 @@ import re
 import secrets
 import subprocess
 import sys
+import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from office_artifacts import compare, composer_packages, digest, distribution, read
 
@@ -54,7 +56,37 @@ def candidate_set(archives, plan, profile, executor):
     return result, sorted(required - names)
 
 
-def remote_only(app):
+def from_archive(app, url, candidate):
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("file", "") or parsed.netloc:
+        return False
+    return (app / unquote(parsed.path)).resolve() == candidate.resolve()
+
+
+def check_channel(app, candidates, local):
+    composer = composer_packages(app / "composer.lock")
+    npm = read(app / "package-lock.json")["packages"]
+    for name, (kind, version, path) in candidates.items():
+        if kind == "php":
+            url = composer[name].get("dist", {}).get("url", "")
+            if local and not from_archive(app, url, path):
+                raise ValueError(f"{name}: Composer did not select the supplied ZIP")
+        if kind == "npm":
+            url = npm["node_modules/" + name].get("resolved", "")
+            if local and not from_archive(app, url, path):
+                raise ValueError(f"{name}: npm did not select the supplied tarball")
+        if kind == "python":
+            (installed,) = read(app / "wheel-report.json")["install"]
+            info = installed["download_info"]
+            url = info["url"]
+            if installed["metadata"]["version"] != version or info["archive_info"]["hashes"]["sha256"] != digest(path):
+                raise ValueError(f"{name}: unexpected wheel version or SHA-256")
+            if local and not from_archive(app, url, path):
+                raise ValueError(f"{name}: pip did not select the supplied wheel")
+            if not local and (urlsplit(url).scheme != "https" or not urlsplit(url).hostname):
+                raise ValueError(f"{name}: expected an HTTPS wheel download")
+    if local:
+        return
     for name, entry in composer_packages(app / "composer.lock").items():
         if entry.get("type") == "metapackage":
             continue
@@ -96,6 +128,7 @@ def qualify(args, work, report):
             raise ValueError(f"dirty checkout: {repo}")
         report["revisions"][repo] = run("revision", git + ["rev-parse", "HEAD"], work).decode().strip()
 
+    report["stage"] = "release inventory"
     candidates, images = candidate_set(args.archives, plan, profile, args.executor)
     local = args.channel == "source-consumer"
     run("laravel", ["composer", "create-project", "--no-install", "--no-scripts", "--no-interaction",
@@ -117,13 +150,13 @@ def qualify(args, work, report):
         elif kind == "python":
             wheel = path if local else name + "==" + version
             run("wheel", [sys.executable, "-m", "pip", "install", "--no-input", "--no-cache-dir",
-                          "--only-binary=:all:", "--no-deps", "--target", "site-packages", wheel])
+                          "--only-binary=:all:", "--no-deps", "--report", "wheel-report.json", "--target", "site-packages", wheel])
     write(app / "composer.json", manifest)
     write(app / "package.json", {"private": True, "dependencies": npm})
     run("composer", ["composer", "update", "--prefer-dist", "--no-dev", "--no-interaction", "--no-scripts"])
     run("npm", ["npm", "install", "--ignore-scripts", "--no-audit", "--no-fund"])
-    if not local:
-        remote_only(app)
+    report["stage"] = "installation channel"
+    check_channel(app, candidates, local)
     deployed = {}
     for name in images:
         pinned = read(args.archives / "images.json")[name]
@@ -173,7 +206,7 @@ def main():
     report = {"profile": args.profile, "channel": args.channel, "ok": False}
     try:
         qualify(args, work, report)
-    except (OSError, RuntimeError, KeyError, TypeError, ValueError) as error:
+    except (OSError, EOFError, RuntimeError, KeyError, TypeError, ValueError, tarfile.TarError, zipfile.BadZipFile) as error:
         report["error"] = str(error)
     finally:
         write(work / "installation.json", report)
