@@ -19,14 +19,13 @@ async function activate(page: Page, target: Locator): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
-async function enterProject(page: Page) {
+async function submitProject(page: Page) {
   await page.goto(projectUrl)
   const [response] = await Promise.all([
     page.waitForResponse(r => r.url() === origin + '/projects/' + fixture.projectId + '/open'),
     activate(page, page.getByRole('button', { name: 'Open project' })),
   ])
-  expect(response.status()).toBe(200)
-  return response.json()
+  return response
 }
 
 async function openMemo(page: Page, id: string): Promise<void> {
@@ -56,13 +55,16 @@ test('open a project, save its memo and reply from Shared with me by keyboard', 
   const guest = await actor(fixture.reviewer)
   const outsider = await actor(fixture.reader)
   try {
-    const denied = await outsider.request.post(origin + '/projects/' + fixture.projectId + '/open', {
-      headers: { Accept: 'application/json' },
-    })
+    const outsiderPage = await outsider.newPage()
+    const denied = await submitProject(outsiderPage)
     expect(denied.status()).toBe(403)
+    await expect(outsiderPage.getByRole('alert')).toHaveText('Could not open the project.')
     const owner = await author.newPage()
     const reviewer = await guest.newPage()
-    const [opened, invited] = await Promise.all([enterProject(owner), enterProject(reviewer)])
+    const [created, shared] = await Promise.all([submitProject(owner), submitProject(reviewer)])
+    expect(created.status()).toBe(200)
+    expect(shared.status()).toBe(200)
+    const [opened, invited] = await Promise.all([created.json(), shared.json()])
     expect(opened.memo).toMatchObject({ status: 'ready', template: 'v1' })
     expect(opened.estimate.status).toBe('optional')
     expect(invited.driveId).toBeNull()
