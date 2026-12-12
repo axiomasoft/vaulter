@@ -5,6 +5,7 @@ import type { DocumentBody, Node } from '../api/types'
 import { VaulterCollaborationKey, type CollaborationHandle } from '../collaboration-adapter'
 import { useDocument, type DocumentSaveState } from '../composables/useDocument'
 import { useVaulterClient } from '../composables/useVaulterClient'
+import { useVaulterI18n } from '../i18n'
 
 // The headless editing shell of a document node (the built-in `vaulter/tiptap` viewer): it
 // loads the head content with its ETag, runs the debounced autosave, and — when the host installed
@@ -84,12 +85,14 @@ const {
 )
 
 const client = useVaulterClient()
+const { t } = useVaulterI18n()
 const adapter = inject(VaulterCollaborationKey, null)
 
 // The collaboration session is opened lazily — only when an adapter is installed, the node is
 // collaborative AND collaboration is enabled.
 const session = shallowRef<CollaborationHandle | null>(null)
 const collaborative = ref(false)
+const opening = ref(props.autoLoad)
 
 /** The session could not be opened for a reason that does not make autosave safe. */
 const sessionFailed = ref(false)
@@ -121,7 +124,10 @@ const sessionReadOnly = computed<boolean>(() =>
 /** Read-only is forced by the prop, the caller's abilities, a failed session, or a read-only session. */
 const isReadonly = computed<boolean>(() =>
   props.readonly
+  || opening.value
+  || !props.node.abilities.view
   || !props.node.abilities.edit
+  || props.node.presentation?.type_available === false
   || sessionFailed.value
   || sessionReadOnly.value)
 
@@ -152,10 +158,10 @@ const lastSavedAt = computed<string | null>(() => {
 })
 
 const saveState = computed<DocumentSaveState>(() => {
-  if (loading.value) {
+  if (opening.value || loading.value) {
     return 'loading'
   }
-  if (sessionFailed.value) {
+  if (sessionFailed.value || (collaborative.value && error.value !== null)) {
     return 'error'
   }
   if (!collaborative.value) {
@@ -179,7 +185,7 @@ const saveState = computed<DocumentSaveState>(() => {
         return 'saving'
       case 'persisted':
       case 'checkpointed_revision':
-        return 'saved'
+        return ev.localPendingCount > 0 || handle.status.value === 'pending' ? 'saving' : 'saved'
       case 'idle':
         return 'idle'
     }
@@ -193,6 +199,36 @@ const saveState = computed<DocumentSaveState>(() => {
       return 'idle'
   }
 })
+
+const message = computed(() => {
+  switch (saveState.value) {
+    case 'loading': return t('viewer.loading')
+    case 'idle': return head.value ? t(isReadonly.value ? 'document.readonly' : 'document.viewing') : ''
+    case 'dirty': return t('document.dirty')
+    case 'saving': return t('document.saving')
+    case 'saved': return t('document.saved')
+    case 'conflict': return t(head.value ? 'document.conflict' : 'document.refreshFailed')
+    case 'error':
+      if (sessionFailed.value) return t('document.sessionFailed')
+      return t(dirty.value || collaborative.value ? 'document.saveFailed' : 'document.loadFailed')
+  }
+})
+
+// Errors and conflicts have their own alert. Keep a single, stable polite region for other updates.
+const announcement = computed(() => conflict.value || error.value ? '' : message.value)
+
+const canDownloadDraft = computed(() => conflict.value !== null && head.value !== null && dirty.value
+  && !isReadonly.value && props.node.abilities.download)
+
+function downloadDraft(): void {
+  if (!canDownloadDraft.value || content.value === null) return
+  const blob = new Blob([JSON.stringify(content.value)], { type: 'application/json' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = 'draft.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 0)
+}
 
 async function discardSessionDraft(): Promise<void> {
   await session.value?.discardDraft?.()
@@ -223,6 +259,7 @@ async function saveAll(): Promise<void> {
 
 async function loadAll(): Promise<void> {
   const mine = ++loadGeneration
+  opening.value = true
   emittedOutdated = false
   sessionFailed.value = false
   sessionError.value = null
@@ -265,7 +302,11 @@ async function loadAll(): Promise<void> {
     }
   }
 
-  await loadContent()
+  try {
+    await loadContent()
+  } finally {
+    if (mine === loadGeneration) opening.value = false
+  }
   if (mine === loadGeneration) {
     emit('ready', props.node)
   }
@@ -348,6 +389,9 @@ defineExpose({
     <slot
       name="status"
       :save-state="saveState"
+      :readonly="isReadonly"
+      :message="message"
+      :announcement="announcement"
       :dirty="dirty"
       :last-saved-at="lastSavedAt"
       :collaborative="collaborative"
@@ -356,14 +400,18 @@ defineExpose({
       :draft="sessionDraft"
       :draft-persistence="sessionDraftPersistence"
       :discard-draft="discardSessionDraft"
-    />
+    >
+      <p class="vaulter-document-node__status" role="status" aria-atomic="true">{{ announcement }}</p>
+    </slot>
 
-    <slot v-if="loading" name="loading">Loading…</slot>
+    <slot v-if="loading" name="loading" :message="message" />
 
     <slot
       v-else
       :node="node"
       :content="collaborative ? null : content"
+      :head="collaborative ? null : head"
+      :message="message"
       :readonly="isReadonly"
       :set-content="onChange"
       :flush="persist"
@@ -382,8 +430,7 @@ defineExpose({
       <div class="vaulter-document-node__fallback">
         <slot name="fallback" :node="node" :content="content">
           <p class="vaulter-document-node__fallback-note">
-            No editor is mounted for this document. Register a viewer for
-            <code>{{ node.presentation?.viewer.key ?? 'vaulter/tiptap' }}</code> or fill this component's slot.
+            {{ t('document.noEditor', { key: node.presentation?.viewer.key ?? 'vaulter/tiptap' }) }}
           </p>
         </slot>
       </div>
@@ -391,14 +438,18 @@ defineExpose({
 
     <slot v-if="sessionFailed" name="session-failed" :error="sessionError" :reload="loadAll" />
 
-    <p v-if="conflict" class="vaulter-document-node__conflict" role="alert">
-      <slot name="conflict" :error="conflict" :head="head" :content="content" :save="saveAll" :reload="loadAll">
-        Someone saved this document first. Your edits are kept — save again to overwrite, or reload.
+    <p v-if="conflict && saveState === 'conflict'" class="vaulter-document-node__conflict" role="alert">
+      <slot name="conflict" :error="conflict" :head="head" :content="content" :save="saveAll" :reload="loadAll" :message="message">
+        {{ message }}
       </slot>
     </p>
 
-    <p v-if="error && !conflict" class="vaulter-document-node__error" role="alert">
-      <slot name="error" :error="error">Could not load this document.</slot>
+    <button v-if="canDownloadDraft && !$slots.conflict" type="button" @click="downloadDraft">
+      {{ t('document.downloadDraft') }}
+    </button>
+
+    <p v-if="error && saveState === 'error'" class="vaulter-document-node__error" role="alert">
+      <slot name="error" :error="error" :message="message">{{ message }}</slot>
     </p>
   </div>
 </template>

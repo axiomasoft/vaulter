@@ -26,9 +26,9 @@ export interface UseDocumentReturn {
   /** Unified save-lifecycle state for status indicators. */
   saveState: ComputedRef<DocumentSaveState>
   /**
-   * Set when a save answered 412: somebody saved first. `head` was re-read (it holds the
-   * server's current content and tag) while `content` still holds the local edits — call
-   * `save()` to overwrite with them, or `load()` to take the server's version.
+   * Set when a save answered 412. `content` keeps the local edits. Compare with
+   * the refreshed `head` before an explicit overwrite. A failed refresh sets
+   * `head` to null. `load()` replaces the draft with the server's version.
    */
   conflict: ShallowRef<VaulterApiError | null>
   /** Load the current-head content and capture its ETag. */
@@ -60,16 +60,17 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
   const conflict = shallowRef<VaulterApiError | null>(null)
   const lastSavedAt = ref<string | null>(null)
   const editVersion = ref(0)
-  const savedEditVersion = ref(0)
+  // Null means the current head came from a read, even if an earlier save has a timestamp.
+  const savedEditVersion = ref<number | null>(null)
 
-  const dirty = computed<boolean>(() => editVersion.value > savedEditVersion.value)
+  const dirty = computed<boolean>(() => editVersion.value > (savedEditVersion.value ?? 0))
   const saveState = computed<DocumentSaveState>(() => {
     if (loading.value) return 'loading'
     if (conflict.value !== null) return 'conflict'
     if (error.value !== null) return 'error'
     if (saving.value) return 'saving'
     if (dirty.value) return 'dirty'
-    if (lastSavedAt.value !== null) return 'saved'
+    if (savedEditVersion.value !== null) return 'saved'
     return 'idle'
   })
 
@@ -101,7 +102,7 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
       conflict.value = null
       lastSavedAt.value = null
       editVersion.value = 0
-      savedEditVersion.value = 0
+      savedEditVersion.value = null
     },
   )
 
@@ -132,7 +133,7 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
         content.value = loaded.content
         conflict.value = null
         editVersion.value = 0
-        savedEditVersion.value = 0
+        savedEditVersion.value = null
       }
       return loaded
     } catch (caught) {
@@ -196,10 +197,14 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
 
     const etag = head.value?.etag ?? null
     if (etag === null) {
-      throw new Error(
+      const missingTag = new Error(
         '[Vaulter] The document ETag is unknown: the server response did not expose it. '
         + 'Expose X-Vaulter-ETag and ETag through CORS, then load the document again.',
       )
+      if (myGen === generation) {
+        error.value = missingTag
+      }
+      throw missingTag
     }
 
     const versionAtStart = editVersion.value
@@ -211,7 +216,7 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
         head.value = saved
         conflict.value = null
         lastSavedAt.value = new Date().toISOString()
-        savedEditVersion.value = Math.max(savedEditVersion.value, versionAtStart)
+        savedEditVersion.value = Math.max(savedEditVersion.value ?? 0, versionAtStart)
       }
       return saved
     } catch (caught) {
@@ -226,13 +231,18 @@ export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options: UseDocume
               head.value = latest
             }
           } catch {
-            // The re-read failed too; the conflict is still reported below.
+            // The precondition failed. The old head is no longer a comparison target.
+            if (myGen === generation) {
+              head.value = null
+            }
           }
           if (myGen === generation) {
             conflict.value = caught
           }
         }
-        error.value = caught
+        if (myGen === generation) {
+          error.value = caught
+        }
       }
       throw caught
     } finally {

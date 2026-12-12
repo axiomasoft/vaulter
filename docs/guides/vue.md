@@ -266,8 +266,10 @@ await rename(node, 'new name')       // sends If-Match: node.etag
 
 On a `412` the composable **re-reads the node** (the list already shows what won), sets `conflict` to
 `{ nodeId, error }` and rethrows. A `428` is rethrown untouched. `useDocument` behaves the same for the document: a
-stale save keeps your local `content`, refreshes `head` (server content and tag), and sets `conflict`; call `save()` to
-overwrite with your edits or `load()` to take the server's version.
+stale save keeps your local `content`, refreshes `head` (server content and tag), and sets `conflict`.
+If the refresh fails, `head` becomes null. Preserve the local version before calling `load()`,
+which replaces it. With a fresh head, `save()` explicitly overwrites the server version using its
+new tag. See [save feedback and keyboard navigation](/guides/document-feedback) for a comparison example.
 
 `VaulterDrive` shows New folder and Upload only when the current folder's `abilities.create`
 is true. At the drive root it loads the root node's abilities; a failed or pending lookup
