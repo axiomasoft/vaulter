@@ -170,6 +170,10 @@ as the controller supplies a minimal process environment.
 ```json
 {
   "agent": {
+    "run_id": "recorded-run-uuid",
+    "step_id": 2,
+    "step_resource": "resource-id-in-that-run",
+    "step_receipt": "confirmed-run-step-receipt",
     "proposal": "approved-proposal-uuid",
     "command": "accepted-command-id",
     "receipt": "owner-receipt-id",
@@ -180,6 +184,11 @@ as the controller supplies a minimal process environment.
   }
 }
 ```
+
+For `run_id` and the three `step_` fields choose an accepted
+`office.commit` step, for example the first write in F07. The restored
+run must have that exact receipt, resource and scoped owner route. A
+standalone estimate proposal can be independent of that run.
 
 Record `current` using `office.verify` immediately before capture. The
 example expects `failed` after the price changed again, with an intact

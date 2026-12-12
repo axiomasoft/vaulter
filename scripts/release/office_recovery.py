@@ -119,7 +119,7 @@ class Lab:
         if self.sql(db, "SELECT to_regclass('public.v_ai_owner_routes') IS NOT NULL") == "t":
             # Keep source, subject and project identifiers out of reconciliation reports.
             agent = self.sql(db, """
-                SELECT coalesce(json_agg(proof ORDER BY proof), '[]') FROM (
+                SELECT coalesce(json_agg(json_build_array(proof) ORDER BY proof), '[]') FROM (
                     SELECT encode(sha256(convert_to(json_build_array(tenant_id, project_scope,
                         effective_subject, resource_id, command_id, proposal_id, owner_key, receipt_id,
                         encode(request_fingerprint, 'hex'))::text, 'UTF8')), 'hex') AS proof
@@ -144,9 +144,12 @@ class Lab:
         if assisted:
             if not isinstance(evidence, dict) or not point["agent"] or not before.get("v_ai_run_steps", {}).get("rows"):
                 raise ValueError("a full AI drill requires a recorded run and the approved comment receipt")
-            for field in ("proposal", "command", "receipt", "comment", "anchor_sha256", "value_sha256"):
+            for field in ("proposal", "command", "receipt", "comment", "anchor_sha256", "value_sha256",
+                          "run_id", "step_receipt", "step_resource"):
                 if not isinstance(evidence.get(field), str) or not evidence[field]:
                     raise ValueError(f"missing agent evidence: {field}")
+            if type(evidence.get("step_id")) is not int or evidence["step_id"] < 1:
+                raise ValueError("specify the confirmed run step")
             if evidence.get("current") not in ("passed", "failed"):
                 raise ValueError("record the current verification before capture")
         elif evidence is not None:

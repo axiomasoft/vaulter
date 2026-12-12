@@ -34,6 +34,18 @@ function verifyRecoveredComment(array $case, object $source): array
 {
     $agent = $case['agent'];
     $db = app(VaulterDatabase::class)->connection();
+    // A04 and A05 can be different actions. A direct estimate proposal has no run step of its own.
+    $step = $db->table('v_ai_run_steps as s')
+        ->join('v_ai_runs as run', 'run.run_id', '=', 's.run_id')
+        ->join('v_ai_owner_routes as r', 'r.proposal_id', '=', 's.proposal_id')
+        ->where([
+            's.run_id' => $agent['run_id'], 's.step_id' => $agent['step_id'], 's.operation' => 'office.commit',
+            's.receipt_id' => $agent['step_receipt'], 's.resource_id' => $agent['step_resource'],
+        ])->whereIn('s.state', ['finished', 'verified'])
+        ->whereColumn('r.tenant_id', 'run.tenant_id')->whereColumn('r.project_scope', 'run.project_scope')
+        ->whereColumn('r.effective_subject', 'run.effective_subject')->whereColumn('r.command_id', 's.command_id')
+        ->whereColumn('r.resource_id', 's.resource_id')->whereColumn('r.receipt_id', 's.receipt_id');
+    ensureDrill($step->count() === 1, 'Run step and owner route disagree.');
     $route = $db->table('v_ai_owner_routes as r')
         ->join('v_ai_proposals as p', 'r.proposal_id', '=', 'p.proposal_id')
         ->where([
@@ -45,7 +57,7 @@ function verifyRecoveredComment(array $case, object $source): array
     $context = app(ApprovedCommandContextResolver::class)->resolve($route->tenant_id, $route->proposal_id);
     ensureDrill($context !== null && $context->tenantId === $route->tenant_id
         && $context->projectScope === $route->project_scope && $context->effectiveSubject === $route->effective_subject
-        && $context->policyRevision === $route->policy_revision && !isset($context->attributes['office_run_id']),
+        && $context->policyRevision === $route->policy_revision && $context->actor !== null && !isset($context->attributes['office_run_id']),
         'Restore the original host policy and initiator before reconciling.');
     $office = app(Office::class);
     $query = static function (OfficeOperation $operation, array $input) use ($office, $context, $case): object {
@@ -96,6 +108,7 @@ function verifyRecoveredComment(array $case, object $source): array
     ensureDrill($matches === 1, 'Expected exactly one accepted estimate comment.');
 
     return ['at_commit' => 'passed', 'current' => $agent['current'],
+        'step_receipt_sha256' => hash('sha256', $agent['step_receipt']),
         'receipt_sha256' => hash('sha256', $agent['receipt']), 'matching_comments' => $matches];
 }
 
