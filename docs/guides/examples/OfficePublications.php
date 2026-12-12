@@ -83,12 +83,11 @@ final readonly class OfficePublications implements RevisionPruneProtection
     /** @return array{id: string, content: array<string, mixed>, attachment: bool}|null */
     public function read(DriveHandle $publisher, Authorizable $viewer, string $id): ?array
     {
-        $edition = $this->resolve($publisher, $viewer, $id);
+        $edition = $this->verified($publisher, $viewer, $id);
         if ($edition === null) {
             return null;
         }
-        [$row, $content] = $edition;
-        $file = $this->openFile($publisher, $viewer, $row);
+        [$content, $file] = $edition;
         if ($file !== null) {
             fclose($file->stream);
         }
@@ -99,9 +98,37 @@ final readonly class OfficePublications implements RevisionPruneProtection
     /** The caller streams the bytes, closes the stream and chooses a neutral download name. */
     public function attachment(DriveHandle $publisher, Authorizable $viewer, string $id): ?FileStream
     {
-        $edition = $this->resolve($publisher, $viewer, $id);
+        return $this->verified($publisher, $viewer, $id)[1] ?? null;
+    }
 
-        return $edition === null ? null : $this->openFile($publisher, $viewer, $edition[0]);
+    /** @return array{array<string, mixed>, ?FileStream}|null */
+    private function verified(DriveHandle $publisher, Authorizable $viewer, string $id): ?array
+    {
+        $edition = $this->resolve($publisher, $viewer, $id);
+        if ($edition === null) {
+            return null;
+        }
+        [$row, $content] = $edition;
+        if ($row->attachment === null) {
+            return [$content, null];
+        }
+
+        $file = $this->openFile($publisher, $viewer, $row);
+        try {
+            // Access to the attachment and the edition are independent and may change while staging.
+            $current = $this->resolve($publisher, $viewer, $id);
+            if ($current === null || (array) $current[0] !== (array) $row) {
+                return null;
+            }
+            $result = [$current[1], $file];
+            $file = null;
+
+            return $result;
+        } finally {
+            if ($file !== null) {
+                fclose($file->stream);
+            }
+        }
     }
 
     private function openFile(DriveHandle $publisher, Authorizable $viewer, object $row): ?FileStream
