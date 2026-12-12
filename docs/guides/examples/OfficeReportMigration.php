@@ -30,6 +30,7 @@ return new class extends Migration
             $table->string('state', 16);
             $table->string('event_hash', 64);
             $table->string('voter')->nullable();
+            $table->string('publisher')->nullable();
             $table->string('release_id', 64)->nullable()->unique();
             $table->string('artifact_sha256', 64)->nullable();
         });

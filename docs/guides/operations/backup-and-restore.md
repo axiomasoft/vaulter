@@ -105,8 +105,14 @@ $this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookRelease
    Block direct decision routes outside that service. In `issue-office-report`
    authorize the publisher against the terminal host decision and snapshot
    digest. Persist the returned release ID and SHA-256 with that decision.
-   Reconcile an unknown result against that ID and approval before retrying,
-   especially after idempotency expiry or a change of publisher.
+   Call `issue` outside a transaction. The first publisher reserves the
+   decision before conversion, even if a different user races them. For a
+   lost response, locate the existing DOCX by approval and publisher in
+   Exchange and call `OfficeReport::reconcile` with that ID. A pending
+   reservation blocks further attempts. Only clear it manually after all
+   workers stop and the owner confirms the attempt produced no release.
+   This example issues ordinary DOCX reports. Use separate host decisions
+   for named deliveries or PDF.
 5. Change the working workbook and verify the downloaded DOCX still contains
    the previous amount and phrase. Revoke a reader's workbook access while
    preserving Download on the memo. Stage two pending file events for files

@@ -109,10 +109,29 @@ final readonly class OfficeReport
         if ((int) $row->retain_until <= now()->getTimestamp()) {
             throw new LogicException('The assignment retention period has ended.');
         }
+        $this->desk->reserve($publisher, $approval);
         $key = hash('sha256', json_encode([self::SYSTEM, $approval->id, $approval->snapshotDigest], JSON_THROW_ON_ERROR));
         $release = $this->exchange->releases($publisher->withIdempotencyKey($key))->create(
             $node, $approval->revisionId, new CreateReleaseInput(approvalId: $approval->id),
         );
+        $this->matchRelease($approval, $release);
+        $this->desk->issued($release);
+
+        return $release;
+    }
+
+    /** Recover a lost create response using the existing Exchange record, never another conversion. */
+    public function reconcile(
+        DriveHandle $publisher,
+        string $node,
+        string $request,
+        string $decisionDigest,
+        string $releaseId,
+    ): DocumentReleaseData {
+        $approval = $this->approved($publisher, $node, $request, $decisionDigest);
+        $actor = $publisher->actor()->authorizable() ?? throw new LogicException('A publisher is required.');
+        Gate::forUser($actor)->authorize('issue-office-report', [$publisher->snapshot()->id, $node, $approval]);
+        $release = $this->exchange->releases($publisher)->find($node, $releaseId);
         $this->matchRelease($approval, $release);
         $this->desk->issued($release);
 
@@ -184,7 +203,7 @@ final readonly class OfficeReport
     {
         $expected = $approval->sources[0] ?? null;
         $actual = $release->sources[0] ?? null;
-        if ($release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())
+        if ($release->recipientSubject !== null || $release->format->value !== 'docx' || $release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())
             || $approval->state !== ApprovalState::Approved || $release->approvalId !== $approval->id
             || $release->documentId !== $approval->documentId || $release->revisionId !== $approval->revisionId
             || count($approval->sources) !== 1 || count($release->sources) !== 1 || $actual === null || $expected === null

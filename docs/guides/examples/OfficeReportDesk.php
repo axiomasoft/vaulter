@@ -90,11 +90,7 @@ final readonly class OfficeReportDesk
             || $projector->snapshot()->id !== $viewer->snapshot()->id) {
             throw new LogicException('Invalid decision.');
         }
-        $preview = $this->preview($viewer, $memo, $request);
-        if (!hash_equals($preview['proof'], $proof)) {
-            throw new LogicException('Refresh the assignment.');
-        }
-        $this->transition($projector, $memo, $request, $preview['version'], $decision, self::subject($viewer));
+        $this->transition($projector, $memo, $request, null, $decision, self::subject($viewer), $viewer, $proof);
     }
 
     public function reassign(DriveHandle $author, string $memo, string $request, int $version, string $next): void
@@ -124,9 +120,27 @@ final readonly class OfficeReportDesk
         ])->first() ?? throw new LogicException('Missing release decision.');
     }
 
+    /** Commit a single publisher claim before conversion. An unknown outcome requires reconciliation. */
+    public function reserve(DriveHandle $publisher, RevisionApprovalData $approval): void
+    {
+        $subject = self::subject($publisher);
+        if (strlen($subject) > 255 || $this->database->connection()->transactionLevel() !== 0
+            || $this->requests()->where([
+                'drive' => $publisher->snapshot()->id, 'approval' => $approval->id,
+                'state' => ApprovalState::Approved->value, 'digest' => $approval->snapshotDigest,
+                'version' => $approval->sourceVersion, 'event_hash' => $approval->eventHash,
+            ])->whereNull('publisher')->whereNull('release_id')->where('retain_until', '>', now()->getTimestamp())
+                ->update(['publisher' => $subject]) !== 1) {
+            throw new LogicException('Check the existing issue request before publishing.');
+        }
+    }
+
     public function issued(DocumentReleaseData $release): void
     {
-        $rows = $this->requests()->where(['approval' => $release->approvalId, 'state' => ApprovalState::Approved->value]);
+        $rows = $this->requests()->where([
+            'approval' => $release->approvalId, 'state' => ApprovalState::Approved->value,
+            'publisher' => $release->createdBySubject, 'revision' => $release->revisionId,
+        ]);
         $result = ['release_id' => $release->id, 'artifact_sha256' => $release->artifactSha256];
         (clone $rows)->whereNull('release_id')->update($result);
         if (!$rows->where($result)->exists()) {
@@ -134,13 +148,31 @@ final readonly class OfficeReportDesk
         }
     }
 
-    private function transition(DriveHandle $writer, string $memo, string $request, int $version, ApprovalState $state, string $reviewer): void
-    {
-        $this->database->transaction(function (Connection $db) use ($writer, $memo, $request, $version, $state, $reviewer): void {
+    private function transition(
+        DriveHandle $writer,
+        string $memo,
+        string $request,
+        ?int $version,
+        ApprovalState $state,
+        string $reviewer,
+        ?DriveHandle $viewer = null,
+        ?string $proof = null,
+    ): void {
+        $this->database->transaction(function (Connection $db) use ($writer, $memo, $request, $version, $state, $reviewer, $viewer, $proof): void {
             $rows = $db->table('office_report_requests')->where([
                 'drive' => $writer->snapshot()->id, 'memo' => $memo, 'request_id' => $request,
             ]);
             $row = (clone $rows)->lockForUpdate()->first();
+            if ($state->isTerminal()) {
+                if ($viewer === null || $proof === null) {
+                    throw new LogicException('Missing reviewer.');
+                }
+                $preview = $this->preview($viewer, $memo, $request);
+                if (!hash_equals($preview['proof'], $proof)) {
+                    throw new LogicException('Refresh the assignment.');
+                }
+                $version = $preview['version'];
+            }
             if (!$row || $row->state !== ApprovalState::Pending->value || (int) $row->version !== $version
                 || (int) $row->retain_until <= now()->getTimestamp() || ($state->isTerminal() && $row->reviewer !== $reviewer)) {
                 throw new LogicException('The assignment changed.');
