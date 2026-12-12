@@ -23,11 +23,12 @@ REQUIRED = {
     "v_documents", "v_document_revisions", "v_document_payloads", "v_document_revision_payloads",
     "v_document_sync_states", "v_document_revision_sync_states", "v_nodes", "v_node_grants",
     "v_collaboration_heads", "v_collaboration_receipts", "v_collaboration_updates", "v_collaboration_commands",
+    "v_collaboration_permission_versions", "v_collaboration_client_ids", "v_outbox_consumers", "office_report_requests",
     "v_sheets_commands", "v_idempotency_keys", "v_document_releases", "v_document_release_sources",
     "v_document_revision_approvals", "v_document_revision_approval_sources", "v_outbox",
     "v_outbox_deliveries", "office_assignments", "office_notices", "office_receipts", "office_tasks",
 }
-STABLE = REQUIRED - {"v_outbox", "v_outbox_deliveries", "office_notices", "office_receipts", "office_tasks"}
+STABLE = REQUIRED - {"v_outbox_consumers", "v_outbox", "v_outbox_deliveries", "office_notices", "office_receipts", "office_tasks"}
 
 
 def save(path, data):
@@ -56,6 +57,8 @@ class Lab:
         self.env = dict(PATH=os.environ["PATH"], PGHOST=str(self.socket), PGPORT=str(port),
                         PGUSER=getpass.getuser(), PGOPTIONS="-c timezone=UTC -c datestyle=ISO,MDY",
                         PGTZ="UTC", PGCLIENTENCODING="UTF8")
+
+    def require_source(self):
         marker = self.sql(SOURCE, "SELECT shobj_description(oid, 'pg_database') FROM pg_database "
                                   "WHERE datname = current_database()")
         if marker != "vaulter:isolated-office-drill":
@@ -114,6 +117,7 @@ class Lab:
         return json.loads(values)
 
     def capture(self, work, media, case, installation):
+        self.require_source()
         if work.is_relative_to(media):
             raise ValueError("store the rehearsal outside Media")
         report = read(installation)
@@ -129,7 +133,8 @@ class Lab:
         subprocess.run(["pg_dump", "-w", "-Fc", "--no-owner", "--no-acl", "-f", work / "db.dump", SOURCE],
                        env=self.env, check=True)
         shutil.copytree(media, work / "media", symlinks=True)
-        if self.inventory(SOURCE) != before or media_tree(media) != objects or media_tree(work / "media") != objects:
+        if (self.inventory(SOURCE) != before or self.boundary(SOURCE) != point
+                or media_tree(media) != objects or media_tree(work / "media") != objects):
             raise RuntimeError("writers changed the recovery point, quiesce the whole stack and start again")
         shutil.copyfile(case, work / "case.json")
         shutil.copyfile(installation, work / "installation.json")
@@ -138,7 +143,7 @@ class Lab:
                                            name: digest(work / name) for name in ("db.dump", "case.json", "installation.json")
                                        }))
 
-    def restore(self, point_dir, expected, work, host):
+    def restore(self, point_dir, expected, work, host, offline):
         start = time.monotonic()
         if digest(point_dir / "point.json") != expected:
             raise ValueError("recovery manifest differs from the independently recorded digest")
@@ -181,18 +186,23 @@ class Lab:
         changed = sorted(name for name in stable if restored[name] != after[name])
         if changed or self.boundary(db)["pending"] or not replay.get("ok"):
             raise RuntimeError(f"replay incomplete or owner data changed: {changed}")
-        current = self.boundary(SOURCE)
+        if not offline:
+            self.require_source()
+        current = None if offline else self.boundary(SOURCE)
         counts, later, missing = {}, {}, {}
         for category in ("receipts", "sheets", "commands", "effects"):
             known = {tuple(row) for row in point["boundary"][category]}
-            live = {tuple(row) for row in current[category]}
             counts[category] = len(known)
+            if current is None:
+                continue
+            live = {tuple(row) for row in current[category]}
             later[category] = sorted(live - known, key=json.dumps)
             missing[category] = sorted(known - live, key=json.dumps)
         save(work / "recovery.json", dict(database=db, snapshot=expected, captured=point["captured"],
                                          outbox_through=point["boundary"]["outbox"], rooms=point["boundary"]["rooms"],
-                                         confirmed=counts, after_point=later, absent_on_source=missing,
-                                         source_outbox_now=current["outbox"],
+                                         confirmed=counts, after_point=None if offline else later,
+                                         absent_on_source=None if offline else missing,
+                                         source_outbox_now=None if offline else current["outbox"],
                                          objects=len(point["objects"]), replay=replay,
                                          restore_seconds=round(restored_at - start, 3),
                                          total_seconds=round(time.monotonic() - start, 3)))
@@ -207,6 +217,7 @@ def main():
     for option in ("media", "case", "installation"):
         capture.add_argument("--" + option, type=Path, required=True)
     restore = commands.add_parser("restore")
+    restore.add_argument("--offline", action="store_true", help="source lost, later operations unknown")
     restore.add_argument("--point", type=Path, required=True)
     restore.add_argument("--sha256", required=True)
     restore.add_argument("--host", type=Path, required=True)
@@ -218,7 +229,7 @@ def main():
         lab.capture(work, args.media.resolve(strict=True), args.case, args.installation)
         print(digest(work / "point.json"))
     else:
-        lab.restore(args.point.resolve(strict=True), args.sha256, work, args.host.resolve(strict=True))
+        lab.restore(args.point.resolve(strict=True), args.sha256, work, args.host.resolve(strict=True), args.offline)
 
 
 if __name__ == "__main__":

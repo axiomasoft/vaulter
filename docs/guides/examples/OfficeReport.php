@@ -35,6 +35,7 @@ final readonly class OfficeReport
         private ReviewCheckpoints $checkpoints,
         private ReviewManager $review,
         private ExchangeManager $exchange,
+        private OfficeReportDesk $desk,
     ) {}
 
     /** @param array{sheet_id: string, table_id: string, row_ids: list<string>, column_ids: list<string>} $selector */
@@ -83,7 +84,8 @@ final readonly class OfficeReport
                 if ($memo->nodeId !== $node || $author->nodes()->find($node)->id !== $node) {
                     throw new LogicException('The memo is outside this drive.');
                 }
-                $this->review->approvals($author)->bind($node, $memo, $input);
+                $binding = $this->review->approvals($author)->bind($node, $memo, $input);
+                $this->desk->register($author->snapshot()->id, $checkpoint, $binding, $input->retainUntil->getTimestamp());
             },
         );
     }
@@ -94,11 +96,25 @@ final readonly class OfficeReport
         $approval = $this->approved($publisher, $node, $request, $decisionDigest);
         $actor = $publisher->actor()->authorizable() ?? throw new LogicException('A publisher is required.');
         Gate::forUser($actor)->authorize('issue-office-report', [$publisher->snapshot()->id, $node, $approval]);
+        $row = $this->desk->confirmed($publisher, $node, $approval);
+        if ($row->release_id !== null) {
+            $saved = $this->exchange->releases($publisher)->find($node, $row->release_id);
+            $this->matchRelease($approval, $saved);
+            if ($saved->artifactSha256 !== $row->artifact_sha256) {
+                throw new LogicException('Reconcile the existing release.');
+            }
+
+            return $saved;
+        }
+        if ((int) $row->retain_until <= now()->getTimestamp()) {
+            throw new LogicException('The assignment retention period has ended.');
+        }
         $key = hash('sha256', json_encode([self::SYSTEM, $approval->id, $approval->snapshotDigest], JSON_THROW_ON_ERROR));
         $release = $this->exchange->releases($publisher->withIdempotencyKey($key))->create(
             $node, $approval->revisionId, new CreateReleaseInput(approvalId: $approval->id),
         );
         $this->matchRelease($approval, $release);
+        $this->desk->issued($release);
 
         return $release;
     }
@@ -110,13 +126,20 @@ final readonly class OfficeReport
             || !hash_equals($approval->snapshotDigest, $decisionDigest) || count($approval->sources) !== 1) {
             throw new LogicException('The selected report is not approved.');
         }
-        $source = $approval->sources[0];
-        $this->recheck($drive, new ApprovalSourceInput(
+        $this->desk->confirmed($drive, $node, $approval);
+        $this->verifySource($drive, $approval);
+
+        return $approval;
+    }
+
+    public function verifySource(DriveHandle $drive, RevisionApprovalData $approval): ApprovalSourceInput
+    {
+        $source = $approval->sources[0] ?? throw new LogicException('Missing selection.');
+
+        return $this->recheck($drive, new ApprovalSourceInput(
             $source->sourceKind, $source->sourceNodeId, $source->sourceRevisionId,
             $source->sourceSelector, $source->resolvedValue, $source->valueSha256,
         ));
-
-        return $approval;
     }
 
     /** Additional edition gate. Readers need the workbook grant but never the private working memo. */
@@ -137,6 +160,9 @@ final readonly class OfficeReport
                 || count($release->sources) !== 1) {
                 return false;
             }
+            $row = $this->desk->forRelease($publisher->snapshot()->id, $memo, $release);
+            $approval = $this->approved($publisher, $memo, $row->request_id, $row->digest);
+            $this->matchRelease($approval, $release);
             $source = $release->sources[0];
             $reader = $publisher->actingAs($viewer);
             $node = $reader->nodes()->find($source->sourceNodeId);
@@ -158,7 +184,8 @@ final readonly class OfficeReport
     {
         $expected = $approval->sources[0] ?? null;
         $actual = $release->sources[0] ?? null;
-        if ($approval->state !== ApprovalState::Approved || $release->approvalId !== $approval->id
+        if ($release->revokedAt !== null || ($release->expiresAt !== null && $release->expiresAt <= now())
+            || $approval->state !== ApprovalState::Approved || $release->approvalId !== $approval->id
             || $release->documentId !== $approval->documentId || $release->revisionId !== $approval->revisionId
             || count($approval->sources) !== 1 || count($release->sources) !== 1 || $actual === null || $expected === null
             || $actual->sourceKind !== $expected->sourceKind || $actual->sourceRevisionId !== $expected->sourceRevisionId

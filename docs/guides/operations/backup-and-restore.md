@@ -49,7 +49,7 @@ application with the default `v_` prefix, one local Media disk, the same
 encryption configuration and the PostgreSQL 18 tools. Run as the database
 owner with a private Unix socket directory (0700), database name
 `office_drill_source` and database comment `vaulter:isolated-office-drill`.
-Keep the source laboratory online for comparison. Block outbound traffic,
+Keep the source laboratory online for comparison when available. Block outbound traffic,
 stop all writers, maintenance, Hub and queues together before capture.
 Only the local review consumer will be replayed. A production database,
 S3 bucket or external webhook receiver is outside this rehearsal.
@@ -58,7 +58,8 @@ S3 bucket or external webhook receiver is outside this rehearsal.
 
 Install the regulated profile and repeat with the AI profile. Use
 [the review consumer and migration](/concepts/events#repair-a-review-task-after-missed-delivery),
-copy the OfficeReport class below into the app and register both the host
+copy OfficeReport and OfficeReportDesk into the app, install the host
+report migration on the Vaulter connection and register both the host
 projection module and the Editor Pro workbook source resolver. Bind the
 resolver with the actual origin and path used by the document link.
 A report in this example contains one approved workbook range.
@@ -92,9 +93,15 @@ $this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookRelease
    `accepted` requires a fresh read and explicit selection. On a lost response
    look up the Review binding by external request before attempting a new
    assignment. Use the same assignment ID for that request.
-4. Let the host decision service recheck the signed basis, current reviewer,
-   assignment version and access to both sources under a lock. Project the
-   reassignment and decision with increasing versions via `recordOutcome`.
+4. `OfficeReportDesk::register` records the accepted ACK, covered position,
+   immutable revision, state version and approval in the same transaction.
+   Use the actor's exact morph type and ID joined by a colon as reviewer.
+   Call `reassign` with the current assignment version. Show the reviewer
+   the values and memo from `preview`. Pass its proof back to `vote` when
+   they choose Approved or Rejected. The desk reopens both sources and
+   checks the assignment version under a lock before projecting the vote.
+   The host records the human voter separately from the service actor
+   applying the event. A lost response requires reading the owner record.
    Block direct decision routes outside that service. In `issue-office-report`
    authorize the publisher against the terminal host decision and snapshot
    digest. Persist the returned release ID and SHA-256 with that decision.
@@ -104,6 +111,22 @@ $this->app->bind(EmbeddedSourceResolver::class, fn ($app) => new WorkbookRelease
    the previous amount and phrase. Revoke a reader's workbook access while
    preserving Download on the memo. Stage two pending file events for files
    with active host assignments. Pause the relay before it delivers them.
+   Every pending file event in this dedicated lab must belong to an enrolled
+   assignment. Use a separate lab for files outside the review workflow.
+
+The example requires host gates for `review-office-report` (current human
+reviewer), `reassign-office-report` (project manager and allowed next
+reviewer) and `project-office-vote` (the trusted projector for this drive).
+Resolve both viewer and projector on the server. Keep the projector's Edit
+permission out of the viewer's session. On a lost response compare the
+host's release ID and artifact digest before retrying issuance. Preserve
+the host table and approval history when disabling these routes.
+
+::: details Record the accepted checkpoint and decision
+<<< @/guides/examples/OfficeReportMigration.php
+
+<<< @/guides/examples/OfficeReportDesk.php
+:::
 
 ::: details Bind a Collaboration checkpoint and a Sheets selection to Review
 <<< @/guides/examples/OfficeReport.php
@@ -152,6 +175,11 @@ the scenario stay on the original laboratory and outside the restored set.
 python3 scripts/release/office_recovery.py --socket "$socket" restore \
     --point "$snapshot" --sha256 "$recorded_digest" --host "$clean_host"
 ```
+
+If the original laboratory has been lost, pass `--offline` to restore to
+a different isolated PostgreSQL cluster. The controller records null for
+the source comparison and later operations. Recover that information from
+the external receipt log before deciding on cutover.
 
 Inspect `recovery.json` for elapsed time, the restored boundary, later
 operations and receipts now absent on the source. The controller compares

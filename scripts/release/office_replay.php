@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Office\OfficeProjection;
 use App\Office\OfficeReport;
+use App\Office\OfficeReportDesk;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -61,7 +62,9 @@ $bad = $db->selectOne(<<<'SQL'
             SELECT 1 FROM v_collaboration_updates u
             LEFT JOIN v_collaboration_receipts r USING (document_id, generation, update_id, seq, sha256)
             WHERE u.document_id = h.document_id AND u.generation = h.generation
-              AND (u.seq <= h.checkpoint_seq OR u.seq > h.head_seq OR r.update_id IS NULL)
+              AND (u.seq <= h.checkpoint_seq OR u.seq > h.head_seq OR r.update_id IS NULL
+                OR u.payload IS NULL OR encode(sha256(CASE WHEN u.payload_raw THEN u.payload
+                    ELSE decode(convert_from(u.payload, 'UTF8'), 'base64') END), 'hex') IS DISTINCT FROM u.sha256)
         )
     )
     SQL);
@@ -77,11 +80,17 @@ $binding = $reports->approved($publisher, $node, $case['request'], $case['snapsh
 $memo = Documents::in($publisher)->content($node, $binding->revisionId);
 ensureDrill($memo->revision !== null && $memo->content->contentHash() === $case['memo_hash'], 'Wrong memo revision.');
 $ack = $case['ack'];
+$confirmed = app(OfficeReportDesk::class)->confirmed($publisher, $node, $binding);
+ensureDrill($confirmed->revision === $memo->revision->id && (int) $confirmed->state_version === $memo->revision->stateVersion
+    && (int) $confirmed->generation === $ack['generation'] && (int) $confirmed->ack_seq === $ack['seq']
+    && $confirmed->update_id === $ack['update_id'] && $confirmed->update_hash === $ack['sha256']
+    && (int) $confirmed->covered_through >= $ack['seq'] && $confirmed->release_id === $case['release']
+    && $confirmed->artifact_sha256 === $case['artifact_sha256'], 'ACK, selection and decision do not agree.');
 $receipt = ['document_id' => $memo->documentId, 'generation' => $ack['generation'], 'update_id' => $ack['update_id']];
 ensureDrill($db->table('v_collaboration_receipts')->where($receipt + ['seq' => $ack['seq'], 'sha256' => $ack['sha256']])->count() === 1
     && $memo->revision->epoch === $ack['generation']
     && $db->table('v_collaboration_heads')->where(['document_id' => $memo->documentId, 'generation' => $ack['generation']])
-        ->where('checkpoint_seq', '>=', $ack['seq'])->exists(), 'Missing approval checkpoint.');
+        ->where('checkpoint_seq', '>=', $confirmed->covered_through)->exists(), 'Missing approval checkpoint.');
 $exchange = app(ExchangeManager::class);
 $releases = $exchange->releases($publisher);
 $release = $releases->find($node, $case['release']);
