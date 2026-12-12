@@ -6,8 +6,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Route;
 use Packman\Config\Exceptions\InvalidConfiguration;
+use Packman\Context\Contracts\ContextResolverInterface;
+use Packman\Context\Data\ScopeRef;
+use Packman\Context\Exceptions\ScopeUnavailableException;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Tenancy\TenantResolver;
+use Vaulter\Tenancy\PackmanTenantResolver;
 use Vaulter\Tenancy\RestoreTenantContext;
 use Vaulter\Tests\TestCase;
 
@@ -90,5 +94,41 @@ it('propagates and cleans up vaulter.tenant_id across sequential queued jobs wit
     {
         public string $tenantId = 'tenant-b';
     };
-    expect(fn () => $middleware->handle($mismatchJob, fn (): null => null))->toThrow(InvalidArgumentException::class);
+    expect(fn () => $middleware->handle($mismatchJob, fn (): null => null))->toThrow(InvalidArgumentException::class)
+        ->and(RestoreTenantContext::current())->toBeNull();
+});
+
+it('checks job keys against the live host scope without replacing its resolver', function (): void {
+    $host = new class implements ContextResolverInterface
+    {
+        public ?ScopeRef $scope = null;
+
+        public function current(): ?ScopeRef
+        {
+            return $this->scope;
+        }
+    };
+    $this->app->instance(ContextResolverInterface::class, $host);
+    $this->app->instance(TenancyOptions::class, new TenancyOptions(true, PackmanTenantResolver::class));
+    $this->app->forgetInstance(TenantResolver::class);
+    $middleware = new RestoreTenantContext;
+    $job = (object) ['tenantId' => '007'];
+    $host->scope = new ScopeRef('7');
+    expect(fn () => $middleware->handle($job, fn () => null))->toThrow(InvalidArgumentException::class);
+
+    $host->scope = new ScopeRef('007');
+    $middleware->handle($job, function () use ($host): void {
+        expect(RestoreTenantContext::current())->toBe('007');
+        $host->scope = new ScopeRef('0');
+        expect(app(TenantResolver::class)->current())->toBe('0');
+    });
+    expect(RestoreTenantContext::current())->toBeNull();
+    $host->scope = new ScopeRef('global');
+    expect(app(TenantResolver::class)->current())->toBeNull()
+        ->and(fn () => $middleware->handle($job, fn () => null))->toThrow(InvalidArgumentException::class);
+
+    $host->scope = null;
+    Context::add(RestoreTenantContext::CONTEXT_KEY, '007');
+    expect(fn () => $middleware->handle($job, fn () => null))->toThrow(ScopeUnavailableException::class)
+        ->and(RestoreTenantContext::current())->toBeNull();
 });

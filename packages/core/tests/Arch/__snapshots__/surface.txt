@@ -171,6 +171,9 @@ Vaulter\Contracts\Security\ProductionInvariant spi:implement since 1.0 interface
   public function id(): string
   public function violation(): ?string
 
+Vaulter\Contracts\Tenancy\HostTenantResolver spi:implement since 1.0 interface extends Vaulter\Contracts\Tenancy\TenantResolver
+  public function current(): ?string
+
 Vaulter\Contracts\Tenancy\ResolvesOwnerTenant spi:implement since 1.0 interface
   public function tenantOf(Illuminate\Database\Eloquent\Model $owner): int|null|string
 
@@ -898,6 +901,10 @@ Vaulter\Support\Identity api since 1.0 final class
 
 Vaulter\Support\LoadTier spi:call since 1.0 final class
   public static function label(): string
+
+Vaulter\Tenancy\PackmanTenantResolver api since 1.0 final readonly class implements Vaulter\Contracts\Tenancy\HostTenantResolver
+  public function __construct(Packman\Context\Contracts\ContextResolverInterface $context)
+  public function current(): ?string
 
 Vaulter\Tenancy\RestoreTenantContext api since 1.0 final readonly class
   public const string CONTEXT_KEY = 'vaulter.tenant_id'

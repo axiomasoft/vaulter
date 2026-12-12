@@ -35,6 +35,24 @@ hard-coding one.
 - `tenancy.enabled` — the global flag, read by `TenancyConfig::enabled()`.
 - The column is always `tenant_id` (`TenancyConfig::COLUMN`).
 
+### Using the active Packman scope
+
+Set `vaulter.tenancy.resolver` to `Vaulter\Tenancy\PackmanTenantResolver::class` and bind
+`Packman\Context\Contracts\ContextResolverInterface` in the host. For Axiomasoft Tenant,
+`new RuntimeScopeResolver($runtime, namespace: 'org')` exposes the local identifier for
+the `org` namespace. Use this form when your column stores that identifier directly.
+Match the configured host key type, including UUID or ULID sentinel conventions.
+
+Hosts with another tenancy library can implement `Vaulter\Contracts\Tenancy\HostTenantResolver`
+directly. It extends `TenantResolver` with a stable string key. Vaulter checks queued keys against
+this resolver and leaves the binding in place. Existing `TenantResolver` implementations keep
+their previous job restoration behavior.
+
+Initialize the host frame before `vaulter.tenant` middleware and restore it before each queued job.
+A conflicting queued key is refused. The resolver stays live inside the handler and the middleware
+clears `vaulter.tenant_id` on exit. Only explicit `global` and `system` scopes map to a null tenant.
+An unavailable scope raises `ScopeUnavailableException`.
+
 ### A note on the `tenant_id` column
 
 The Drive tables (`v_drives`, `v_nodes`, `v_blobs`, `v_files`, …) **always** carry

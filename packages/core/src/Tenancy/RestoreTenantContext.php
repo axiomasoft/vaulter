@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Context;
 use InvalidArgumentException;
 use Packman\Attributes\Api;
 use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Contracts\Tenancy\HostTenantResolver;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Support\Identity;
 
@@ -45,15 +46,18 @@ final readonly class RestoreTenantContext
      */
     public function handle(mixed $passable, Closure $next): mixed
     {
-        if ($passable instanceof Request) {
-            return $this->handleRequest($passable, $next);
+        if (!is_object($passable)) {
+            return $next($passable);
         }
 
-        if (is_object($passable)) {
-            return $this->handleJob($passable, $next);
+        try {
+            return $passable instanceof Request
+                ? $this->handleRequest($passable, $next)
+                : $this->handleJob($passable, $next);
+        } finally {
+            // Resolution and validation can fail before the handler runs.
+            Context::forget(self::CONTEXT_KEY);
         }
-
-        return $next($passable);
     }
 
     /**
@@ -80,11 +84,7 @@ final readonly class RestoreTenantContext
             Context::forget(self::CONTEXT_KEY);
         }
 
-        try {
-            return $next($request);
-        } finally {
-            Context::forget(self::CONTEXT_KEY);
-        }
+        return $next($request);
     }
 
     /**
@@ -104,8 +104,27 @@ final readonly class RestoreTenantContext
         }
 
         $tenant = $fromContext ?? $fromJob;
-        $hadResolved = $container->resolved(TenantResolver::class);
-        $previousResolver = $hadResolved ? $container->make(TenantResolver::class) : null;
+        $configured = $container->make(TenancyOptions::class)->resolver;
+        $hostOwned = $configured !== null && is_a($configured, HostTenantResolver::class, true);
+        $previousResolver = $hostOwned || $container->resolved(TenantResolver::class)
+            ? $container->make(TenantResolver::class)
+            : null;
+        if ($hostOwned && !$previousResolver instanceof HostTenantResolver) {
+            throw new InvalidArgumentException('Configured host tenancy requires a live host resolver.');
+        }
+
+        // A host-owned frame must already be restored. Never shadow it with the job payload.
+        if ($previousResolver instanceof HostTenantResolver) {
+            $active = $previousResolver->current();
+            if ($tenant !== null && $active !== $tenant) {
+                throw new InvalidArgumentException('Queued job tenant_id does not match the active host scope.');
+            }
+            if ($active !== null) {
+                Context::add(self::CONTEXT_KEY, $active);
+            }
+
+            return $next($job);
+        }
 
         if ($tenant !== null && $tenant !== '') {
             Context::add(self::CONTEXT_KEY, $tenant);
@@ -125,7 +144,6 @@ final readonly class RestoreTenantContext
         try {
             return $next($job);
         } finally {
-            Context::forget(self::CONTEXT_KEY);
             if ($tenant !== null && $tenant !== '') {
                 if ($previousResolver instanceof TenantResolver) {
                     $container->instance(TenantResolver::class, $previousResolver);
