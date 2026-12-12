@@ -19,20 +19,7 @@ use Vaulter\Contracts\Observability\TraceRecorder;
  * breaks business operations.
  *
  * @phpstan-type ParsedTraceparent array{traceId: string, spanId: string, flags: int}
- * @phpstan-type SpanLink array{traceId: string, spanId: string, flags: int}
- * @phpstan-type RecordedSpan array{
- *     traceId: string,
- *     spanId: string,
- *     parentSpanId: ?string,
- *     name: string,
- *     kind: int,
- *     startTimeUnixNano: int,
- *     endTimeUnixNano: int,
- *     attributes: array<string, scalar>,
- *     links: list<SpanLink>,
- *     statusCode: int,
- *     statusMessage: string
- * }
+ * @phpstan-import-type RecordedSpan from OtlpSpanEncoder
  */
 #[Internal]
 final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
@@ -56,8 +43,6 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
     private const int DNS_TYPE_AAAA = 28;
 
     private const int SPAN_KIND_INTERNAL = 1;
-
-    private const int STATUS_UNSET = 0;
 
     private const int STATUS_OK = 1;
 
@@ -301,106 +286,7 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
      */
     public static function encodeExportTraceServiceRequest(array $spans, string $serviceName): string
     {
-        $encodedSpans = '';
-        foreach ($spans as $span) {
-            $encodedSpans .= self::lengthDelimitedField(2, self::encodeSpan($span));
-        }
-
-        $scope = self::lengthDelimitedField(1, 'vaulter.core');
-        $scopeSpans = self::lengthDelimitedField(1, $scope).$encodedSpans;
-
-        $resource = self::lengthDelimitedField(1, self::encodeKeyValue('service.name', $serviceName));
-        $resourceSpans = self::lengthDelimitedField(1, $resource)
-            .self::lengthDelimitedField(2, $scopeSpans);
-
-        return self::lengthDelimitedField(1, $resourceSpans);
-    }
-
-    /** @param RecordedSpan $span */
-    private static function encodeSpan(array $span): string
-    {
-        $out = self::lengthDelimitedField(1, (string) hex2bin($span['traceId']))
-            .self::lengthDelimitedField(2, (string) hex2bin($span['spanId']));
-
-        if ($span['parentSpanId'] !== null) {
-            $out .= self::lengthDelimitedField(4, (string) hex2bin($span['parentSpanId']));
-        }
-
-        $out .= self::lengthDelimitedField(5, $span['name'])
-            .self::varintField(6, $span['kind'])
-            .self::fixed64Field(7, $span['startTimeUnixNano'])
-            .self::fixed64Field(8, $span['endTimeUnixNano']);
-
-        foreach ($span['attributes'] as $key => $value) {
-            $out .= self::lengthDelimitedField(9, self::encodeKeyValue($key, $value));
-        }
-
-        foreach ($span['links'] as $link) {
-            $encodedLink = self::lengthDelimitedField(1, (string) hex2bin($link['traceId']))
-                .self::lengthDelimitedField(2, (string) hex2bin($link['spanId']))
-                .self::fixed32Field(6, $link['flags']);
-            $out .= self::lengthDelimitedField(13, $encodedLink);
-        }
-
-        $status = '';
-        if ($span['statusMessage'] !== '') {
-            $status .= self::lengthDelimitedField(2, $span['statusMessage']);
-        }
-        $status .= self::varintField(3, $span['statusCode'] === self::STATUS_ERROR ? self::STATUS_ERROR : ($span['statusCode'] === self::STATUS_OK ? self::STATUS_OK : self::STATUS_UNSET));
-
-        return $out.self::lengthDelimitedField(15, $status);
-    }
-
-    private static function encodeKeyValue(string $key, int|float|string|bool $value): string
-    {
-        $any = match (true) {
-            is_bool($value) => self::varintField(2, $value ? 1 : 0),
-            is_int($value) => self::varintField(3, $value),
-            is_float($value) => self::doubleField(4, $value),
-            default => self::lengthDelimitedField(1, $value),
-        };
-
-        return self::lengthDelimitedField(1, $key)
-            .self::lengthDelimitedField(2, $any);
-    }
-
-    private static function lengthDelimitedField(int $fieldNumber, string $bytes): string
-    {
-        return self::varint(($fieldNumber << 3) | 2)
-            .self::varint(strlen($bytes))
-            .$bytes;
-    }
-
-    private static function varintField(int $fieldNumber, int $value): string
-    {
-        return self::varint(($fieldNumber << 3) | 0).self::varint($value);
-    }
-
-    private static function fixed64Field(int $fieldNumber, int $value): string
-    {
-        return self::varint(($fieldNumber << 3) | 1).pack('P', $value);
-    }
-
-    private static function fixed32Field(int $fieldNumber, int $value): string
-    {
-        return self::varint(($fieldNumber << 3) | 5).pack('V', $value);
-    }
-
-    private static function doubleField(int $fieldNumber, float $value): string
-    {
-        return self::varint(($fieldNumber << 3) | 1).pack('e', $value);
-    }
-
-    private static function varint(int $value): string
-    {
-        $bytes = '';
-        $remaining = $value;
-        while (($remaining & ~0x7F) !== 0) {
-            $bytes .= chr(($remaining & 0x7F) | 0x80);
-            $remaining = ($remaining >> 7) & (PHP_INT_MAX >> 6);
-        }
-
-        return $bytes.chr($remaining);
+        return OtlpSpanEncoder::encode($spans, $serviceName);
     }
 
     /** @param RecordedSpan $span */
