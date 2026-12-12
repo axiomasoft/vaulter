@@ -1767,6 +1767,7 @@
             "packages/documents/tests/Types/ContentSizeLimitTest.php",
             "packages/documents/tests/Types/DegradedContentTest.php",
             "packages/documents/tests/Types/DocumentTypeRegistryTest.php",
+            "packages/documents/tests/Types/JsonDocumentContentTest.php",
             "packages/documents/tests/Types/UnknownDocumentTypeFallbackTest.php"
           ]
         },

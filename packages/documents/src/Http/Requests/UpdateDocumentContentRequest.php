@@ -7,6 +7,7 @@ namespace Vaulter\Documents\Http\Requests;
 use Illuminate\Support\Str;
 use Packman\Attributes\Internal;
 use Vaulter\Documents\Content\TipTap\BlockIdentity;
+use Vaulter\Documents\Http\Support\JsonDocumentContent;
 use Vaulter\Http\Requests\VaulterFormRequest;
 
 /**
@@ -25,7 +26,15 @@ final class UpdateDocumentContentRequest extends VaulterFormRequest
         $content = $this->json('content');
         $body = json_decode($this->getContent(), associative: true);
         if (is_array($content) && is_array($body) && is_array($body['content'] ?? null)) {
-            $this->merge(['content' => $this->restoreTextWhitespace($content, $body['content'])]);
+            $raw = $body['content'];
+            if ($content === $raw) {
+                return;
+            }
+
+            // Keep the block-aware text fallback for rich text transformed by host middleware.
+            $this->merge(['content' => JsonDocumentContent::matches($content, $raw)
+                ? $raw
+                : $this->restoreTextWhitespace($content, $raw)]);
         }
     }
 

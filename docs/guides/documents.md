@@ -226,6 +226,20 @@ that is not registered answers `422 unknown_document_type`. The actor needs the 
 the destination (and the workspace-create gate of the permission driver), and the drive profile
 must allow the document type.
 
+For JSON creation and full replacement, `content` is data. Empty strings, `null`
+and padded text reach the codec as distinct values, including in extension types.
+The name and other envelope fields still use the host's normal input rules. If host
+middleware changes the content beyond Laravel's usual string normalization, its
+edited tree takes precedence. Rich text retains the existing block-aware handling
+of text runs on PUT. Codecs still enforce their own format and size limits.
+
+When upgrading, refresh cached routes and workers together. Creation now uses the
+preserved content when comparing an `Idempotency-Key`. A retry across the upgrade
+can return `422 idempotency_key_reused` for a body previously trimmed by Laravel.
+Reconcile the original creation before submitting another request with a new key.
+Existing documents and receipts remain unchanged. Downgrading restores the previous
+input normalization for new requests.
+
 ## Reading content
 
 Fetch the document's **working state** — the latest content, including the full TipTap doc:
