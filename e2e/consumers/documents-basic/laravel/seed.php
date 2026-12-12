@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Models\Project;
 use App\Models\User;
+use App\Office\OfficeProject;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Data\Access\GrantInput;
@@ -97,6 +101,15 @@ $markdown = json_decode((string) file_get_contents($fixtures.'/markdown.json'), 
 $fixturePassword = bin2hex(random_bytes(24));
 $owner = user('Owner', $fixturePassword);
 $reader = user('Reader', $fixturePassword);
+$reviewer = user('Reviewer', $fixturePassword);
+Schema::create('projects', static function (Blueprint $table): void {
+    $table->id();
+    $table->unsignedBigInteger('owner_id');
+    $table->unsignedBigInteger('reviewer_id');
+});
+$project = Project::query()->forceCreate(['owner_id' => $owner->id, 'reviewer_id' => $reviewer->id]);
+app(OfficeProject::class)->register($project, $owner);
+
 $drive = Vaulter::drive($owner)->asSystem('create fixture');
 foreach ([[$owner, RoleRegistry::OWNER], [$reader, RoleRegistry::READER]] as [$actor, $role]) {
     $drive->access()->grant($drive->root(), new GrantInput(subject: Subject::ofModel($actor), role: $role));
@@ -150,6 +163,8 @@ check(!findType($markdownContent['data']['content'], 'underline'), 'markdown sto
 file_put_contents($fixtureFile, json_encode([
     'driveId' => $driveId,
     'owner' => $owner->email,
+    'projectId' => (string) $project->id,
+    'reviewer' => $reviewer->email,
     'reader' => $reader->email,
     'password' => $fixturePassword,
     'richText' => ['id' => $richId, 'name' => 'Rich text'],

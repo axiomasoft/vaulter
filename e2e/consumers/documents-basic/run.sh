@@ -32,7 +32,7 @@ if [[ "$e2e_db_connection" == pgsql ]]; then
 fi
 # Chromium aborts when its singleton socket exceeds sockaddr_un.sun_path (108 bytes).
 # A deep TMPDIR produces that path, so this run keeps its own short temp root.
-export TMPDIR=/tmp
+export TMPDIR="${E2E_TMPDIR:-/tmp}"
 node -e 'const p=process.versions.node.split(".").map(Number); if (p[0]<26 || (p[0]===26 && (p[1]<13 || (p[1]===13 && p[2]<1)))) { console.error("Node >= 26.13.1 required, got "+process.versions.node); process.exit(1) }'
 packman="${PACKMAN_DIR:-$src/../packman}"
 vaulter_ref="${VAULTER_REF:-HEAD}"
@@ -59,7 +59,7 @@ finish() {
     fi
     if [[ -n "$evidence" ]]; then
         mkdir -p "$evidence"
-        for name in checksums.sha256 composer-packages.txt doctor.json tables.txt frontend-tree.json vaulter-commit.txt packman-commit.txt versions.txt server.log journey.log; do
+        for name in checksums.sha256 composer-packages.txt doctor.json doctor-after.json tables.txt frontend-tree.json vaulter-commit.txt packman-commit.txt versions.txt server.log journey.log; do
             if [[ -f "$run/$name" ]]; then
                 cp "$run/$name" "$evidence/$name"
             fi
@@ -159,6 +159,10 @@ PY
 fi
 php artisan key:generate
 php artisan package:discover
+mkdir -p app/Office
+cp "$here/laravel/Project.php" app/Models/Project.php
+git -C "$src" show "$vaulter_ref:docs/guides/examples/OfficeProject.php" > app/Office/OfficeProject.php
+git -C "$src" show "$vaulter_ref:docs/guides/examples/OfficeProjectMigration.php" > database/migrations/2026_01_01_000000_create_office_project_materials.php
 php artisan migrate --force --no-interaction
 php artisan vaulter:install --migrate --no-interaction
 sed -i "s/'auth:sanctum'/'auth:web'/" config/vaulter.php
@@ -244,8 +248,9 @@ if [[ -z "${BROWSER_BIN:-}" ]]; then
 fi
 npx vite build --target esnext --base /app/ --outDir "$run/host/public/app"
 cp "$here/laravel/routes/web.php" "$run/host/routes/web.php"
-sed -i "s/'auth:web'/'auth.basic'/" "$run/host/config/vaulter.php"
-grep -q "'auth.basic'" "$run/host/config/vaulter.php"
+# The test client supplies Basic credentials on each request. Keep the host's web guard in the chain.
+sed -i "s/'auth:web'/'auth.basic', 'auth:web'/" "$run/host/config/vaulter.php"
+grep -q "'auth.basic', 'auth:web'" "$run/host/config/vaulter.php"
 
 port=$(python3 -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1])")
 origin="http://127.0.0.1:$port"
@@ -257,3 +262,4 @@ kill -0 "$server_pid"
 cd "$run/frontend"
 ORIGIN="$origin" FIXTURE_FILE="$FIXTURE_FILE" FIXTURES_DIR="$here/fixtures" \
     npx playwright test --config "$run/frontend/playwright.config.ts" | tee "$run/journey.log"
+(cd "$run/host" && php artisan vaulter:doctor --json) > "$run/doctor-after.json"
