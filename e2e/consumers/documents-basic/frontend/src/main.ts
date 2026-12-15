@@ -4,13 +4,15 @@ import DocumentList from './DocumentList.vue'
 import TextDocument from './TextDocument.vue'
 import './style.css'
 
-const driveId = new URL(location.href).searchParams.get('drive')
-if (driveId === null || driveId === '') {
-  throw new Error('The documents-basic page needs a drive id in ?drive=')
+const params = new URL(location.href).searchParams
+const driveId = params.get('drive')
+const projectId = params.get('project')
+if (!driveId && !projectId) {
+  throw new Error('The documents-basic page needs ?drive= or ?project=')
 }
 
 const client = createVaulterClient()
-createApp(DocumentList, { driveId })
+createApp(DocumentList, { driveId, projectId })
   .use(VaulterPlugin, {
     client,
     viewers: {

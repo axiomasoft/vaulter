@@ -12,6 +12,7 @@ use Vaulter\Documents\Data\Revisions\CreateNamedRevisionInput;
 use Vaulter\Documents\Data\Snapshots\Mapping\DocumentSnapshotMapper;
 use Vaulter\Documents\Events\Revisions\DocumentRevisionCreated;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
+use Vaulter\Documents\State\PendingStateGuard;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Operations\DriveContext;
@@ -35,6 +36,7 @@ final readonly class CreateNamedRevisionAction
         private DocumentWriteLock $writeLock,
         private NodeSnapshotMapper $nodeSnapshots,
         private DocumentSnapshotMapper $documentSnapshots,
+        private PendingStateGuard $pending,
     ) {}
 
     public function execute(DriveContext $context, CreateNamedRevisionInput $data): DocumentRevision
@@ -49,6 +51,7 @@ final readonly class CreateNamedRevisionAction
                 throw NodeNotFoundException::forId('unpersisted');
             }
             [$node, $document] = $this->writeLock->acquire($context, $node, $nodeId);
+            $this->pending->assertSettled($document);
 
             $revision = $this->writer->checkpoint(
                 locked: $document,

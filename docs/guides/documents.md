@@ -96,6 +96,7 @@ drive or tenant, and a node the actor cannot see all throw `NodeNotFoundExceptio
 | `content($document, $revision = null)` | `View` | `DocumentSnapshot` |
 | `update($document, array $content, ?int $expectedStateVersion)` | `Edit` | `DocumentSnapshot` |
 | `snapshot($document, ?string $label, bool $keepForever)` | `Edit` | `DocumentRevisionSnapshot` |
+| `copyFromRevision($document, $revision, $destination = null, ?CopyOptions)` | `Copy` on source + `Create` on destination | `NodeSnapshot` |
 | `revisions($document, ?ListOptions)` | `View` | `Page<DocumentRevisionSnapshot>`, newest first |
 | `restore($document, $revision, ?int $expectedStateVersion)` | `Edit` | `DocumentSnapshot` |
 | `setRetention($document, $revision, bool $keepForever)` | `Edit` | `DocumentRevisionSnapshot` |
@@ -224,6 +225,20 @@ content (`422 invalid_document_content`; for a TipTap-based type the root must b
 that is not registered answers `422 unknown_document_type`. The actor needs the `Create` ability on
 the destination (and the workspace-create gate of the permission driver), and the drive profile
 must allow the document type.
+
+For JSON creation and full replacement, `content` is data. Empty strings, `null`
+and padded text reach the codec as distinct values, including in extension types.
+The name and other envelope fields still use the host's normal input rules. If host
+middleware changes the content beyond Laravel's usual string normalization, its
+edited tree takes precedence. Rich text retains the existing block-aware handling
+of text runs on PUT. Codecs still enforce their own format and size limits.
+
+When upgrading, refresh cached routes and workers together. Creation now uses the
+preserved content when comparing an `Idempotency-Key`. A retry across the upgrade
+can return `422 idempotency_key_reused` for a body previously trimmed by Laravel.
+Reconcile the original creation before submitting another request with a new key.
+Existing documents and receipts remain unchanged. Downgrading restores the previous
+input normalization for new requests.
 
 ## Reading content
 
@@ -390,7 +405,9 @@ precondition.
 
 `GET {prefix}/v1/documents/{node}/revisions`, and one revision with its content at
 `GET {prefix}/v1/documents/{node}/revisions/{revision}`. A revision can be pinned or released with
-`PATCH {prefix}/v1/documents/{node}/revisions/{revision}` (`{ "keep_forever": true }`); its label is
+`PATCH {prefix}/v1/documents/{node}/revisions/{revision}` (`{ "keep_forever": true }`), or branched into a
+new document node with `POST {prefix}/v1/documents/{node}/revisions/{revision}/copy` (`destination_id`,
+`name`, `on_conflict`). A pinned revision's label is immutable.
 set when it is created and not changed afterwards.
 
 ::: code-group
@@ -498,6 +515,71 @@ restores here), writes its payload as the working state (`state_version` +1, `co
 optional `expectedStateVersion`), takes a checkpoint labelled `Restored from #N` with
 `restored_from_revision_id`, prunes, and fires `DocumentRevisionCreated` with `restored = true`.
 
+### Recovering a lost response
+
+Persist the host intent and the exact operation **before** sending a write. Keep the tenant, actor,
+target and request preconditions together. Retry under the same authorization scope and check access
+again on every read. A timeout leaves the outcome unknown. A later GET shows the state someone can
+read now, which may already include work by another author.
+
+For a keyed restore, keep the same node, revision, request body, `If-Match` and `Idempotency-Key`
+throughout the [replay window](/adr/0029-idempotency). Read the current content separately using a
+fresh GET on that node. The following example tracks one restore of checkpoint 12 on document 77.
+
+| What happened | Evidence observed by the caller | What to do |
+| --- | --- | --- |
+| The response was lost | No receipt, even if a GET shows the expected text | Keep the intent pending. Retry the identical request within its window. |
+| Restore committed | HTTP 200, `data.revision_id` = 19, `collab_epoch` = 1, `state_version` = 4 | Save the result. Check the current content tag separately. |
+| A colleague saved before the retry | The replay still returns revision 19 and version 4 with `Idempotent-Replayed: true`. GET now returns version 5 | Confirm the original restore. Keep the colleague's edit and the newer ETag. |
+| The document was restored again | GET returns epoch 2 | Reopen the current generation. Preserve any local draft for comparison. |
+| The key was reused with a changed request | 422 `idempotency_key_reused` | Stop. Inspect the original request and receipt. |
+| A new write has a stale tag | 412 `document_state_mismatch` | Read the new head and compare changes before a new decision. |
+| The receipt expired | 410 `idempotency_key_expired` | Reconcile against history. Never automatically mint a new key or retry past the window. |
+| Access ended | 401, 403 or 404 | Clear local views and derived data. Only resume with a newly authorized read. |
+
+For a Laravel host, pass the restore response and the optional content response for the **same**
+actor, node and intent to `OfficeRestoreResult::observe`. Use `null` for a missing response.
+The return values describe the caller's view. The HTTP responses retain their original format.
+`current` describes version equality at the time of the read. A different tag alone cannot prove
+that a particular sentence changed.
+
+<<< ./examples/OfficeRestoreResult.php
+
+For snapshot autosave, `PUT .../content` uses only the content tag. Repeating the same successful PUT
+returns 412 even with an idempotency key. A client that lost the first response should compare its
+draft with a fresh read before offering another save. In journal mode, use the authorized command
+writer. A disconnected room cannot authorize a switch to snapshot writes.
+
+### Matching results across owners
+
+A host can associate several commands with one intent. Store the following references per step.
+Compare positions only within their owner, resource and generation. A confirmation from one step
+cannot complete a second step that is still waiting for its own receipt.
+
+| Owner | Request identity and basis | Evidence and subsequent read |
+| --- | --- | --- |
+| Documents | Keyed checkpoint or restore, original `If-Match` for restore | Checkpoint `data.id` or restored `data.revision_id`. Read `collab_epoch`, `state_version` and `etag` from current content. |
+| Collaboration | Hub append `update_id`, generation and identical payload | A persisted ACK binds the update to `generation` and `seq`. Checkpoint coverage and delivery to a peer are separate observations. |
+| Sheets | `command_id`, `expected_generation`, policy and original preconditions | Read `data.receipt_id` and `data.marker` from the command status. Compare the workbook's current marker by generation and position. |
+| Review | `external_system` and `external_assignment_id` bind the assignment to a revision. The outcome carries `source_version` and `event_hash`. | Read the approval ID, assigned revision, state and source version. Keep the delivery key separate from the assignment. |
+| AI | Proposal ID and digest, authorized resource and `command_id` | Poll `office.status` for the same command. Verify `receipt_id` with `at_commit` and `current` separately. |
+
+Each owner controls its replay window and error codes. For example, Sheets and AI use
+`idempotency_conflict` and `idempotency_window_expired`. Preserve the owner's code and inspect its
+recovery instructions. On the Core outbox, `event_id` identifies an occurrence and
+`(event_id, consumer_id)` tracks delivery. A delivery retry may trigger another authorized read.
+It must never trigger a new restore. Keep request bodies, tokens and document text out of telemetry.
+
+Run the host examples from the Vaulter checkout. The second command checks restoration of journal
+checkpoints and rejection of an edit using the previous session.
+
+<!-- snippet: shell -->
+
+```bash
+scripts/t sqlite -p integration -j 1 --no-skips -- tests/Integration/Recipes/OfficeWriteResultsTest.php
+scripts/t sqlite -p documents -j 1 --no-skips -- tests/Http/CollaborationSessionV1Test.php tests/Collaboration/SecondProtocolTest.php
+```
+
 ## Pruning & retention
 
 The history is bounded by `config('vaulter-documents.revisions.limit')` — the number of most-recent
@@ -518,7 +600,7 @@ The prune **never** deletes:
 
 - a **`keep_forever`** version — these are excluded before the window is counted, so they
   never count against `max` and are never deleted; and
-- the **current head** — always excluded.
+- the **current head** and checkpoints protected by an active `RevisionPruneProtection` contribution.
 
 The newest `max` of the remaining (prunable) rows are kept; everything past that window is
 deleted. `versions.max` falls back to the legacy `max_versions` key if unset. The head is also
@@ -527,6 +609,151 @@ protected by the head foreign key on PostgreSQL/MySQL.
 ::: warning Pruning is permanent
 A pruned checkpoint is hard-deleted. Pin anything you must keep with a named,
 `keep_forever` checkpoint **before** it falls out of the `max` window.
+:::
+
+## Publish one checkpoint to a reader {#reader-edition}
+
+A reader can receive a host edition without gaining access to the working tree.
+The example supports rich text and one optional file revision. It uses
+`copyFromRevision` even if the working state has already changed. Ordinary
+node copy would carry the latest working text. Use a private destination
+in the same drive, accessible only to the publisher. Keep that folder out of
+public listings, share links and draft search.
+
+Copy the classes to `app/Office` and install the migration on the Vaulter
+connection. Register the module from a host provider using `OffersModules`
+and `$this->offerModule(OfficePublicationModule::class)` in `register()`.
+Keep the module active on workers that prune revisions. Configure these
+Laravel gates in the host before enabling the endpoints.
+
+| Gate | Checks on each call |
+| --- | --- |
+| `publish-edition` | Publisher, tenant, drive, source, approved revision, private destination and authorized attachment pair. Check any embedded links and media against the audience policy. |
+| `read-edition` | Current viewer, tenant, drive, host edition ID and current audience. A revoked membership must take effect on the next request. |
+| `read-edition-report` | For a report edition, check the exact release, its expiry and the viewer's live workbook access on every channel, including AI. A missing gate denies the report. |
+| `download-edition-report` | Separately authorize the current viewer to download the issued DOCX for this drive and edition. |
+| `withdraw-edition` | Current publisher, tenant, drive and right to withdraw this edition. |
+
+Resolve the publisher from trusted host records in the current tenant. Use a
+fresh acting user handle for this drive on every request. Never pass a system
+handle or a client-selected identity. Keep both source and copy private.
+Use a stable absolute Unix timestamp for retries. A different expiry or file
+for the same revision requires a new release decision.
+
+<!-- snippet: host -->
+
+```php
+use App\Office\OfficePublications;
+
+$editions = app(OfficePublications::class);
+$id = $editions->publish($publisher, $sourceId, $approvedRevisionId, $folderId, $until, [
+    'node' => $fileId,
+    'revision' => $fileRevisionId,
+]);
+```
+
+For a workbook-dependent edition resolve the approved report from the host
+decision and pass its ID as `reportRelease:`. The publish gate must require
+this link for every dependent memo and verify the release belongs to that
+decision, memo and revision. Never trust a client-supplied classification.
+An optional file may disappear while an ordinary edition remains readable.
+Losing access to a required workbook instead hides the entire edition.
+
+For the [single-range report example](/guides/operations/backup-and-restore#create-an-approved-report),
+bind `read-edition-report` to the following check. Resolve the publisher again
+in the current tenant. Keep the independent audience gate enabled.
+For an earlier installation add nullable `report_release` before deploying
+and suspend dependent addresses until the host has backfilled the binding.
+
+<!-- snippet: host -->
+
+```php
+use App\Office\OfficeReport;
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('read-edition-report', function ($viewer, $driveId, $memo, $revision, $release) use ($publishers) {
+    $actor = $publishers->forCurrentTenant($driveId);
+
+    return $actor !== null && app(OfficeReport::class)->allowsEdition($actor, $viewer, $memo, $revision, $release);
+});
+```
+
+Store the opaque ID against the host address. The unique key keeps the
+drive, original node and revision together. Only the publisher should have
+a link back to that original. For the address, preview and every entry of
+the host's publication history, use the same authorized read. List only
+successful results, then count them. Never expose the working timeline,
+private folder, original title or revision metadata through the reader URL.
+
+<!-- snippet: host -->
+
+```php
+$edition = $editions->read($publisher, $request->user(), $id);
+abort_if($edition === null, 404);
+
+return response()->json($edition)->header('Cache-Control', 'private, no-store');
+```
+
+For the DOCX route accept only the opaque edition ID. Supply the trusted
+reader on the server. It uses the approved release and a private publisher
+handle. The viewer needs the audience grant, the live workbook grant and
+the host's explicit permission to download the edition. Both audience and
+source checks run again after staging up to 64 MiB. Keep
+`OfficeReport::openIssued` internal to the host. A direct route to that
+method would bypass the edition gates.
+
+<!-- snippet: host -->
+
+```php
+$stream = $editions->report($publisher, $request->user(), $id, app(OfficeReport::class)->openIssued(...));
+abort_if($stream === null, 404);
+
+return response()->streamDownload(static function () use ($stream) {
+    try {
+        fpassthru($stream);
+    } finally {
+        fclose($stream);
+    }
+}, 'report.docx', ['Cache-Control' => 'private, no-store']);
+```
+
+Render JSON with the host's read-only schema. Resolve attachments separately
+through `attachment($publisher, $viewer, $id)`. A missing stream means 404.
+Use a neutral download name, stream the bytes and close the handle in
+`finally`. This checks the reader's current Download permission on the
+exact file revision. Include [OfficeFileDelivery](/concepts/events#verified-file-delivery)
+in the host. Both the attachment badge and download verify up to 64 MiB
+before returning, so avoid this call in unbounded listings. For existing
+editions add the nullable `attachment_digest` column first, then backfill
+from each authorized original revision. Missing digests hide attachments.
+If its retention ends sooner, the attachment becomes
+unavailable. The publishing host must arrange matching file retention for
+required exhibits or refuse publication.
+
+Trashing the original suspends every reader path. Restoration permits a
+fresh read only after rechecking the audience, original and copy. A purge
+makes the edition unavailable even if the copy survives. Call
+`withdraw($publisher, $id)` to stop reader access independently of storage.
+Withdrawal is terminal for this address. Neither a retry nor restoration
+reactivates a withdrawn edition.
+
+The host contributes a `RevisionPruneProtection` for both checkpoints until
+the exclusive expiry. It leaves all independent holds and `keep_forever`
+flags intact. At expiry the normal pruning window applies again. The copy
+itself remains private until the host reconciles all retention reasons and
+removes it under its own policy. Disable the routes first on rollback.
+Preserve the mapping and protection module until all obligations end.
+
+::: details Host migration
+<<< @/guides/examples/OfficePublicationMigration.php
+:::
+
+::: details Publication module
+<<< @/guides/examples/OfficePublicationModule.php
+:::
+
+::: details Publication service
+<<< @/guides/examples/OfficePublications.php
 :::
 
 ## Copying and deleting

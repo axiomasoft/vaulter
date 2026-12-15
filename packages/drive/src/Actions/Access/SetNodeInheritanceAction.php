@@ -9,6 +9,7 @@ use LogicException;
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Access\Roles\Role;
+use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Data\Snapshots\Mapping\AccessSnapshotMapper;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Enums\Access\GrantScope;
@@ -130,7 +131,9 @@ final readonly class SetNodeInheritanceAction
     private function covering(array $grants): array
     {
         $roles = array_map(static fn (NodeGrant $grant): Role => $grant->role(), $grants);
-        $role = Role::covering($roles) ?? throw new LogicException('[Vaulter] Inherited roles do not nest.');
+        $role = (new RoleRegistry)->covering($roles)
+            ?? Role::covering($roles)
+            ?? throw new LogicException('[Vaulter] Inherited roles do not nest.');
         $expiresAt = null;
         foreach ($grants as $grant) {
             if (!$grant->role()->covers($role)) {

@@ -3,7 +3,14 @@
     "description": "Structured documents for Vaulter: document types and codecs, revisions, comments, export and a protocol-neutral collaboration SPI.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "documents", "tiptap", "versioning", "editor", "vaulter"],
+    "keywords": [
+        "laravel",
+        "documents",
+        "tiptap",
+        "versioning",
+        "editor",
+        "vaulter"
+    ],
     "homepage": "https://github.com/axiomasoft/vaulter",
     "authors": [
         {

@@ -26,5 +26,6 @@ final readonly class CheckpointOutcome
         public int $generation,
         public int $stateVersion,
         public ?PendingMarker $pending,
+        public ?string $revisionId = null,
     ) {}
 }

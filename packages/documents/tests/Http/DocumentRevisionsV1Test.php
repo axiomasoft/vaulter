@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Vaulter\Documents\Tests\Fixtures\GrantedDocuments as Granted;
 use Vaulter\Documents\Tests\Http\DocumentsV1 as Docs;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 
 /**
@@ -134,4 +135,44 @@ it('refuses a malformed or mismatched revisions cursor with 422 instead of faili
         $this->getJson(Docs::url('documents/'.$this->id.'/revisions?cursor='.urlencode($cursor)))
             ->assertStatus(422)->assertJsonPath('code', 'validation_failed')->assertJsonStructure(['errors' => ['cursor']]);
     }
+});
+
+it('copies a historical revision into a new document node via REST with idempotent replay', function (): void {
+    $first = $this->getJson(Docs::url('documents/'.$this->id.'/revisions'))->assertOk()->json('data.0.id');
+    Docs::put($this->id, Docs::doc('Current'), Docs::etag($this->id))->assertOk();
+    $folder = AccessTestHelpers::folder(Drive::query()->findOrFail($this->node->drive_id), null, 'Branches');
+    AccessTestHelpers::grant($folder, RoleRegistry::WRITER, subjectId: 1);
+
+    $headers = ['Idempotency-Key' => 'http-copy-rev-1'];
+    $created = $this->postJson(
+        Docs::url('documents/'.$this->id.'/revisions/'.$first.'/copy'),
+        ['destination_id' => (string) $folder->getKey(), 'name' => 'Branch v1', 'on_conflict' => 'rename'],
+        $headers,
+    )
+        ->assertCreated()
+        ->assertJsonPath('data.name', 'Branch v1')
+        ->assertJsonPath('data.parent_id', (string) $folder->getKey());
+    expect($created->headers->has('ETag'))->toBeTrue();
+
+    $copyId = $created->json('data.id');
+    $this->getJson(Docs::url('documents/'.$copyId.'/content'))
+        ->assertOk()
+        ->assertJsonPath('data.content.content.0.content.0.text', 'Draft');
+
+    $this->postJson(
+        Docs::url('documents/'.$this->id.'/revisions/'.$first.'/copy'),
+        ['destination_id' => (string) $folder->getKey(), 'name' => 'Branch v1', 'on_conflict' => 'rename'],
+        $headers,
+    )
+        ->assertCreated()
+        ->assertHeader('Idempotent-Replayed', 'true')
+        ->assertJsonPath('data.id', $copyId);
+
+    AccessTestHelpers::grant($this->node, RoleRegistry::READER, subjectId: 2);
+    AccessTestHelpers::grant($folder, RoleRegistry::READER, subjectId: 2);
+    $this->actingAs(AccessTestHelpers::user(2));
+    $this->postJson(
+        Docs::url('documents/'.$this->id.'/revisions/'.$first.'/copy'),
+        ['destination_id' => (string) $folder->getKey(), 'name' => 'No'],
+    )->assertForbidden();
 });

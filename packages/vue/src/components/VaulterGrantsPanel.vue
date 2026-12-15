@@ -32,7 +32,7 @@ const props = withDefaults(
   }>(),
   {
     autoLoad: true,
-    roles: () => ['previewer', 'reader', 'commenter', 'writer', 'organizer', 'owner'],
+    roles: () => ['previewer', 'reviewer', 'reader', 'commenter', 'writer', 'organizer', 'owner'],
     scopes: () => ['item', 'subtree'],
     resolveSubject: undefined,
   },

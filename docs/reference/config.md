@@ -572,6 +572,7 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-drive.access.break_glass_policy` | — | `null` | — |
 | `vaulter-drive.access.break_glass_audit_sink` | — | `null` | — |
 | `vaulter-drive.access.gate.abilities.previewer` | — | `'vaulter.preview'` | — |
+| `vaulter-drive.access.gate.abilities.reviewer` | — | `'vaulter.review'` | — |
 | `vaulter-drive.access.gate.abilities.reader` | — | `'vaulter.view'` | — |
 | `vaulter-drive.access.gate.abilities.commenter` | — | `'vaulter.comment'` | — |
 | `vaulter-drive.access.gate.abilities.writer` | — | `'vaulter.edit'` | — |
@@ -580,6 +581,7 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-drive.access.gate.super_ability` | `VAULTER_GATE_SUPER_ABILITY` | `'vaulter.super'` | — |
 | `vaulter-drive.access.gate.create_ability` | `VAULTER_GATE_CREATE_ABILITY` | `'vaulter.create'` | — |
 | `vaulter-drive.access.spatie.permissions.previewer` | — | `'vaulter.preview'` | — |
+| `vaulter-drive.access.spatie.permissions.reviewer` | — | `'vaulter.review'` | — |
 | `vaulter-drive.access.spatie.permissions.reader` | — | `'vaulter.view'` | — |
 | `vaulter-drive.access.spatie.permissions.commenter` | — | `'vaulter.comment'` | — |
 | `vaulter-drive.access.spatie.permissions.writer` | — | `'vaulter.edit'` | — |

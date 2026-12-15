@@ -159,8 +159,12 @@ final readonly class ShareResolver
         }
 
         $node = $this->safeTargetNode($share);
-        $fresh = $node === null ? null : new ShareContext($share, $node, $share->role());
-        if ($node === null || $fresh === null || !$fresh->allows(Ability::View) || !$fresh->allows(Ability::Download) || !$this->issuerStillAuthorized($share, $node)) {
+        if ($node === null) {
+            throw new NotFoundHttpException('Share link not found or no longer available.');
+        }
+
+        $fresh = new ShareContext($share, $node, $share->role());
+        if (!$fresh->allows(Ability::View) || !$fresh->allows(Ability::Download) || !$this->issuerStillAuthorized($share, $node)) {
             throw new NotFoundHttpException('Share link not found or no longer available.');
         }
 

@@ -58,6 +58,7 @@ const MCC_EVIDENCE = [
     'documents.documents.create' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a document creation once'],
     'documents.documents.update' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a content update, a checkpoint and a restore without a second write'],
     'documents.documents.snapshot' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a content update, a checkpoint and a restore without a second write'],
+    'documents.documents.copy_from_revision' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a revision copy once without creating a second node'],
     'documents.documents.restore' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a content update, a checkpoint and a restore without a second write'],
     'documents.comments.add' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a comment add, a resolution and a deletion once each'],
     'documents.comments.resolve' => ['packages/documents/tests/Operations/DocumentIdempotencyTest.php', 'replays a comment add, a resolution and a deletion once each'],

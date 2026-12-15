@@ -23,6 +23,7 @@ use Vaulter\Documents\Models\Documents\Document;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
 use Vaulter\Documents\Tests\Document\DocumentTestHelpers;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Data\CopyOptions;
 use Vaulter\Drive\DriveHandle;
 use Vaulter\Drive\Exceptions\Access\PermissionDeniedException;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
@@ -357,4 +358,21 @@ it('keeps the raw receipt of a document update semantic: state version and hash,
         ->and($raw)->not->toContain('sync_key')
         ->and($raw)->not->toContain('etag')
         ->and($raw)->not->toContain('abilities');
+});
+
+it('replays a revision copy once without creating a second node', function (): void {
+    [$system] = idempotentDocuments();
+    $source = Documents::in($system)->create('Origin', content: DocumentTestHelpers::content('First version')->toArray());
+    $firstRevision = Documents::in($system)->revisions($source->id)->items[0]->id;
+    Documents::in($system)->update($source->id, DocumentTestHelpers::content('Latest version')->toArray());
+
+    $keyed = Documents::in($system->withIdempotencyKey('copy-rev-1'));
+    $first = $keyed->copyFromRevision($source->id, $firstRevision, options: new CopyOptions(name: 'Branched v1'));
+    $replay = $keyed->copyFromRevision($source->id, $firstRevision, options: new CopyOptions(name: 'Branched v1'));
+
+    expect($replay->id)->toBe($first->id)
+        ->and($replay->syncKey)->toBe($first->syncKey)
+        ->and($first->name)->toBe('Branched v1')
+        ->and(Document::query()->count())->toBe(2)
+        ->and(data_get(Documents::in($system)->content($first->id)->content->toArray(), 'content.0.content.0.text'))->toBe('First version');
 });

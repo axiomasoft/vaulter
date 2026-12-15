@@ -168,6 +168,11 @@ export interface VaulterClient {
     revisions(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<DocumentRevision>>
     revision(nodeId: NodeId, revisionId: string): Promise<DocumentRevisionWithContent>
     snapshot(nodeId: NodeId, options?: { label?: string | null, keepForever?: boolean }): Promise<DocumentRevision>
+    copyRevision(
+      nodeId: NodeId,
+      revisionId: string,
+      options?: { destinationId?: NodeId | null, name?: string | null, onConflict?: 'fail' | 'rename' },
+    ): Promise<Node>
     setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean): Promise<DocumentRevision>
     restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch): Promise<DocumentContent>
     /** Mint a realtime session; the backend answers a different `schemaVersion` with a read-only one. */
@@ -547,6 +552,14 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
       snapshot: (nodeId, snapshotOptions) =>
         data('POST', `/documents/${nodeId}/revisions`, {
           json: { label: snapshotOptions?.label, keep_forever: snapshotOptions?.keepForever },
+        }),
+      copyRevision: (nodeId, revisionId, copyOptions) =>
+        data('POST', `/documents/${nodeId}/revisions/${revisionId}/copy`, {
+          json: {
+            destination_id: copyOptions?.destinationId ?? null,
+            name: copyOptions?.name ?? undefined,
+            on_conflict: copyOptions?.onConflict ?? undefined,
+          },
         }),
       setRevisionRetention: (nodeId, revisionId, keepForever) =>
         data('PATCH', `/documents/${nodeId}/revisions/${revisionId}`, { json: { keep_forever: keepForever } }),

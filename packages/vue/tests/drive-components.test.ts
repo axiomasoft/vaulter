@@ -900,3 +900,49 @@ describe('VaulterDrive — stale answers', () => {
     expect(wrapper.get('.vaulter-breadcrumb').text()).not.toContain('Folder A')
   })
 })
+
+describe('VaulterDrive — upload control, share-node & paginated search', () => {
+  it('renders Upload action as a semantic button, emits share-node, and paginates search via Load more', async () => {
+    const rootFolder = node({ id: 'root-1', kind: 'folder', name: 'Root', abilities: { create: true } })
+    const fileA = node({ id: 'a', kind: 'file', name: 'Alpha.pdf' })
+    const fileB = node({ id: 'b', kind: 'file', name: 'Alpha 2.pdf' })
+    const children = vi.fn().mockResolvedValue(page([fileA]))
+    const search = vi.fn()
+      .mockResolvedValueOnce({ data: [fileA], meta: { next_cursor: 'page-2', per_page: 50 } })
+      .mockResolvedValueOnce({ data: [fileB], meta: { next_cursor: null, per_page: 50 } })
+
+    const wrapper = mount(VaulterDrive, {
+      props: { driveId: '7' },
+      ...withClient({
+        drives: { get: vi.fn().mockResolvedValue({ id: '7', root_node_id: 'root-1' }) },
+        nodes: { children, get: vi.fn().mockResolvedValue(rootFolder), search, getWithIncludes: vi.fn() },
+        folders: { create: vi.fn() },
+        files: {},
+      }),
+    })
+    await flushAll()
+
+    expect(wrapper.get('.vaulter-drive__upload-label').element.tagName).toBe('BUTTON')
+    expect(wrapper.get('.vaulter-drive__upload-label').attributes('type')).toBe('button')
+
+    await wrapper.get('.vaulter-drive__search').setValue('Alpha')
+    await wrapper.get('.vaulter-drive__search').trigger('keydown.enter')
+    await flushAll()
+
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('.vaulter-node-list__name').map((n) => n.text())).toEqual(['Alpha.pdf'])
+    expect(wrapper.find('.vaulter-drive__more').exists()).toBe(true)
+
+    await wrapper.get('.vaulter-drive__more').trigger('click')
+    await flushAll()
+
+    expect(search).toHaveBeenNthCalledWith(2, '7', 'Alpha', { cursor: 'page-2' })
+    expect(wrapper.findAll('.vaulter-node-list__name').map((n) => n.text())).toEqual(['Alpha.pdf', 'Alpha 2.pdf'])
+    expect(wrapper.find('.vaulter-drive__more').exists()).toBe(false)
+
+    const list = wrapper.findComponent({ name: 'VaulterNodeList' })
+    list.vm.$emit('action', 'share', fileA)
+    await flushAll()
+    expect(wrapper.emitted('share-node')?.[0]).toEqual([fileA])
+  })
+})

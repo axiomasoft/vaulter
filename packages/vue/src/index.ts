@@ -46,7 +46,7 @@ export type { UseActivityReturn } from './composables/useActivity'
 export { useComments } from './composables/useComments'
 export type { UseCommentsReturn } from './composables/useComments'
 export { useDocument } from './composables/useDocument'
-export type { UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
+export type { DocumentSaveState, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
 export { useRevisions } from './composables/useRevisions'
 export type { UseRevisionsReturn } from './composables/useRevisions'
 
@@ -54,6 +54,9 @@ export type { UseRevisionsReturn } from './composables/useRevisions'
 export { VaulterCollaborationKey } from './collaboration-adapter'
 export type {
   CollaborationAdapter,
+  CollaborationDraftSnapshot,
+  CollaborationEvidence,
+  CollaborationEvidenceStage,
   CollaborationHandle,
   CollaborationOpenOptions,
   CollaborationStatus,

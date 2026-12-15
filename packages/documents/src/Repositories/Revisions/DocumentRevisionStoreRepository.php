@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Vaulter\Documents\Repositories\Revisions;
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Packman\Attributes\Internal;
 use Vaulter\Documents\Configuration\DocumentsOptions;
 use Vaulter\Documents\Content\ManagedDocumentPayloads;
@@ -84,7 +83,6 @@ final class DocumentRevisionStoreRepository
             $protected += array_fill_keys($protection->protectedRevisionIds($documentId), true);
         }
 
-        /** @var Collection<int, DocumentRevision> $prunable */
         $prunable = $model::query()
             ->where('document_id', $document->getKey())
             ->where('keep_forever', false)
@@ -93,21 +91,22 @@ final class DocumentRevisionStoreRepository
                 static fn (Builder $query): Builder => $query->whereKeyNot($headId),
             )
             ->orderByDesc('number')
-            ->get();
+            ->pluck((new $model)->getKeyName());
 
-        /** @var Collection<int, DocumentRevision> $excess */
+        /** @var list<int|string> $excess */
         $excess = $prunable
-            ->reject(static fn (DocumentRevision $revision): bool => isset($protected[Identity::stringify($revision->getKey())]))
+            ->reject(static fn (mixed $id): bool => isset($protected[Identity::stringify($id)]))
             ->slice($max)
-            ->values();
+            ->values()
+            ->all();
 
-        if ($excess->isEmpty()) {
+        if ($excess === []) {
             return 0;
         }
 
-        $this->purge($excess->modelKeys());
+        $this->purge($excess);
 
-        return $excess->count();
+        return count($excess);
     }
 
     /** @param array<int|string> $ids */

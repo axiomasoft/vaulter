@@ -1316,6 +1316,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Contracts/Tenancy/HostTenantResolver.php",
+            "fqcn": "Vaulter\\Contracts\\Tenancy\\HostTenantResolver",
+            "kind": "interface",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Contracts\\Tenancy\\HostTenantResolver",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Contracts\\Tenancy\\HostTenantResolver"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Contracts/Tenancy/ResolvesOwnerTenant.php",
             "fqcn": "Vaulter\\Contracts\\Tenancy\\ResolvesOwnerTenant",
             "kind": "interface",
@@ -1886,6 +1900,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Actions\\Documents\\ChangeDocumentWriteModeAction"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Actions/Documents/CopyDocumentFromRevisionAction.php",
+            "fqcn": "Vaulter\\Documents\\Actions\\Documents\\CopyDocumentFromRevisionAction",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Actions\\Documents\\CopyDocumentFromRevisionAction"
         },
         {
             "action": "keep",
@@ -2698,6 +2726,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\Data\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Data\\Comments\\ResolveCommentInput"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Data/Documents/CopyDocumentFromRevisionInput.php",
+            "fqcn": "Vaulter\\Documents\\Data\\Documents\\CopyDocumentFromRevisionInput",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\Data\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Data\\Documents\\CopyDocumentFromRevisionInput"
         },
         {
             "action": "keep",
@@ -3584,6 +3626,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/documents/src/Http/Controllers/Revisions/CopyDocumentRevisionController.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CopyDocumentRevisionController"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/documents/src/Http/Controllers/Revisions/CreateDocumentRevisionController.php",
             "fqcn": "Vaulter\\Documents\\Http\\Controllers\\Revisions\\CreateDocumentRevisionController",
             "kind": "final-class",
@@ -3654,6 +3710,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/documents/src/Http/Middleware/PreserveInitialContent.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Middleware\\PreserveInitialContent",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Middleware\\PreserveInitialContent"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/documents/src/Http/Problems/DocumentsProblemCodes.php",
             "fqcn": "Vaulter\\Documents\\Http\\Problems\\DocumentsProblemCodes",
             "kind": "final-class",
@@ -3678,6 +3748,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Http\\Requests\\AddCommentRequest"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Http/Requests/CopyDocumentRevisionRequest.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Requests\\CopyDocumentRevisionRequest",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Requests\\CopyDocumentRevisionRequest"
         },
         {
             "action": "keep",
@@ -3846,6 +3930,20 @@
             "rule": "other-packages:prefix:Vaulter\\Documents\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Documents\\Http\\Support\\DocumentsRouteLabels"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Http/Support/JsonDocumentContent.php",
+            "fqcn": "Vaulter\\Documents\\Http\\Support\\JsonDocumentContent",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Documents\\Http\\Support\\JsonDocumentContent"
         },
         {
             "action": "keep",
@@ -16268,6 +16366,34 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Observability/OtlpSpanEncoder.php",
+            "fqcn": "Vaulter\\Observability\\OtlpSpanEncoder",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Observability\\OtlpSpanEncoder",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Observability\\OtlpSpanEncoder"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Observability/ProtobufFields.php",
+            "fqcn": "Vaulter\\Observability\\ProtobufFields",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Observability\\ProtobufFields",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Observability\\ProtobufFields"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Observability/TelemetryMiddleware.php",
             "fqcn": "Vaulter\\Observability\\TelemetryMiddleware",
             "kind": "final-class",
@@ -16964,6 +17090,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Support\\RequestContext",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Support\\RequestContext"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Tenancy/PackmanTenantResolver.php",
+            "fqcn": "Vaulter\\Tenancy\\PackmanTenantResolver",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Tenancy\\PackmanTenantResolver",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Tenancy\\PackmanTenantResolver"
         },
         {
             "action": "keep",

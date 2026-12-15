@@ -432,7 +432,7 @@ final class NodeShareResource extends Resource
     {
         $options = [];
 
-        foreach ([RoleRegistry::PREVIEWER, RoleRegistry::READER, RoleRegistry::COMMENTER, RoleRegistry::WRITER] as $key) {
+        foreach ([RoleRegistry::PREVIEWER, RoleRegistry::REVIEWER, RoleRegistry::READER, RoleRegistry::COMMENTER, RoleRegistry::WRITER] as $key) {
             $options[$key] = ucfirst($key);
         }
 

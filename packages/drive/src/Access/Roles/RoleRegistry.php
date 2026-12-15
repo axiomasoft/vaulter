@@ -13,8 +13,9 @@ use Vaulter\Drive\Exceptions\Access\UnknownRoleException;
  * stored grant always resolves to the abilities it was given.
  *
  *   previewer  view
+ *   reviewer   view, comment
  *   reader     view, download
- *   commenter  reader + comment
+ *   commenter  reader + reviewer (view, download, comment)
  *   writer     commenter + edit, create, move, copy, trash, restore
  *   organizer  writer + share
  *   owner      organizer + manage (access), delete (permanent)
@@ -23,6 +24,8 @@ use Vaulter\Drive\Exceptions\Access\UnknownRoleException;
 final class RoleRegistry
 {
     public const string PREVIEWER = 'previewer';
+
+    public const string REVIEWER = 'reviewer';
 
     public const string READER = 'reader';
 
@@ -84,6 +87,32 @@ final class RoleRegistry
         return array_keys(self::roles());
     }
 
+    /**
+     * The built-in role whose abilities match the union of $roles, or null when empty
+     * or when the combined bitmask is not a built-in role (join-semilattice join).
+     *
+     * @param list<Role> $roles
+     */
+    public function covering(array $roles): ?Role
+    {
+        if ($roles === []) {
+            return null;
+        }
+
+        $union = 0;
+        foreach ($roles as $role) {
+            $union |= $role->bits;
+        }
+
+        foreach ($this->all() as $candidate) {
+            if ($candidate->bits === $union) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     /** @return array<string, array<int, Role>> */
     private static function roles(): array
     {
@@ -91,6 +120,7 @@ final class RoleRegistry
             return self::$roles;
         }
 
+        $reviewer = [Ability::View, Ability::Comment];
         $reader = [Ability::View, Ability::Download];
         $commenter = [...$reader, Ability::Comment];
         $writer = [...$commenter, Ability::Edit, Ability::Create, Ability::Move, Ability::Copy, Ability::Trash, Ability::Restore];
@@ -100,6 +130,7 @@ final class RoleRegistry
         $roles = [];
         foreach ([
             self::PREVIEWER => [Ability::View],
+            self::REVIEWER => $reviewer,
             self::READER => $reader,
             self::COMMENTER => $commenter,
             self::WRITER => $writer,

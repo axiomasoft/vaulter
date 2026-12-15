@@ -9,6 +9,7 @@ use Vaulter\Drive\Access\ExactListing;
 use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Data\ListOptions;
+use Vaulter\Drive\Data\SearchOptions;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Exceptions\Nodes\InvalidCursorException;
@@ -222,3 +223,91 @@ it('binds shared-list cursors to the current actor identity', function (): void 
     expect(fn () => $query->execute($actorB, $options->cursor($cursor)))
         ->toThrow(InvalidCursorException::class);
 });
+
+it('matches a name and ID reference across search pages including hidden siblings', function (): void {
+    $expected = [];
+    foreach (range(0, 7) as $group) {
+        $folder = AccessTestHelpers::folder($this->storage, $this->folder, 'group-'.$group);
+        foreach (array_reverse(range(0, 8)) as $number) {
+            $inherits = ($group + $number) % 4 !== 0;
+            $node = AccessTestHelpers::folder($this->storage, $folder, 'office-'.$number, inheritGrants: $inherits);
+            if ($inherits) {
+                $expected[] = $node;
+            }
+        }
+    }
+    $expected = collect($expected)->sortBy([['name', 'asc'], ['id', 'asc']])->pluck('id')->map(strval(...))->values()->all();
+    $reader = app(Vaulter::class)->drive($this->storage)->actingAs($this->actor);
+    $actual = [];
+    $cursor = null;
+    do {
+        $page = $reader->nodes()->search('office-', new SearchOptions(7, $cursor));
+        $actual = [...$actual, ...array_column($page->items, 'id')];
+        $cursor = $page->nextCursor;
+    } while ($cursor !== null);
+    expect($actual)->toBe($expected);
+});
+
+// Opt in on a disposable test database. Use the same probe checkout for both code revisions.
+if (getenv('VAULTER_OFFICE_LISTING_PROFILE') === '1') {
+    it('records page latency, SQL count and plans for shared and search', function (int $size, bool $explicit): void {
+        $groups = [];
+        for ($i = 0; $i < $size; $i++) {
+            $group = intdiv($i, 10);
+            $folder = $groups[$group] ??= AccessTestHelpers::folder($this->storage, $this->folder, 'team-'.$group);
+            if (!$explicit && $i % 10 === 0) {
+                AccessTestHelpers::grant($folder, RoleRegistry::READER, scope: GrantScope::Subtree);
+            }
+            $node = AccessTestHelpers::folder($this->storage, $folder, 'office-'.($i % 10), inheritGrants: !$explicit);
+            if ($explicit) {
+                AccessTestHelpers::grant($node, RoleRegistry::READER, scope: GrantScope::Item);
+            }
+        }
+        $reader = app(Vaulter::class)->drive($this->storage)->actingAs($this->actor);
+        $shared = app(SharedWithActorQuery::class);
+        $conn = $this->storage->getConnection();
+        foreach ([
+            'search' => fn (?string $after) => $reader->nodes()->search('office-', new SearchOptions(50, $after)),
+            'shared' => fn (?string $after) => $shared->execute($this->actor, new ListOptions(perPage: 50, cursor: $after)),
+        ] as $route => $fetch) {
+            $deep = null;
+            $pageCount = (int) ceil(($route === 'shared' && !$explicit ? count($groups) : $size) / 50);
+            for ($i = 1; $i < $pageCount; $i++) {
+                $deep = $fetch($deep)->nextCursor;
+                expect($deep)->not->toBeNull();
+            }
+            foreach (['first' => null, 'deep' => $deep] as $position => $cursor) {
+                $conn->flushQueryLog();
+                $conn->enableQueryLog();
+                try {
+                    $sample = $fetch($cursor);
+                    $queries = $conn->getQueryLog();
+                } finally {
+                    $conn->disableQueryLog();
+                    $conn->flushQueryLog();
+                }
+                $times = [];
+                for ($i = 0; $i < 20; $i++) {
+                    $start = hrtime(true);
+                    $current = $fetch($cursor);
+                    $times[] = (hrtime(true) - $start) / 1e6;
+                    expect(array_column($current->items, 'id'))->toBe(array_column($sample->items, 'id'));
+                }
+                sort($times);
+                $plans = [];
+                foreach ($queries as $query) {
+                    if (preg_match('/^\s*(select|with)\b/i', $query['query']) !== 1) {
+                        continue;
+                    }
+                    $prefix = $conn->getDriverName() === 'sqlite' ? 'EXPLAIN QUERY PLAN ' : 'EXPLAIN ';
+                    $plans[] = $conn->select($prefix.$query['query'], $query['bindings']);
+                }
+                fwrite(STDERR, json_encode([
+                    'nodes' => $size, 'profile' => $explicit ? 'item' : 'subtree', 'route' => $route,
+                    'position' => $position, 'sql' => count($queries), 'p50_ms' => $times[9],
+                    'p95_ms' => $times[18], 'plans' => $plans,
+                ], JSON_THROW_ON_ERROR)."\n");
+            }
+        }
+    })->with([1000, 10000])->with([true, false]);
+}

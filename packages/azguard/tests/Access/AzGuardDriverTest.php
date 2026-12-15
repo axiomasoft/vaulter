@@ -122,7 +122,7 @@ it('does not turn View and Comment without Download into a commenter grant', fun
     $resolver = app(AccessResolver::class);
 
     expect($resolver->can($actor, Ability::View, $folder))->toBe($view)
-        ->and($resolver->can($actor, Ability::Comment, $folder))->toBeFalse()
+        ->and($resolver->can($actor, Ability::Comment, $folder))->toBe($view)
         ->and($resolver->can($actor, Ability::Download, $folder))->toBeFalse()
         ->and($resolver->can($actor, Ability::Edit, $folder))->toBeFalse();
 })->with([false, true]);

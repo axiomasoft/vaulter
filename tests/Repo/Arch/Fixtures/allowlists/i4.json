@@ -301,22 +301,22 @@
             "count": 1,
             "file": "packages/core/src/Tenancy/RestoreTenantContext.php",
             "kind": "probe",
-            "symbol": "Vaulter\\Tenancy\\RestoreTenantContext::handleJob",
+            "symbol": "Vaulter\\Tenancy\\RestoreTenantContext::handleRequest",
             "target": "\\Vaulter\\Contracts\\Tenancy\\TenantResolver::class",
             "view": "current",
             "category": "host-lifecycle",
-            "reason": "Save and restore the already-resolved TenantResolver around a queued job so the job's tenant does not leak into the next one; this does not select a package (ADR-0039).",
+            "reason": "Save and restore the already-resolved TenantResolver around a request so the request tenant does not leak; this does not select a package (ADR-0039).",
             "removed_in": "never"
         },
         {
             "count": 1,
             "file": "packages/core/src/Tenancy/RestoreTenantContext.php",
             "kind": "probe",
-            "symbol": "Vaulter\\Tenancy\\RestoreTenantContext::handleRequest",
+            "symbol": "Vaulter\\Tenancy\\RestoreTenantContext::resolver",
             "target": "\\Vaulter\\Contracts\\Tenancy\\TenantResolver::class",
             "view": "current",
             "category": "host-lifecycle",
-            "reason": "Save and restore the already-resolved TenantResolver around a request so the request tenant does not leak; this does not select a package (ADR-0039).",
+            "reason": "Probe for an already-resolved TenantResolver so queued and synchronous work can save and restore it (or defer to a live HostTenantResolver) without leaking a tenant into the next unit of work; this does not select a package (ADR-0039).",
             "removed_in": "never"
         },
         {

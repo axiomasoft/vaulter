@@ -895,6 +895,22 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Observability\\OtlpSpanEncoder",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: Наблюдаемость — OTLP span protobuf encoder extracted from OtlpOpenTelemetryTraceRecorder (V07)"
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Observability\\ProtobufFields",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: Наблюдаемость — protobuf wire-format field encoder extracted from OtlpOpenTelemetryTraceRecorder (V07)"
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Observability\\TracingAttributes",
             "owner": "core",
             "action": "keep",
@@ -2082,6 +2098,22 @@
             "action": "keep",
             "phase": "stay",
             "why": "Core Doctor check for PgBouncer and PDO::ATTR_EMULATE_PREPARES."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Contracts\\Tenancy\\HostTenantResolver",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Optional read-only tenant authority for host-managed execution frames."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Tenancy\\PackmanTenantResolver",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Optional host scope adapter for the core tenant resolver."
         },
         {
             "match": "fqcn",

@@ -110,7 +110,7 @@ class Node extends Model
      * @param  \Illuminate\Database\Query\Builder $query
      * @return NodeQueryBuilder<$this>
      */
-    public function newEloquentBuilder($query)
+    public function newEloquentBuilder($query): NodeQueryBuilder
     {
         return new NodeQueryBuilder($query, $this);
     }

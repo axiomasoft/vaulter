@@ -76,6 +76,10 @@ final readonly class Decision
             return null;
         }
 
-        return new self(role: Role::covering($roles) ?? throw new LogicException('[Vaulter] A permission driver granted roles whose union is not a role.'));
+        return new self(
+            role: (new RoleRegistry)->covering($roles)
+                ?? Role::covering($roles)
+                ?? throw new LogicException('[Vaulter] A permission driver granted roles whose union is not a role.'),
+        );
     }
 }

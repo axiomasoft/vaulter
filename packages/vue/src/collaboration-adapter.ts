@@ -16,6 +16,30 @@ import type { NodeId } from './api/types'
  */
 export type CollaborationStatus = 'synchronized' | 'pending' | 'saved' | 'error'
 
+export type CollaborationEvidenceStage =
+  | 'idle'
+  | 'local_draft'
+  | 'synced_to_peers'
+  | 'persisted'
+  | 'checkpointed_revision'
+  | 'error'
+
+export interface CollaborationEvidence {
+  stage: CollaborationEvidenceStage
+  lastSyncedAt: string | null
+  lastPersistedAt: string | null
+  lastCheckpointedAt: string | null
+  lastCheckpointedRevisionId: string | null
+  localPendingCount: number
+  draftBytes: number
+}
+
+export interface CollaborationDraftSnapshot {
+  bytes: number
+  updatedAt: string | null
+  generation: number | null
+}
+
 type ReadonlyRef<T> = Readonly<Ref<T>>
 
 /** One remote participant (awareness), best-effort shape. */
@@ -61,6 +85,14 @@ export interface CollaborationHandle {
   readonly schemaVersion?: ReadonlyRef<number | null>
   /** Any error of the session or of saving. */
   readonly error?: ReadonlyRef<unknown>
+  /** Multi-stage persistence evidence tracked by the collaboration adapter. */
+  readonly evidence?: ReadonlyRef<CollaborationEvidence>
+  /** Read-only metadata about an un-flushed offline/local draft when present. */
+  readonly draft?: ReadonlyRef<CollaborationDraftSnapshot | null>
+  /** Whether durable local draft storage (e.g. IndexedDB) is active. */
+  readonly draftPersistence?: ReadonlyRef<boolean>
+  /** Explicitly discard any un-synced local draft for this document. */
+  discardDraft?: () => Promise<void>
   /** Tear the session down (idempotent). */
   end(): void
 }

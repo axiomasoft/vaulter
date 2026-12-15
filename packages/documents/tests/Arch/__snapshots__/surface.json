@@ -13451,6 +13451,59 @@
                         "@throws DocumentStatePendingException"
                     ]
                 },
+                "method:copyfromrevision": {
+                    "kind": "method",
+                    "name": "copyFromRevision",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "document",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|int|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "revision",
+                            "type": "int|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "destination",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|int|null|string",
+                            "default": "null",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "options",
+                            "type": "Vaulter\\Drive\\Data\\CopyOptions|null",
+                            "default": "null",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "method:create": {
                     "kind": "method",
                     "name": "create",
@@ -14220,6 +14273,25 @@
                     "abstract": false,
                     "final": false,
                     "type": "bool",
+                    "default": null,
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "property:revisionId": {
+                    "kind": "property",
+                    "name": "revisionId",
+                    "visibility": "public",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": true,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "null|string",
                     "default": null,
                     "hooks": [],
                     "attributes": [],

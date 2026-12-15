@@ -8436,6 +8436,53 @@
                     "return": "Vaulter\\Documents\\Data\\Snapshots\\DocumentSnapshot",
                     "doc": []
                 },
+                "copyFromRevision": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "document",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|string|int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "revision",
+                            "type": "string|int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "destination",
+                            "type": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot|string|int|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        },
+                        {
+                            "name": "options",
+                            "type": "?Vaulter\\Drive\\Data\\CopyOptions",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "Vaulter\\Drive\\Data\\Snapshots\\NodeSnapshot",
+                    "doc": []
+                },
                 "create": {
                     "visibility": "public",
                     "static": false,
@@ -9003,6 +9050,16 @@
                 "published": {
                     "flags": 1,
                     "type": "bool",
+                    "readonly": true,
+                    "visibility": "public",
+                    "static": false,
+                    "default": null,
+                    "doc": [],
+                    "hooks": []
+                },
+                "revisionId": {
+                    "flags": 1,
+                    "type": "?string",
                     "readonly": true,
                     "visibility": "public",
                     "static": false,

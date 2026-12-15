@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 const RELEASE_KINDS = ['php', 'npm', 'images'];
+const OPTIONAL_RELEASE_KINDS = ['python'];
 const SEMVER_TAIL = '(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)';
 
 function manifestIsDevConstraint(string $constraint): bool
@@ -23,7 +24,7 @@ function manifestIsDevConstraint(string $constraint): bool
  *
  * @return list<string>
  */
-function validateManifest(array $manifest): array
+function validateManifest(array $manifest, bool $requirePublicPhp = true): array
 {
     $errors = [];
     if (($manifest['schema'] ?? null) !== 'vaulter.release/v2') {
@@ -32,7 +33,18 @@ function validateManifest(array $manifest): array
     $names = [];
     $paths = [];
     $lines = [];
-    foreach (RELEASE_KINDS as $kind) {
+    $kindsToValidate = RELEASE_KINDS;
+    foreach (OPTIONAL_RELEASE_KINDS as $optKind) {
+        if (array_key_exists($optKind, $manifest)) {
+            if (!is_array($manifest[$optKind])) {
+                $errors[] = "{$optKind}: list is malformed";
+
+                continue;
+            }
+            $kindsToValidate[] = $optKind;
+        }
+    }
+    foreach ($kindsToValidate as $kind) {
         if (!is_array($manifest[$kind] ?? null)) {
             $errors[] = "{$kind}: list is missing";
 
@@ -68,7 +80,7 @@ function validateManifest(array $manifest): array
                 if (!is_string($entry['tag_prefix'] ?? null) || in_array($entry['tag_prefix'] ?? '', ['v', ''], true)) {
                     $errors[] = "{$label}: private entry needs its own tag_prefix, never the public \"v\"";
                 }
-                if (!is_array($entry['tested_ranges'] ?? null) && $kind !== 'images') {
+                if (!is_array($entry['tested_ranges'] ?? null) && !in_array($kind, ['images', 'python'], true)) {
                     $errors[] = "{$label}: private entry must declare tested_ranges";
                 }
             }
@@ -78,15 +90,18 @@ function validateManifest(array $manifest): array
             if ($kind === 'images' && (!is_string($entry['registry'] ?? null) || !is_string($access))) {
                 $errors[] = "{$label}: image entry needs registry and access";
             }
+            if ($kind === 'python' && is_string($entry['version'] ?? null) && preg_match('/^'.SEMVER_TAIL.'$/', $entry['version']) !== 1) {
+                $errors[] = "{$label}: python entry version must be strict semver, got ".var_export($entry['version'], true);
+            }
             if (isset($names[$label])) {
                 $errors[] = "{$label}: duplicate name";
             }
             $names[$label] = true;
             $path = (string) ($entry['path'] ?? '');
-            if (isset($paths[$path])) {
-                $errors[] = "{$label}: duplicate path {$path}";
+            if (isset($paths[$kind][$path])) {
+                $errors[] = "{$label}: duplicate path {$path} for kind {$kind}";
             }
-            $paths[$path] = true;
+            $paths[$kind][$path] = true;
             $lines[(string) ($entry['release_line'] ?? '')][(string) ($entry['tag_prefix'] ?? '')] = true;
             // One line is one kind and one channel: a patch of one line never drags another along.
             $lineKey = (string) ($entry['release_line'] ?? '');
@@ -117,9 +132,11 @@ function validateManifest(array $manifest): array
             }
         }
     }
-    $public = array_filter($manifest['php'] ?? [], static fn ($p): bool => is_array($p) && ($p['channel'] ?? null) === 'public');
-    if ($public === []) {
-        $errors[] = 'public PHP set is empty';
+    if ($requirePublicPhp) {
+        $public = array_filter($manifest['php'] ?? [], static fn ($p): bool => is_array($p) && ($p['channel'] ?? null) === 'public');
+        if ($public === []) {
+            $errors[] = 'public PHP set is empty';
+        }
     }
 
     return $errors;
@@ -134,7 +151,13 @@ function validateManifest(array $manifest): array
 function routeTag(array $manifest, string $tag): array
 {
     $hits = [];
-    foreach (RELEASE_KINDS as $kind) {
+    $kinds = RELEASE_KINDS;
+    foreach (OPTIONAL_RELEASE_KINDS as $optKind) {
+        if (is_array($manifest[$optKind] ?? null)) {
+            $kinds[] = $optKind;
+        }
+    }
+    foreach ($kinds as $kind) {
         foreach ($manifest[$kind] as $entry) {
             if (isset($entry['legacy_tag_prefix_rejected']) && str_starts_with($tag, $entry['legacy_tag_prefix_rejected'])) {
                 throw new RuntimeException("tag {$tag} uses the retired prefix {$entry['legacy_tag_prefix_rejected']}; it starts nothing");
@@ -203,6 +226,9 @@ function qualificationErrors(array $route, ?array $evidence, string $sha, ?array
             'tgz_sha256' => '/^[0-9a-f]{64}$/',
             'integrity' => '/^sha512-[A-Za-z0-9+\/]+=*$/',
         ],
+        'python' => [
+            'version' => '/^'.SEMVER_TAIL.'$/',
+        ],
         'images' => ['digest' => '/^sha256:[0-9a-f]{64}$/'],
     ][$route['kind']];
     foreach ($route['entries'] as $entry) {
@@ -217,7 +243,7 @@ function qualificationErrors(array $route, ?array $evidence, string $sha, ?array
                 $errors[] = "{$entry['name']}: artifact identity {$field} is missing or malformed";
             }
         }
-        if ($route['kind'] === 'npm' && ($identity['version'] ?? null) !== $route['version']) {
+        if (in_array($route['kind'], ['npm', 'python'], true) && ($identity['version'] ?? null) !== $route['version']) {
             $errors[] = "{$entry['name']}: artifact identity version ".var_export($identity['version'] ?? null, true)." differs from routed version {$route['version']}";
         }
     }

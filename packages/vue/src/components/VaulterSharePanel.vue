@@ -27,7 +27,7 @@ const props = withDefaults(
   }>(),
   {
     autoLoad: true,
-    roles: () => ['previewer', 'reader', 'commenter', 'writer'],
+    roles: () => ['previewer', 'reviewer', 'reader', 'commenter', 'writer'],
     audiences: () => ['anyone', 'authenticated'],
     scopes: () => ['item', 'subtree'],
   },

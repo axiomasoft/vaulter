@@ -406,9 +406,10 @@ class SingleCiTest(unittest.TestCase):
         doc = policy.load_workflow(ROOT / '.github' / 'workflows' / 'weekly-full.yml')
         self.assertEqual([], policy.check_weekly(doc, ROOT))
 
+        self.assertNotIn('schedule', doc['on'])
         broken = copy.deepcopy(doc)
-        broken['on']['schedule'] = [{'cron': '0 4 * * 2'}]
-        self.assertTrue(any('schedule must be' in e for e in policy.check_weekly(broken, ROOT)))
+        broken['on']['schedule'] = [{'cron': '0 4 * * 1'}]
+        self.assertTrue(any('no schedule' in e for e in policy.check_weekly(broken, ROOT)))
 
         broken = copy.deepcopy(doc)
         del broken['on']['workflow_call']
@@ -429,13 +430,32 @@ class SingleCiTest(unittest.TestCase):
         self.assertEqual({'8.4', '8.5'}, {row['php'] for row in fast})
 
         ci = policy.load_workflow(ROOT / '.github' / 'workflows' / 'ci.yml')
-        self.assertIn('--php 8.4,8.5', ci['jobs']['changes']['steps'][-1]['run'])
+        self.assertIn('--php 8.4,8.5 --php-wide fast', ci['jobs']['changes']['steps'][-1]['run'])
         self.assertEqual(['8.4', '8.5'], ci['jobs']['repo']['strategy']['matrix']['php'])
 
         weekly = policy.load_workflow(ROOT / '.github' / 'workflows' / 'weekly-full.yml')
         self.assertIn('--php 8.4,8.5,8.6', weekly['jobs']['plan']['steps'][-1]['run'])
         self.assertEqual("${{ matrix.php == '8.6' }}", weekly['jobs']['full']['continue-on-error'])
         self.assertEqual(['8.4', '8.5', '8.6'], weekly['jobs']['repo']['strategy']['matrix']['php'])
+
+    def test_pr_plan_crosses_php_only_on_the_fast_lane(self):
+        wide = policy.plan_outputs(self.support, 'all', php_versions=('8.4', '8.5'))
+        thin = policy.plan_outputs(self.support, 'all', php_versions=('8.4', '8.5'), php_wide=frozenset({'fast'}))
+        rows = lambda out, lane: json.loads(out[f'{lane}_matrix'])['include']
+        self.assertEqual(rows(wide, 'fast'), rows(thin, 'fast'))
+        for lane in ('quality', 'db', 'serial', 'consumer'):
+            self.assertEqual({'8.4'}, {row['php'] for row in rows(thin, lane)}, lane)
+            self.assertEqual(len(rows(wide, lane)), 2 * len(rows(thin, lane)), lane)
+            # one row per check name: the thinned lanes no longer repeat a name that omits the PHP version
+            self.assertEqual(len(rows(thin, lane)), len({json.dumps({k: v for k, v in r.items() if k != 'php'}, sort_keys=True) for r in rows(thin, lane)}))
+
+    def test_ci_push_runs_on_main_only(self):
+        doc = policy.load_workflow(ROOT / '.github' / 'workflows' / 'ci.yml')
+        self.assertEqual(['main'], doc['on']['push']['branches'])
+        self.assertFalse(any('push must be limited' in e for e in policy.check_ci(doc, ROOT)))
+        broken = copy.deepcopy(doc)
+        broken['on']['push']['branches'] = ['main', 'feat/**']
+        self.assertTrue(any('push must be limited' in e for e in policy.check_ci(broken, ROOT)))
 
     # -- the release handshake ------------------------------------------------------------------------------------
 

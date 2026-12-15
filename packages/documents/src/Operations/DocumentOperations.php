@@ -17,6 +17,7 @@ use Vaulter\Data\Page;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Access\CollaborationAccessPolicy;
 use Vaulter\Documents\Actions\Documents\ChangeDocumentWriteModeAction;
+use Vaulter\Documents\Actions\Documents\CopyDocumentFromRevisionAction;
 use Vaulter\Documents\Actions\Documents\CreateDocumentAction;
 use Vaulter\Documents\Actions\Documents\DocumentWriteLock;
 use Vaulter\Documents\Actions\Documents\InitializeBlockIdsAction;
@@ -29,12 +30,14 @@ use Vaulter\Documents\Actions\Revisions\UpdateRevisionRetentionAction;
 use Vaulter\Documents\Configuration\DocumentsOptions;
 use Vaulter\Documents\Content\ContentDecoder;
 use Vaulter\Documents\Contracts\CollaborationProtocolDriver;
+use Vaulter\Documents\Contracts\DocumentContent;
 use Vaulter\Documents\Contracts\DocumentType;
 use Vaulter\Documents\Contracts\LockedDocumentMutation;
 use Vaulter\Documents\Contracts\ManagedDocumentCodec;
 use Vaulter\Documents\Data\Collaboration\CollaborationAccessDecision;
 use Vaulter\Documents\Data\Collaboration\CollaborationMode;
 use Vaulter\Documents\Data\Collaboration\CollaborationSession;
+use Vaulter\Documents\Data\Documents\CopyDocumentFromRevisionInput;
 use Vaulter\Documents\Data\Documents\CreateDocumentInput;
 use Vaulter\Documents\Data\Documents\DocumentMetadata;
 use Vaulter\Documents\Data\Documents\UpdateDocumentContentInput;
@@ -60,11 +63,13 @@ use Vaulter\Documents\Models\Documents\Document;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
 use Vaulter\Documents\Queries\DocumentQuery;
 use Vaulter\Documents\Queries\MappedCursorPaginator;
+use Vaulter\Documents\Repositories\Revisions\DocumentRevisionReadRepository;
 use Vaulter\Documents\State\PendingStateGuard;
 use Vaulter\Documents\Types\DocumentTypeRegistry;
 use Vaulter\Documents\ValueObjects\DocumentExport;
 use Vaulter\Drive\Access\OperationGuard;
 use Vaulter\Drive\Contracts\DriveExtension;
+use Vaulter\Drive\Data\CopyOptions;
 use Vaulter\Drive\Data\CreateFolderOptions;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
@@ -78,6 +83,7 @@ use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Operations\NodeLocator;
 use Vaulter\Drive\Profiles\ProfilePolicy;
+use Vaulter\Exceptions\VaulterException;
 use Vaulter\Idempotency\IdempotentWrite;
 use Vaulter\Kernel;
 use Vaulter\Modules\ModuleId;
@@ -124,6 +130,7 @@ final readonly class DocumentOperations implements DriveExtension
         private DocumentTypeRegistry $types,
         private ContentDecoder $decoder,
         private CreateDocumentAction $create,
+        private CopyDocumentFromRevisionAction $copyFromRevision,
         private DocumentWriteLock $writeLock,
         private UpdateDocumentContentAction $update,
         private InitializeBlockIdsAction $initializeBlockIds,
@@ -133,6 +140,7 @@ final readonly class DocumentOperations implements DriveExtension
         private UpdateRevisionRetentionAction $retention,
         private ExportDocumentAction $export,
         private DocumentQuery $query,
+        private DocumentRevisionReadRepository $revisionReads,
         private DocumentSnapshotMapper $mapper,
         private NodeSnapshotMapper $nodes,
         private OperationRunner $runner,
@@ -334,13 +342,88 @@ final readonly class DocumentOperations implements DriveExtension
             fingerprint: ['node' => $nodeId, 'label' => $label, 'keep_forever' => $keepForever],
         );
 
-        return $this->write('snapshot', function () use ($document, $label, $keepForever): DocumentRevisionSnapshot {
+        return $this->pending->settled(fn (): DocumentRevisionSnapshot => $this->write('snapshot', function () use ($document, $label, $keepForever): DocumentRevisionSnapshot {
             $node = $this->document($document, Ability::Edit, OperationKind::Mutation);
             $this->installedType($node);
             $revision = $this->snapshot->execute($this->context, new CreateNamedRevisionInput(node: $node, label: $label, keepForever: $keepForever));
 
             return $this->mapper->revision($revision, $this->query->document($node));
+        }, $idempotency));
+    }
+
+    /** Copy an immutable document revision into a new document node. */
+    public function copyFromRevision(
+        NodeSnapshot|string|int $document,
+        string|int $revision,
+        NodeSnapshot|string|int|null $destination = null,
+        ?CopyOptions $options = null,
+    ): NodeSnapshot {
+        $options ??= new CopyOptions;
+        $nodeId = self::idOf($document);
+        $destinationId = $destination === null ? null : self::idOf($destination);
+        $idempotency = new IdempotentWrite(
+            codec: new NodeSnapshotCodec,
+            authorizer: NodeReplayAuthorizer::forCreate($this->context, $this->locator, $this->guard, $destinationId),
+            fingerprint: [
+                'node' => $nodeId,
+                'revision' => (string) $revision,
+                'destination' => $destinationId,
+                'name' => $options->name,
+                'on_conflict' => $options->onConflict->value,
+            ],
+        );
+
+        $prepared = $this->prepareRevisionCopy($document, $revision, $destination);
+
+        /** @var NodeSnapshot $created */
+        $created = $this->write('copy_from_revision', function () use ($document, $revision, $destination, $options, $prepared): NodeSnapshot {
+            $source = $this->document($document, Ability::Copy, OperationKind::Mutation);
+            $this->installedType($source);
+            $parent = $this->locator->find($this->context, $destination ?? $this->context->drive->root_node_id ?? throw NodeNotFoundException::forId('root'));
+            $this->guard->authorizeCreate($this->context, $parent);
+
+            $node = $this->copyFromRevision->execute($this->context, new CopyDocumentFromRevisionInput(
+                storage: $this->context->drive,
+                source: $source,
+                revision: $revision,
+                parent: $parent,
+                name: $options->name,
+                onConflict: $options->onConflict,
+                preparedContent: $prepared,
+            ));
+
+            return $this->nodes->map($node, $this->context->actor->ref());
         }, $idempotency);
+
+        return $created->syncKey === null ? $this->nodes->withSyncKey($created, $this->context->actor->ref()) : $created;
+    }
+
+    private function prepareRevisionCopy(
+        NodeSnapshot|string|int $document,
+        string|int $revision,
+        NodeSnapshot|string|int|null $destination,
+    ): ?DocumentContent {
+        try {
+            $source = $this->document($document, Ability::Copy, OperationKind::Mutation);
+            $parent = $this->locator->find($this->context, $destination ?? $this->context->drive->root_node_id ?? throw NodeNotFoundException::forId('root'));
+            $this->guard->authorizeCreate($this->context, $parent);
+            $sourceRevision = $this->revisionReads->forNode($source, $revision);
+            if ($sourceRevision === null) {
+                return null;
+            }
+            $sourceRevision->loadMissing('payload');
+            $type = $this->types->find($sourceRevision->type);
+            $codec = $type?->codec();
+            if (!$codec instanceof ManagedDocumentCodec) {
+                return null;
+            }
+            $this->profiles->assertDocumentType(drive: $this->context->drive, type: $type->key());
+            $carried = $this->decoder->carriedContent($sourceRevision->type, $sourceRevision->payload, $sourceRevision->schema_version);
+
+            return $carried === null ? null : $codec->prepare($carried, $this->context);
+        } catch (VaulterException) {
+            return null;
+        }
     }
 
     /** @return Page<DocumentRevisionSnapshot> newest first */

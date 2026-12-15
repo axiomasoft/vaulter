@@ -949,3 +949,26 @@ function otlpDecodeProtobufFields(string $binary): array
 
     return $fields;
 }
+
+it('keeps OTLP completion order and exact bytes for a nested linked span and integer boundaries', function (): void {
+    $root = [
+        'traceId' => str_repeat('01', 16), 'spanId' => str_repeat('02', 8), 'parentSpanId' => null,
+        'name' => 'root', 'kind' => 1, 'startTimeUnixNano' => 127, 'endTimeUnixNano' => 16384,
+        'attributes' => [], 'links' => [], 'statusCode' => 1, 'statusMessage' => '',
+    ];
+    $child = array_replace($root, [
+        'spanId' => str_repeat('03', 8), 'parentSpanId' => $root['spanId'], 'name' => 'Смета',
+        'attributes' => ['min' => PHP_INT_MIN, 'n' => 128, 'max' => PHP_INT_MAX, 'ok' => true, 'rate' => 1.25, 'msg' => 'Итог'],
+        'links' => [['traceId' => str_repeat('04', 16), 'spanId' => str_repeat('05', 8), 'flags' => 1]],
+        'statusCode' => 2, 'statusMessage' => 'Error',
+    ]);
+    $wire = OtlpOpenTelemetryTraceRecorder::encodeExportTraceServiceRequest([$child, $root], 'office');
+    $expected = '0ac3020a1a0a180a0c736572766963652e6e616d6512080a066f666669636512a4020a0e0a0c7661756c7465722e636f7265'
+        .'12d5010a100101010101010101010101010101010112080303030303030303220802020202020202022a0ad0a1d0bcd0b5d1'
+        .'82d0b03001397f000000000000004100400000000000004a120a036d696e120b18808080808080808080014a080a016e1203'
+        .'1880014a110a036d6178120a18ffffffffffffffff7f4a080a026f6b120210014a110a0472617465120921000000000000f4'
+        .'3f4a110a036d7367120a0a08d098d182d0bed0b36a210a100404040404040404040404040404040412080505050505050505'
+        .'35010000007a0912054572726f721802123a0a1001010101010101010101010101010101120802020202020202022a04726f'
+        .'6f743001397f000000000000004100400000000000007a021801';
+    expect(bin2hex($wire))->toBe($expected);
+});

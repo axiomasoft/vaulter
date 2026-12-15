@@ -17,7 +17,7 @@ A link has four settings that matter:
 
 | Setting    | Values | Meaning |
 | ---------- | ------ | ------- |
-| **role**   | `previewer`, `reader`, `commenter`, `writer` | What the holder may do. A previewer sees the node but never receives the original (no `download`). `organizer` and `owner` can never be shared. |
+| **role**   | `previewer`, `reviewer`, `reader`, `commenter`, `writer` | What the holder may do. A previewer/reviewer never receives the original (no `download`). `organizer` and `owner` can never be shared. |
 | **audience** | `anyone`, `authenticated`, `tenant` | Who may open it: the token alone, a signed-in host user, or a signed-in user whose host tenant is the drive's tenant. |
 | **scope**  | `item`, `subtree` | The node only, or the node and its descendants down to the next inheritance boundary. |
 | **generation** | integer | Raised by every rotation; ends every visit opened with the previous token. |
@@ -31,6 +31,7 @@ This page documents **node** share-links (`v_node_shares`, the Drive channel). T
 | Role        | Abilities | Audience |
 | ----------- | --------- | -------- |
 | `previewer` | `view` | any |
+| `reviewer`  | `view`, `comment` | any |
 | `reader`    | `view`, `download` | any |
 | `commenter` | `view`, `download`, `comment` | any |
 | `writer`    | commenter + `edit`, `create`, `move`, `copy`, `trash`, `restore` | `authenticated` or `tenant` only |

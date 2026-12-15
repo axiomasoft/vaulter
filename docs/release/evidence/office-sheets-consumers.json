@@ -1,0 +1,91 @@
+{
+    "archives": {
+        "axiomasoft-vaulter-core-1.0.0.zip": "e41589fbe2c82bd64592dd6aeeec478372285ed91ef982854de7a6920689b146",
+        "axiomasoft-vaulter-core-1.0.1.zip": "d7f34e3db84b6c32e951a456e2ea732c072c9ae9a22577c563b0d1686108cb17",
+        "axiomasoft-vaulter-core-2.0.0.zip": "ab6d24fc9f561d0eba8423339fd5be25bbda71e312427299566415d309117351",
+        "axiomasoft-vaulter-documents-1.0.0.zip": "8a3e22e769be0259f019a14389b0e0f61309697367c7af703ca884a3c27f076d",
+        "axiomasoft-vaulter-documents-1.0.1.zip": "3dbf78a7d39d6c02d085031ff7a355f8bf17beb9319c1f3cf077319954aa77f9",
+        "axiomasoft-vaulter-documents-2.0.0.zip": "dd46f6e800ed5b17338ca12393e6947d0192710bff64b042447692a8a1713f31",
+        "axiomasoft-vaulter-drive-1.0.0.zip": "742b1f160de36aac7e2ad11435a8912e635e45e3232d6c3eff902350dbb1b2e1",
+        "axiomasoft-vaulter-drive-1.0.1.zip": "4cb4c0b003795805d35f3222936bb41df3f358cc617d4ade1f393ac2167f15dd",
+        "axiomasoft-vaulter-drive-2.0.0.zip": "014144b9f4d974ec39fc64a72084e3dc3b1c969c86764bb0e8b6e896d821e9d3",
+        "axiomasoft-vaulter-media-1.0.0.zip": "1a237874dd806d794ee22f7fedbd9e477e8232ad5836730e409d9f1d4d2d816b",
+        "axiomasoft-vaulter-media-1.0.1.zip": "e8210a7c1ab9a8893e25a9d84e23bc12b1e3e872563e03eb3f5cab920e7091e9",
+        "axiomasoft-vaulter-media-2.0.0.zip": "6229b31d06da3ded7ef277df8c4f3bcf4b5eac8d37d0f01ee985379f20f4eedd",
+        "packman-0.1.2.zip": "8a20be56b0188065f0f6c37feb7da2dbd9091583bf3858a03b3d21ab0528b309",
+        "packman-plugins-0.1.2.zip": "a79f7e95feb9c1c6422ea0d6d74ede4d1aef7871ed467cb2b7e00e58ecb0aad4",
+        "packman-schema-0.1.2.zip": "ba60ce8045a4ba54da5de5c58f118a2a9f1543f71d03bd56151458b5632e744a",
+        "vaulter-sheets-1.0.0.zip": "42c3b0c7b23f0cef1926f76b0a279e56eb6dbcf36d2cc5713efdb949f4135714"
+    },
+    "cases": {
+        "major": {
+            "composer_exit": 2,
+            "conflict": "axiomasoft/vaulter-sheets 1.0.0 requires axiomasoft/vaulter-core ^1.0",
+            "requested": {
+                "axiomasoft/vaulter-core": "2.0.0",
+                "axiomasoft/vaulter-documents": "2.0.0",
+                "axiomasoft/vaulter-drive": "2.0.0",
+                "axiomasoft/vaulter-media": "2.0.0",
+                "axiomasoft/vaulter-sheets": "1.0.0"
+            }
+        },
+        "mixed": {
+            "composer_exit": 2,
+            "conflict": "axiomasoft/vaulter-drive 1.0.1 requires axiomasoft/vaulter-core 1.0.1",
+            "requested": {
+                "axiomasoft/vaulter-core": "1.0.0",
+                "axiomasoft/vaulter-documents": "1.0.0",
+                "axiomasoft/vaulter-drive": "1.0.1",
+                "axiomasoft/vaulter-media": "1.0.0",
+                "axiomasoft/vaulter-sheets": "1.0.0"
+            }
+        },
+        "patch": {
+            "composer_exit": 0,
+            "installed": {
+                "axiomasoft/packman": "0.1.2",
+                "axiomasoft/packman-plugins": "0.1.2",
+                "axiomasoft/packman-schema": "0.1.2",
+                "axiomasoft/vaulter-core": "1.0.1",
+                "axiomasoft/vaulter-documents": "1.0.1",
+                "axiomasoft/vaulter-drive": "1.0.1",
+                "axiomasoft/vaulter-media": "1.0.1",
+                "axiomasoft/vaulter-sheets": "1.0.0"
+            },
+            "requested": {
+                "axiomasoft/vaulter-core": "1.0.1",
+                "axiomasoft/vaulter-documents": "1.0.1",
+                "axiomasoft/vaulter-drive": "1.0.1",
+                "axiomasoft/vaulter-media": "1.0.1",
+                "axiomasoft/vaulter-sheets": "1.0.0"
+            },
+            "tests": "passed"
+        },
+        "same": {
+            "composer_exit": 0,
+            "installed": {
+                "axiomasoft/packman": "0.1.2",
+                "axiomasoft/packman-plugins": "0.1.2",
+                "axiomasoft/packman-schema": "0.1.2",
+                "axiomasoft/vaulter-core": "1.0.0",
+                "axiomasoft/vaulter-documents": "1.0.0",
+                "axiomasoft/vaulter-drive": "1.0.0",
+                "axiomasoft/vaulter-media": "1.0.0",
+                "axiomasoft/vaulter-sheets": "1.0.0"
+            },
+            "requested": {
+                "axiomasoft/vaulter-core": "1.0.0",
+                "axiomasoft/vaulter-documents": "1.0.0",
+                "axiomasoft/vaulter-drive": "1.0.0",
+                "axiomasoft/vaulter-media": "1.0.0",
+                "axiomasoft/vaulter-sheets": "1.0.0"
+            },
+            "tests": "passed"
+        }
+    },
+    "commits": {
+        "packman": "d4eaf2ad01d22a822368765d154ae51ff70981f2",
+        "vaulter": "7ddf0c7289e26f789239c88abc1987207fea59ae",
+        "vaulter-sheets": "cefcbde685a80a7f28c0057e4f75f79560dd21f5"
+    }
+}

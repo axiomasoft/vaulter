@@ -32,6 +32,7 @@
             "packages/core/tests/Modules/ExtensionRegistryTest.php",
             "packages/core/tests/Modules/SealTest.php",
             "packages/core/tests/Security/ProductionInvariantsTest.php",
+            "packages/core/tests/Support/CheckedStreamFlushTest.php",
             "packages/core/tests/Unit/StorageAdapterRemovedGuardTest.php"
           ]
         },
@@ -298,6 +299,24 @@
           ]
         },
         {
+          "key": "DatabaseMigrations+OfficePublicationCase",
+          "fingerprint": "9bf90baf1f3b",
+          "lifecycle": "migrations",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql",
+            "mysql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "tests/Integration/Recipes/OfficePublicationTest.php"
+          ]
+        },
+        {
           "key": "DatabaseMigrations+TestCase",
           "fingerprint": "c83ff6c62f49",
           "lifecycle": "migrations",
@@ -318,7 +337,9 @@
             "tests/Integration/Modules/AcmeModuleContractTest.php",
             "tests/Integration/Modules/CleanInstallMatrixTest.php",
             "tests/Integration/Modules/ModuleUninstallTest.php",
-            "tests/Integration/Operations/OperationRunnerContractTest.php"
+            "tests/Integration/Operations/OperationRunnerContractTest.php",
+            "tests/Integration/Recipes/OfficeProjectionTest.php",
+            "tests/Integration/Recipes/OfficeVisibilityTest.php"
           ]
         },
         {
@@ -421,6 +442,43 @@
           ],
           "files": [
             "tests/Integration/Database/VaulterDatabaseTest.php"
+          ]
+        },
+        {
+          "key": "DatabaseMigrations+OperationsTestCase",
+          "fingerprint": "6a4c8e099d78",
+          "lifecycle": "migrations",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql",
+            "mysql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "tests/Integration/Recipes/OfficeProjectTest.php"
+          ]
+        },
+        {
+          "key": "OperationsTestCase+RefreshDatabase",
+          "fingerprint": "f5033cd4a41c",
+          "lifecycle": "refresh",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql",
+            "mysql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "tests/Integration/Recipes/OfficeCapabilitiesTest.php",
+            "tests/Integration/Recipes/OfficeWriteResultsTest.php"
           ]
         },
         {
@@ -1007,6 +1065,7 @@
             "packages/drive/tests/Access/NodePolicyTest.php",
             "packages/drive/tests/Access/PermissionDriverBoundaryTest.php",
             "packages/drive/tests/Access/PermissionDriverContractTest.php",
+            "packages/drive/tests/Access/ReviewerRoleTest.php",
             "packages/drive/tests/Access/SharedWithMeTest.php",
             "packages/drive/tests/Access/StorageShowAuthorizationTest.php",
             "packages/drive/tests/Access/TenantDelegationContractTest.php",
@@ -1121,6 +1180,7 @@
             "packages/drive/tests/Observability/P84Section52MetricsTest.php",
             "packages/drive/tests/Observability/P85Section53DriveMetricsTest.php",
             "packages/drive/tests/Observability/Tracing/UploadSweepTracingTest.php",
+            "packages/drive/tests/Operations/EnsureFolderPathTest.php",
             "packages/drive/tests/Profiles/ConfigCacheSafetyTest.php",
             "packages/drive/tests/Profiles/DrivePolicyTest.php",
             "packages/drive/tests/Profiles/FrozenProfileTest.php",
@@ -1136,6 +1196,7 @@
             "packages/drive/tests/PublicApi/OperationMatrixTest.php",
             "packages/drive/tests/Recipes/DriveRecipeTest.php",
             "packages/drive/tests/Recipes/ReadmeRecipeTest.php",
+            "packages/drive/tests/Recipes/ReviewerShareRecipeTest.php",
             "packages/drive/tests/Schema/ActivitySchemaTest.php",
             "packages/drive/tests/Schema/CursorTieBreakerTest.php",
             "packages/drive/tests/Schema/FileHeadIntegrityTest.php",
@@ -1701,7 +1762,8 @@
             "packages/documents/tests/Operations/DocumentOperationsTest.php",
             "packages/documents/tests/Operations/DocumentWriteGuardTest.php",
             "packages/documents/tests/Operations/MutationLivenessTest.php",
-            "packages/documents/tests/Recipes/DocumentsRecipeTest.php"
+            "packages/documents/tests/Recipes/DocumentsRecipeTest.php",
+            "packages/documents/tests/Recipes/WorkspaceProvisionRecipeTest.php"
           ]
         },
         {
@@ -1749,6 +1811,7 @@
             "packages/documents/tests/Types/ContentSizeLimitTest.php",
             "packages/documents/tests/Types/DegradedContentTest.php",
             "packages/documents/tests/Types/DocumentTypeRegistryTest.php",
+            "packages/documents/tests/Types/JsonDocumentContentTest.php",
             "packages/documents/tests/Types/UnknownDocumentTypeFallbackTest.php"
           ]
         },
@@ -2146,6 +2209,8 @@
             "tests/Repo/ConsumerCheckTest.php",
             "tests/Repo/Release/ArchiveCheckTest.php",
             "tests/Repo/Release/BcCheckTest.php",
+            "tests/Repo/Release/OfficeProfilesTest.php",
+            "tests/Repo/ReleaseManifestLibTest.php",
             "tests/Repo/TestGroupsTest.php",
             "tests/Repo/TestRunnerTest.php",
             "tests/Repo/TestSelectTest.php",

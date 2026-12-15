@@ -98,7 +98,7 @@ describe('VaulterSharePanel', () => {
     }
   }
 
-  it.each(['previewer', 'reader', 'commenter', 'writer'] as const)('sends the %s role and the chosen audience, never an ability mask', async (role) => {
+  it.each(['previewer', 'reviewer', 'reader', 'commenter', 'writer'] as const)('sends the %s role and the chosen audience, never an ability mask', async (role) => {
     const create = vi.fn().mockResolvedValue({ ...share({ id: '5' }), token: 'token', url: 'https://x/share/token' })
     const wrapper = mount(VaulterSharePanel, {
       props: { nodeId: '9', autoLoad: false, roles: [role], audiences: ['authenticated'] },

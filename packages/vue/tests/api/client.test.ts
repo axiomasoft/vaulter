@@ -473,3 +473,22 @@ it('preserves a protocol-neutral session and sends the supported schema without 
   expect(call(fetchMock).url).toBe('/api/vaulter/v1/documents/42/collaboration/session')
   expect(JSON.parse(call(fetchMock).body as string)).toEqual({ schema_version: 0 })
 })
+
+it('copies an immutable document revision into a new node via copyRevision', async () => {
+  const created = { id: '99', name: 'Branched v1', kind: 'document' }
+  const fetchMock = fetchSequence(() => jsonResponse({ data: created }, 201))
+  const client = createVaulterClient({ fetch: fetchMock })
+
+  expect(await client.documents.copyRevision('42', 'rev-1', {
+    destinationId: 'folder-5',
+    name: 'Branched v1',
+    onConflict: 'rename',
+  })).toEqual(created)
+  expect(call(fetchMock).method).toBe('POST')
+  expect(call(fetchMock).url).toBe('/api/vaulter/v1/documents/42/revisions/rev-1/copy')
+  expect(JSON.parse(call(fetchMock).body as string)).toEqual({
+    destination_id: 'folder-5',
+    name: 'Branched v1',
+    on_conflict: 'rename',
+  })
+})

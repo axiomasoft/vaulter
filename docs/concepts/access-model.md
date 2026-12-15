@@ -74,14 +74,16 @@ without being able to download or copy it. `Ability::satisfiedBy($bits)` is
 ### Roles v1
 
 A grant stores a **role** (`Vaulter\Drive\Access\Roles\Role`) and its version, resolved through
-`RoleRegistry`. A role is a closed set of abilities; each built-in role contains the one
-before it:
+`RoleRegistry`. A role is a closed set of abilities; built-in roles form a join-semilattice
+under ability union (`RoleRegistry::covering()`), where `reader` + `reviewer` joins to
+`commenter`:
 
 | Role | Abilities |
 |---|---|
 | `previewer` | View |
+| `reviewer` | previewer + Comment (no Download) |
 | `reader` | previewer + Download |
-| `commenter` | reader + Comment |
+| `commenter` | reader + reviewer (View, Download, Comment) |
 | `writer` | commenter + Edit, Create, Move, Copy, Trash, Restore |
 | `organizer` | writer + Share |
 | `owner` | organizer + Manage, Delete |
