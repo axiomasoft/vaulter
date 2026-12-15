@@ -7,6 +7,10 @@ namespace Vaulter\Drive\Actions\Files;
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Content\RevisionBlobLinks;
+use Vaulter\Drive\Contracts\Deletion\DriveContext as DeletionDriveContext;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard as LegacyDeletionGuard;
+use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
+use Vaulter\Drive\Data\Security\NodeDeletionCheck;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Events\Files\FileRevisionDeleted;
 use Vaulter\Drive\Exceptions\CannotDeleteHeadRevisionException;
@@ -18,6 +22,7 @@ use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Repositories\DriveStoreRepository;
 use Vaulter\Drive\Repositories\FileRevisionStoreRepository;
 use Vaulter\Drive\Repositories\FileStoreRepository;
+use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Support\DriveLifecycle;
 use Vaulter\Drive\Support\TreeGuard;
 use Vaulter\Events\EventRecorder;
@@ -43,6 +48,7 @@ final readonly class DeleteFileRevisionAction
     public function __construct(
         private VaulterDatabase $database,
         private TreeGuard $tree,
+        private NodeReadRepository $nodes,
         private FileStoreRepository $files,
         private FileRevisionStoreRepository $revisions,
         private DriveStoreRepository $drives,
@@ -50,6 +56,8 @@ final readonly class DeleteFileRevisionAction
         private DriveLifecycle $lifecycle,
         private EventRecorder $recorder,
         private NodeSnapshotMapper $nodeSnapshots,
+        private LegacyDeletionGuard $legacyGuard,
+        private NodeDeletionGuard $deletionGuard,
     ) {}
 
     public function execute(DriveContext $context, Node $node, FileRevision|int|string $revision): void
@@ -59,7 +67,8 @@ final readonly class DeleteFileRevisionAction
         $this->database->transaction(function () use ($context, $node, $revisionId): void {
             $this->database->lockAggregateShared('drives', $context->driveId());
             $this->lifecycle->assertWritable($context);
-            $node = $this->tree->locked($this->tree->lock([$node->id]), $node->id);
+            [$lockedNodes, $ancestors] = NodeDeletionCheck::lockNodes($this->tree, $this->nodes, $node, [$node->id]);
+            $node = $this->tree->locked($lockedNodes, $node->id);
             if (!$this->tree->sameStorage($node, $context->driveId())) {
                 throw NodeNotFoundException::forId($node->id);
             }
@@ -80,6 +89,26 @@ final readonly class DeleteFileRevisionAction
             if ($locked->keep_forever) {
                 throw RevisionPinnedException::forRevision($locked->id);
             }
+
+            $this->deletionGuard->assertDeletable(new NodeDeletionCheck(
+                operation: 'delete_file_revision',
+                tenantId: $node->tenant_id === null ? null : (string) $node->tenant_id,
+                driveId: (string) $context->driveId(),
+                nodeId: (string) $node->id,
+                ancestorNodeIds: $ancestors,
+                fileId: (string) $file->id,
+                revisionId: (string) $locked->id,
+                actorRef: NodeDeletionCheck::actorReference($context->actor->ref()),
+                affectedNodeIds: [(string) $node->id],
+                affectedFileIds: [(string) $file->id],
+                affectedRevisionIds: [(string) $locked->id],
+            ));
+            $this->legacyGuard->assertCanDelete(new DeletionDriveContext(
+                tenantId: $context->drive->tenant_id,
+                driveId: $context->driveId(),
+                nodeIds: [$node->id],
+                operation: 'revision.delete',
+            ));
 
             if ($locked->size_bytes > 0) {
                 $this->drives->adjustUsedBytes(storage: $context->drive, delta: -$locked->size_bytes);

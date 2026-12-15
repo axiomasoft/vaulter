@@ -19,6 +19,7 @@ use Vaulter\Media\Encryption\KeyManagementPort;
 use Vaulter\Media\Encryption\SegmentedSecretStreamCipher;
 use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Media\ValueObjects\Cas\BlobScope;
+use Vaulter\Support\CheckedStream;
 
 /**
  * The default ContentStore: hash the LOCAL staged temp file, never the live
@@ -94,7 +95,8 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
                 }
             }
 
-            fclose($target);
+            CheckedStream::closeWrite($target, $path);
+            $target = null;
         } catch (Throwable $exception) {
             if (is_resource($target)) {
                 fclose($target);

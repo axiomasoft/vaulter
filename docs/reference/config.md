@@ -457,6 +457,7 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 |---|---|---|---|
 | `vaulter-azguard.panel_id` | `VAULTER_AZGUARD_PANEL` | `null` | AzGuard panel The AzGuard v1 panel the adapter passes as `guard:` to every check. null (the default) lets AzGuard select the panel — by a full name (`app:documents.view`) or a panel prefix in the permission, else the panel of the request, else the panel of the user model. The default map below names local keys (`documents.view`) of that panel, so the panel's resource prefix must not be `documents` (AzGuard refuses such a panel with PrefixConflictException): give the panel another resourcePrefix() or map the abilities below to other permissions. Set an explicit panel id when the user model belongs to several panels or the checks must not depend on the request panel; AzGuard throws when no panel can be selected. |
 | `vaulter-azguard.guard` | — | `null` | Explicit guard A class implementing `Vaulter\AzGuard\Contracts\AzGuardGuard` that answers for the required `$actor` argument of each check. It must not substitute the request user or switch authentication state. null (the default) uses the actor itself when it is a guard, else an adapter over the actor when it is AzGuard-backed, else the lane passes through and grants nothing. |
+| `vaulter-azguard.subject_enumerator` | — | `null` | — |
 | `vaulter-azguard.permissions` | — | — | A role is granted only when every ability of its registered version has a mapping and the actor holds every mapped permission. Missing mappings never imply permission. |
 | `vaulter-azguard.permissions.view` | — | `'documents.view'` | — |
 | `vaulter-azguard.permissions.download` | — | `'documents.download'` | — |
@@ -560,11 +561,16 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-drive.features.share_links` | — | `false` | — |
 | `vaulter-drive.features.public_listing` | — | `false` | — |
 | `vaulter-drive.drives.delete_with_owner` | `VAULTER_DRIVES_DELETE_WITH_OWNER` | `false` | HasDrives: delete the drives of an owner when the owner is deleted. |
+| `vaulter-drive.deletion.guard` | — | `null` | — |
+| `vaulter-drive.access.deletion_guard` | — | `AllowNodeDeletionGuard::class` | — |
 | `vaulter-drive.access.permission_driver` | `VAULTER_PERMISSION_DRIVER` | `'database'` | — |
 | `vaulter-drive.access.permission_drivers.database` | — | `DatabasePermissionDriver::class` | — |
 | `vaulter-drive.access.permission_drivers.gate` | — | `GatePermissionDriver::class` | — |
 | `vaulter-drive.access.permission_drivers.spatie` | — | `SpatiePermissionDriver::class` | — |
 | `vaulter-drive.access.permission_drivers.null` | — | `NullPermissionDriver::class` | — |
+| `vaulter-drive.access.subject_enumerator` | — | `null` | — |
+| `vaulter-drive.access.break_glass_policy` | — | `null` | — |
+| `vaulter-drive.access.break_glass_audit_sink` | — | `null` | — |
 | `vaulter-drive.access.gate.abilities.previewer` | — | `'vaulter.preview'` | — |
 | `vaulter-drive.access.gate.abilities.reviewer` | — | `'vaulter.review'` | — |
 | `vaulter-drive.access.gate.abilities.reader` | — | `'vaulter.view'` | — |

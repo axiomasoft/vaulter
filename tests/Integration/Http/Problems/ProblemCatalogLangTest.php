@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Vaulter\Documents\Http\Problems\DocumentsProblemCodes;
 use Vaulter\Drive\Http\Problems\DriveProblemCodes;
 use Vaulter\Drive\Http\Problems\DriveSliceProblemCodes;
@@ -29,7 +31,10 @@ it('keeps the lang files of a package in step with its code list', function (str
 
     foreach (['en', 'ru'] as $locale) {
         $lines = require dirname(__DIR__, 4)."/packages/{$package}/resources/lang/{$locale}/problems.php";
-        $keys = array_keys($lines);
+        $keys = array_values(array_unique(array_map(
+            static fn (string $key): string => Str::beforeLast($key, '.'),
+            array_keys(Arr::dot($lines)),
+        )));
         sort($keys);
 
         expect($keys)->toBe($codes);

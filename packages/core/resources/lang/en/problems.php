@@ -102,6 +102,10 @@ return [
         'title' => 'Module not ready',
         'detail' => 'The module serving this operation is inactive or its schema is not installed yet.',
     ],
+    'node_deletion_blocked' => [
+        'title' => 'Deletion blocked',
+        'detail' => 'An active deletion guard prevents this node or drive from being deleted.',
+    ],
     'node_name_conflict' => [
         'title' => 'Node name conflict',
         'detail' => 'A node with this name already exists in the folder.',

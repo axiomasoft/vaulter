@@ -34,6 +34,7 @@ return [
         'Feature/R07TusControllerContractsTest.php',
         'Feature/QuotaReserveTest.php',
         'Drive/DrivePurgeTest.php',
+        'Drive/PurgeDriveLegalHoldForceRlsTest.php',
         'PublicApi/LifecycleBoundaryTest.php',
         'PublicApi/NodeSequenceContractTest.php',
         'Content/ScanEvidenceBoundaryTest.php',

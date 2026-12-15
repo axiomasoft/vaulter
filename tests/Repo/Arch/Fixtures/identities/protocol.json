@@ -3120,6 +3120,18 @@
             "status": 503
         },
         {
+            "exception": "Vaulter\\Drive\\Exceptions\\Nodes\\NodeDeletionBlockedException",
+            "id": "problem:node_deletion_blocked",
+            "owner": "drive",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/drive/src/Http/Problems/DriveSliceProblemCodes.php",
+                "symbol": "Vaulter\\Drive\\Http\\Problems\\DriveSliceProblemCodes::codes"
+            },
+            "status": 423
+        },
+        {
             "exception": "Vaulter\\Drive\\Exceptions\\Nodes\\NodeCycleException",
             "id": "problem:node_move_cycle",
             "owner": "drive",
@@ -3588,6 +3600,18 @@
             "status": 422
         },
         {
+            "exception": "Vaulter\\Drive\\Exceptions\\Security\\NodeDeletionBlockedException",
+            "id": "problem:vaulter.drive.deletion_blocked_by_hold",
+            "owner": "drive",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/drive/src/Http/Problems/DriveProblemCodes.php",
+                "symbol": "Vaulter\\Drive\\Http\\Problems\\DriveProblemCodes::codes"
+            },
+            "status": 423
+        },
+        {
             "exception": "Vaulter\\Exceptions\\Http\\WeakEtagNotAllowedException",
             "id": "problem:weak_etag_not_allowed",
             "owner": "core",
@@ -4024,6 +4048,18 @@
             "owner": "documents",
             "source": {
                 "file": "packages/documents/config/vaulter-documents.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "config_key": "vaulter-drive.access.deletion_guard",
+            "fqcns": [
+                "Vaulter\\Drive\\Security\\AllowNodeDeletionGuard"
+            ],
+            "id": "serialized:config:vaulter-drive.access.deletion_guard",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
                 "symbol": "<file>"
             }
         },

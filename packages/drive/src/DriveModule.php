@@ -27,6 +27,8 @@ use Vaulter\Contracts\Security\ProductionInvariant;
 use Vaulter\Doctor\Checks\RoutesAuthCheck;
 use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
 use Vaulter\Drive\Access\Drivers\GatePermissionDriver;
+use Vaulter\Drive\Access\Drivers\NullBreakGlassAuditSink;
+use Vaulter\Drive\Access\Drivers\NullBreakGlassPolicy;
 use Vaulter\Drive\Access\Drivers\SpatiePermissionDriver;
 use Vaulter\Drive\Activity\ActivitySink;
 use Vaulter\Drive\Changes\ChangeJournalSink;
@@ -46,7 +48,10 @@ use Vaulter\Drive\Console\SweepUploadsCommand;
 use Vaulter\Drive\Content\ContentAvailabilityGuard;
 use Vaulter\Drive\Content\FileContentLifecycle;
 use Vaulter\Drive\Content\ShortcutPurgeLifecycle;
+use Vaulter\Drive\Contracts\Access\BreakGlassAuditSink;
+use Vaulter\Drive\Contracts\Access\BreakGlassPolicy;
 use Vaulter\Drive\Contracts\Access\PermissionDriver;
+use Vaulter\Drive\Contracts\Deletion\NodeDeletionGuard;
 use Vaulter\Drive\Contracts\DownloadGuard;
 use Vaulter\Drive\Contracts\DriveExtension;
 use Vaulter\Drive\Contracts\DriveHandleFactory as DriveHandleFactoryContract;
@@ -88,6 +93,7 @@ use Vaulter\Drive\Providers\SchedulingRegistrar;
 use Vaulter\Drive\Schema\DriveSchema;
 use Vaulter\Drive\Schema\DriveSchemaSets;
 use Vaulter\Drive\Security\PermissionDriverInvariant;
+use Vaulter\Drive\Support\NullNodeDeletionGuard;
 use Vaulter\Drive\Uploads\Inspection\FilenameInspector;
 use Vaulter\Drive\Uploads\Inspection\MimeConsistencyInspector;
 use Vaulter\Drive\Uploads\Inspection\ScanDispatchInspector;
@@ -220,6 +226,9 @@ final class DriveModule implements ExtensionPlugin, WithCapabilities, WithConfig
         return [
             DriveHandleFactoryContract::class => Cardinality::RequiredSingle->value,
             NodePresenter::class => Cardinality::RequiredSingle->value,
+            NodeDeletionGuard::class => Cardinality::OptionalSingle->value,
+            BreakGlassPolicy::class => Cardinality::OptionalSingle->value,
+            BreakGlassAuditSink::class => Cardinality::OptionalSingle->value,
         ];
     }
 
@@ -230,6 +239,9 @@ final class DriveModule implements ExtensionPlugin, WithCapabilities, WithConfig
         return [
             DriveHandleFactoryContract::class => DriveHandleFactory::class,
             NodePresenter::class => CoreNodePresenter::class,
+            NodeDeletionGuard::class => ['config' => 'vaulter-drive.deletion.guard', 'default' => NullNodeDeletionGuard::class],
+            BreakGlassPolicy::class => ['config' => 'vaulter-drive.access.break_glass_policy', 'default' => NullBreakGlassPolicy::class],
+            BreakGlassAuditSink::class => ['config' => 'vaulter-drive.access.break_glass_audit_sink', 'default' => NullBreakGlassAuditSink::class],
         ];
     }
 

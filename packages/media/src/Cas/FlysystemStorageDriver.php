@@ -187,6 +187,53 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
     }
 
     /**
+     * Verify at startup that an S3 disk enforces conditional creates (`If-None-Match: *`).
+     * Uses a sentinel probe object, expects the duplicate conditional write to fail with 412/409
+     * (returning false from {@see put()}), and removes the sentinel object afterwards.
+     */
+    public function probeConditionalWrite(?string $disk = null, ?string $probeKey = null): bool
+    {
+        $filesystem = $this->s3Disk($disk);
+        if ($filesystem === null) {
+            return false;
+        }
+
+        $key = $probeKey ?? '_vaulter_probes/'.bin2hex(random_bytes(8));
+        $first = fopen('php://temp', 'r+b');
+        $second = fopen('php://temp', 'r+b');
+        if ($first === false || $second === false) {
+            if (is_resource($first)) {
+                fclose($first);
+            }
+            if (is_resource($second)) {
+                fclose($second);
+            }
+
+            return false;
+        }
+
+        try {
+            fwrite($first, 'vaulter-cas-probe');
+            rewind($first);
+            fwrite($second, 'vaulter-cas-probe-2');
+            rewind($second);
+
+            if (!$this->put($key, $first, $disk, ifNoneMatch: true)) {
+                return false;
+            }
+
+            return !$this->put($key, $second, $disk, ifNoneMatch: true);
+        } finally {
+            fclose($first);
+            fclose($second);
+            try {
+                $this->delete($key, $disk);
+            } catch (Throwable) {
+            }
+        }
+    }
+
+    /**
      * @param  resource                               $stream
      * @param  array<string, mixed>                   $options
      * @return array{version:string,etag:string}|null null denotes a conditional-write conflict

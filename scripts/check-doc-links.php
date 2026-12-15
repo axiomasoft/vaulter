@@ -106,7 +106,7 @@ function anchors(string $file): array
         $found[$base.$suffix] = true;
         // `code_name` headings also answer to the GitHub spelling with underscores: the problem
         // type URIs and exception messages link to the page on GitHub.
-        if (preg_match('/^`([a-z0-9_]+)`$/', $heading, $code) === 1) {
+        if (preg_match('/^`([a-z0-9_.]+)`$/', $heading, $code) === 1) {
             $found[$code[1].$suffix] = true;
         }
     }

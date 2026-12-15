@@ -59,6 +59,7 @@ final class DriveProblemDefinitions implements ProblemDefinitionProvider
             DriveErrorCode::InvalidProfile => [500, 'Invalid storage profile', false, ErrorCategory::Internal, []],
             DriveErrorCode::InvalidProperties => [422, 'Invalid node properties', false, ErrorCategory::Validation, ['reason']],
             DriveErrorCode::MissingPermissionDriver => [500, 'Missing or forbidden permission driver', false, ErrorCategory::Internal, []],
+            DriveErrorCode::NodeDeletionBlocked => [423, 'Deletion blocked by policy', false, ErrorCategory::Validation, []],
             DriveErrorCode::NodeMoveCycle => [409, 'Node move would create a cycle', false, ErrorCategory::Conflict, []],
             DriveErrorCode::NodeNameConflict => [409, 'Node name conflict', false, ErrorCategory::Conflict, ['errors']],
             DriveErrorCode::NodeNotFound => [404, 'Node not found', false, ErrorCategory::NotFound, []],

@@ -33,7 +33,10 @@ final class PurgeDriveJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     /** @var list<int> */
     public array $backoff = [30, 120, 600];
 
-    public function __construct(public int|string $driveId) {}
+    public function __construct(
+        public int|string $driveId,
+        public int|string|null $tenantId = null,
+    ) {}
 
     public function uniqueId(): string
     {
@@ -42,8 +45,8 @@ final class PurgeDriveJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public function handle(PurgeDriveStepAction $step, VaulterDatabase $database): void
     {
-        if (!$database->write(fn (): bool => $step->execute($this->driveId))) {
-            dispatch(new self($this->driveId));
+        if (!$database->write(fn (): bool => $step->execute($this->driveId, $this->tenantId))) {
+            dispatch(new self($this->driveId, $this->tenantId));
         }
     }
 }

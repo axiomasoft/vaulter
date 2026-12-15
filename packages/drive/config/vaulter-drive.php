@@ -21,6 +21,7 @@ use Vaulter\Drive\Models\Sharing\NodeShare;
 use Vaulter\Drive\Models\Uploads\UploadPart;
 use Vaulter\Drive\Models\Uploads\UploadSession;
 use Vaulter\Drive\Profiles\DefaultProfile;
+use Vaulter\Drive\Security\AllowNodeDeletionGuard;
 use Vaulter\Drive\Support\RandomShareTokenGenerator;
 use Vaulter\Drive\Testing\NullPermissionDriver;
 
@@ -42,7 +43,11 @@ return [
         // HasDrives: delete the drives of an owner when the owner is deleted.
         'delete_with_owner' => env('VAULTER_DRIVES_DELETE_WITH_OWNER', false),
     ],
+    'deletion' => [
+        'guard' => null,
+    ],
     'access' => [
+        'deletion_guard' => AllowNodeDeletionGuard::class,
         'permission_driver' => env('VAULTER_PERMISSION_DRIVER', 'database'),
         'permission_drivers' => [
             'database' => DatabasePermissionDriver::class,
@@ -50,6 +55,9 @@ return [
             'spatie' => SpatiePermissionDriver::class,
             'null' => NullPermissionDriver::class,
         ],
+        'subject_enumerator' => null,
+        'break_glass_policy' => null,
+        'break_glass_audit_sink' => null,
         'gate' => [
             'abilities' => [
                 'previewer' => 'vaulter.preview',

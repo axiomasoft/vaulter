@@ -192,6 +192,17 @@
         {
             "package": "axiomasoft/vaulter-drive",
             "enum": "Vaulter\\Drive\\Errors\\DriveErrorCode",
+            "case": "NodeDeletionBlocked",
+            "code": "drive.node_deletion_blocked",
+            "type": "urn:packman:problem:drive.node_deletion_blocked",
+            "status": 423,
+            "title": "Deletion blocked by policy",
+            "retryable": false,
+            "category": "validation"
+        },
+        {
+            "package": "axiomasoft/vaulter-drive",
+            "enum": "Vaulter\\Drive\\Errors\\DriveErrorCode",
             "case": "NodeMoveCycle",
             "code": "drive.node_move_cycle",
             "type": "urn:packman:problem:drive.node_move_cycle",

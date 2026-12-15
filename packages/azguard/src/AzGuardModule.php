@@ -20,6 +20,7 @@ use Packman\Plugins\Enums\Contributions\Cardinality;
 use Packman\Plugins\Laravel\PluginRegistrar;
 use Vaulter\AzGuard\Configuration\AzGuardOptions;
 use Vaulter\AzGuard\Contracts\AzGuardGuard;
+use Vaulter\AzGuard\Contracts\SubjectEnumerator;
 use Vaulter\AzGuard\Doctor\AzGuardDependencyCheck;
 use Vaulter\AzGuard\Providers\BindingsRegistrar;
 use Vaulter\Drive\Contracts\Access\PermissionDriver;
@@ -71,6 +72,7 @@ final class AzGuardModule implements ExtensionPlugin, WithCapabilities, WithConf
         return [
             ['slot' => DoctorCheck::class, 'id' => 'azguard.dependency', 'implementation' => AzGuardDependencyCheck::class, 'key' => 'azguard.dependency'],
             ['slot' => PermissionDriver::class, 'id' => 'azguard.permission', 'implementation' => AzGuardPermissionDriver::class, 'key' => 'azguard'],
+            ['slot' => PermissionDriver::class, 'id' => 'azguard.enumerating', 'implementation' => EnumeratingAzGuardPermissionDriver::class, 'key' => 'azguard_enumerating'],
         ];
     }
 
@@ -83,12 +85,18 @@ final class AzGuardModule implements ExtensionPlugin, WithCapabilities, WithConf
     /** @return array<class-string, string> */
     public function definedCapabilities(): array
     {
-        return [AzGuardGuard::class => Cardinality::OptionalSingle->value];
+        return [
+            AzGuardGuard::class => Cardinality::OptionalSingle->value,
+            SubjectEnumerator::class => Cardinality::OptionalSingle->value,
+        ];
     }
 
     /** @return array<class-string, class-string|array{config: string, default?: class-string|null}> */
     public function providedCapabilities(): array
     {
-        return [AzGuardGuard::class => ['config' => 'vaulter-azguard.guard']];
+        return [
+            AzGuardGuard::class => ['config' => 'vaulter-azguard.guard'],
+            SubjectEnumerator::class => ['config' => 'vaulter-drive.access.subject_enumerator', 'default' => NullSubjectEnumerator::class],
+        ];
     }
 }

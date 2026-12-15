@@ -20,6 +20,7 @@ use Vaulter\Drive\Models\Uploads\UploadSession;
 use Vaulter\Drive\Uploads\Inspection\MimeSniffer;
 use Vaulter\Media\Cas\StagedTempObject;
 use Vaulter\Media\Contracts\Cas\StorageDriver;
+use Vaulter\Support\CheckedStream;
 
 /**
  * The staged temp for a resumable upload. The bytes accumulate on the
@@ -91,7 +92,7 @@ final readonly class StagedUpload
                     $offset += $written;
                 }
             }
-            fclose($target);
+            CheckedStream::closeWrite($target, $path);
             $target = null;
             $digest = hash_final($hash);
             $name ??= $source->name();
@@ -246,6 +247,9 @@ final readonly class StagedUpload
                 throw ValidationException::withMessages([
                     'received_bytes' => "The upload exceeded the maximum allowed {$maxBytes} bytes.",
                 ]);
+            }
+            if (!fflush($buffer)) {
+                throw new RuntimeException('Unable to flush staged upload buffer.');
             }
             rewind($buffer);
             $disk->writeStream($key, $buffer);

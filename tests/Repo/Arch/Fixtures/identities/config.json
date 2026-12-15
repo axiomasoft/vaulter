@@ -1263,6 +1263,17 @@
             }
         },
         {
+            "default": null,
+            "id": "config:vaulter-azguard.subject_enumerator",
+            "owner": "azguard",
+            "registered_defaults": true,
+            "root": "vaulter-azguard",
+            "source": {
+                "file": "packages/azguard/config/vaulter-azguard.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": "vaulter.documents",
             "id": "config:vaulter-documents.broadcast.channel_prefix",
             "owner": "documents",
@@ -1441,6 +1452,39 @@
             "root": "vaulter-documents",
             "source": {
                 "file": "packages/documents/config/vaulter-documents.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": null,
+            "id": "config:vaulter-drive.access.break_glass_audit_sink",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": null,
+            "id": "config:vaulter-drive.access.break_glass_policy",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": "Vaulter\\Drive\\Security\\AllowNodeDeletionGuard",
+            "id": "config:vaulter-drive.access.deletion_guard",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
                 "symbol": "<file>"
             }
         },
@@ -1755,6 +1799,17 @@
             }
         },
         {
+            "default": null,
+            "id": "config:vaulter-drive.access.subject_enumerator",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": 86400,
             "id": "config:vaulter-drive.changes.cursor_max_age_seconds",
             "owner": "drive",
@@ -1790,6 +1845,17 @@
         {
             "default": 30,
             "id": "config:vaulter-drive.changes.retention_days",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": null,
+            "id": "config:vaulter-drive.deletion.guard",
             "owner": "drive",
             "registered_defaults": true,
             "root": "vaulter-drive",

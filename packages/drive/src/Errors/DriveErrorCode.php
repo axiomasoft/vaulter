@@ -31,6 +31,7 @@ enum DriveErrorCode: string implements ErrorCode
     case InvalidProfile = 'drive.invalid_profile';
     case InvalidProperties = 'drive.invalid_properties';
     case MissingPermissionDriver = 'drive.missing_permission_driver';
+    case NodeDeletionBlocked = 'drive.node_deletion_blocked';
     case NodeMoveCycle = 'drive.node_move_cycle';
     case NodeNameConflict = 'drive.node_name_conflict';
     case NodeNotFound = 'drive.node_not_found';

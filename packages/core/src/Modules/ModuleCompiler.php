@@ -35,7 +35,7 @@ final class ModuleCompiler
 
     private const string CONTRIBUTION_ID = '/^[a-z0-9][a-z0-9._-]*$/';
 
-    private const string PROBLEM_CODE = '/^[a-z][a-z0-9_]*$/';
+    private const string PROBLEM_CODE = '/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/D';
 
     private const string EVENT_TYPE = '/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/';
 

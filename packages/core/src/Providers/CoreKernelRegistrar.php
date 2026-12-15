@@ -24,6 +24,7 @@ use Vaulter\Configuration\ConfigNormalizer;
 use Vaulter\Configuration\VaulterOptions;
 use Vaulter\Console\DoctorCommand;
 use Vaulter\Console\ModulesCommand;
+use Vaulter\Contracts\Modules\PluginActivationResolver;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\CoreModule;
 use Vaulter\Exceptions\Tenancy\TenancyMisconfiguredException;
@@ -34,6 +35,7 @@ use Vaulter\Modules\InvalidModuleGraph;
 use Vaulter\Modules\ModuleApplier;
 use Vaulter\Modules\ModuleCatalog;
 use Vaulter\Modules\ModuleCompiler;
+use Vaulter\Modules\NullPluginActivationResolver;
 use Vaulter\Modules\VaulterExtensionFacets;
 use Vaulter\Modules\VaulterPluginActivationGate;
 use Vaulter\Security\ProductionInvariants;
@@ -49,6 +51,7 @@ final class CoreKernelRegistrar implements PackageRegistrar
     public function register(Application $app): void
     {
         $app->singletonIf(self::class);
+        $app->scopedIf(PluginActivationResolver::class, NullPluginActivationResolver::class);
         $app->scopedIf(Kernel::class, static function (Application $scope): Kernel {
             $kernel = new Kernel($scope);
             if ($scope->bound(CompiledModules::class)) {

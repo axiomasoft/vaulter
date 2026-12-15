@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vaulter\Drive\Actions\Nodes;
 
 use Packman\Attributes\Internal;
+use Vaulter\Custody\NodeDeletionGuard as CustodyNodeDeletionGuard;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Data\Nodes\SetNodePropertiesInput;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
@@ -41,6 +42,7 @@ final readonly class SetNodePropertiesAction
         private DriveLifecycle $lifecycle,
         private EventRecorder $recorder,
         private NodeSnapshotMapper $nodeSnapshots,
+        private CustodyNodeDeletionGuard $custodyGuard = new CustodyNodeDeletionGuard,
     ) {}
 
     public function execute(DriveContext $context, SetNodePropertiesInput $data): Node
@@ -58,6 +60,15 @@ final readonly class SetNodePropertiesAction
 
             $next = $this->policy->patchProperties(drive: $context->drive, current: $current->properties,
                 namespace: $data->namespace, set: $data->set, unset: $data->unset, system: $context->actor->isSystem());
+            if ($data->namespace === 'custody') {
+                if (isset($next['custody']) && $next['custody'] !== []) {
+                    CustodyNodeDeletionGuard::validateRawCustodyNamespace($next['custody']);
+                }
+                $this->custodyGuard->assertCustodyTransitionAllowed(
+                    CustodyNodeDeletionGuard::extractFromProperties($current->properties),
+                    CustodyNodeDeletionGuard::extractFromProperties($next),
+                );
+            }
             if (self::sameProperties($next, $current->properties)) {
                 return $current;
             }

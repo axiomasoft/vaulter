@@ -59,7 +59,7 @@ final readonly class VerifiedScanStream
                 }
                 $size += $length;
             }
-            if (!rewind($copy)) {
+            if (!fflush($copy) || !rewind($copy)) {
                 fclose($copy);
 
                 return null;

@@ -7,6 +7,7 @@ namespace Vaulter\Console;
 use Illuminate\Console\Command;
 use Packman\Attributes\Internal;
 use RuntimeException;
+use Vaulter\Support\CheckedStream;
 
 /**
  * Regenerates the key table of the reference docs from the config files of every
@@ -289,7 +290,7 @@ final class ConfigReferenceCommand extends Command
 
                 continue;
             }
-            file_put_contents($path, $next);
+            CheckedStream::writeFile($path, $next);
             $this->components->info('Updated '.$path);
         }
 

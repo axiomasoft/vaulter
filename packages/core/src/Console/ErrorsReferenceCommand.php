@@ -9,6 +9,7 @@ use Packman\Attributes\Internal;
 use Symfony\Component\Console\Output\OutputInterface;
 use Vaulter\Http\Problems\ErrorsReference;
 use Vaulter\Http\Problems\ProblemCatalog;
+use Vaulter\Support\CheckedStream;
 
 /**
  * Regenerates the problem-code reference of the docs from the {@see ProblemCatalog}.
@@ -60,7 +61,7 @@ final class ErrorsReferenceCommand extends Command
 
                 continue;
             }
-            file_put_contents($path, $next);
+            CheckedStream::writeFile($path, $next);
             $this->components->info('Updated '.$path);
         }
 

@@ -13,6 +13,7 @@ use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
+use Vaulter\Support\CheckedStream;
 
 /**
  * Real concurrency on PostgreSQL: every task runs in its OWN forked process on its
@@ -139,7 +140,7 @@ final class ForkRace
                 $backends[] = ['connection' => $name, 'database' => $connection->getDatabaseName(),
                     'backend_pid' => is_object($row) ? ($row->pid ?? null) : null];
             }
-            file_put_contents("{$dir}/ready.{$index}", json_encode(['process_pid' => getmypid(), 'backends' => $backends]));
+            CheckedStream::writeFile("{$dir}/ready.{$index}", (string) json_encode(['process_pid' => getmypid(), 'backends' => $backends]));
 
             $deadline = hrtime(true) + $timeoutMs * 1_000_000;
 
@@ -177,7 +178,7 @@ final class ForkRace
             $json = is_string($encoded) ? $encoded : '';
         }
 
-        file_put_contents("{$dir}/result.{$index}", $json);
+        CheckedStream::writeFile("{$dir}/result.{$index}", $json);
 
         posix_kill((int) getmypid(), SIGKILL);
 

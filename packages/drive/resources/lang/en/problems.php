@@ -27,4 +27,12 @@ return [
         'title' => 'Upload rejected',
         'detail' => 'The uploaded content was rejected.',
     ],
+    'vaulter' => [
+        'drive' => [
+            'deletion_blocked_by_hold' => [
+                'title' => 'Deletion blocked by hold',
+                'detail' => 'An active hold prevents deletion.',
+            ],
+        ],
+    ],
 ];

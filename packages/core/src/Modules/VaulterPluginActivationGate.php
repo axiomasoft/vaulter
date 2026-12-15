@@ -10,6 +10,10 @@ use Override;
 use Packman\Attributes\Internal;
 use Packman\Plugins\Contracts\Registry\ExtensionPlugin;
 use Packman\Plugins\Contracts\Registry\PluginActivationGate;
+use Throwable;
+use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Contracts\Modules\PluginActivationResolver;
+use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Kernel;
 
 /**
@@ -21,7 +25,7 @@ final readonly class VaulterPluginActivationGate implements PluginActivationGate
     public function __construct(private Application $app) {}
 
     #[Override]
-    public function isEnabled(string $pluginId): bool
+    public function isEnabled(string $pluginId, int|string|null $tenantId = null): bool
     {
         $catalog = ModuleCatalog::of($this->app);
         foreach ($catalog->offered() as $pluginClass) {
@@ -30,8 +34,16 @@ final readonly class VaulterPluginActivationGate implements PluginActivationGate
             }
             $kernel = $this->app->make(Kernel::class);
             $moduleId = ModuleDeclarations::moduleId($pluginId);
+            $tenantOverride = $this->resolveTenantActivation($pluginId, $tenantId);
             if ($kernel->isSealed()) {
-                return $kernel->isValid() && $kernel->isActive($moduleId);
+                if (!$kernel->isValid() || !$kernel->isActive($moduleId)) {
+                    return false;
+                }
+
+                return $tenantOverride ?? true;
+            }
+            if ($tenantOverride !== null) {
+                return $tenantOverride;
             }
             if ($this->app->bound(Repository::class)) {
                 $override = $this->app->make(Repository::class)->get('vaulter.modules.'.$moduleId);
@@ -45,6 +57,20 @@ final readonly class VaulterPluginActivationGate implements PluginActivationGate
             return $spec === null || $spec->activation === Activation::Auto;
         }
 
-        return true;
+        return $this->resolveTenantActivation($pluginId, $tenantId) ?? true;
+    }
+
+    private function resolveTenantActivation(string $pluginId, int|string|null $tenantId): ?bool
+    {
+        try {
+            $resolver = $this->app->make(PluginActivationResolver::class);
+            if ($tenantId === null && $this->app->make(TenancyOptions::class)->enabled) {
+                $tenantId = $this->app->make(TenantResolver::class)->current();
+            }
+
+            return $resolver->isEnabled($pluginId, $tenantId);
+        } catch (Throwable) {
+            return null;
+        }
     }
 }
