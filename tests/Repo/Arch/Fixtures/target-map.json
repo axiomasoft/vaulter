@@ -16016,6 +16016,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Modules/HostSpiBridge.php",
+            "fqcn": "Vaulter\\Modules\\HostSpiBridge",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Modules\\HostSpiBridge",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Modules\\HostSpiBridge"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Modules/InvalidModuleGraph.php",
             "fqcn": "Vaulter\\Modules\\InvalidModuleGraph",
             "kind": "final-class",

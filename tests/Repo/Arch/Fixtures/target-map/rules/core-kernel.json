@@ -2133,6 +2133,14 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Modules\\HostSpiBridge",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Internal module lifecycle bridge preserving host SPI bindings and container-tagged extensions across Vaulter packages."
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Modules\\NullPluginActivationResolver",
             "owner": "core",
             "action": "keep",
