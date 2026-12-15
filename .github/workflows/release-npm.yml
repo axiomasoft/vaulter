@@ -49,11 +49,10 @@ jobs:
       - run: npm ci
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          version: npm run version
-          commit: 'chore(release): version packages'
-          title: 'chore(release): version packages'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version-script: npm run version
+          commit-message: 'chore(release): version packages'
+          pr-title: 'chore(release): version packages'
 
   # Channel/line routing and qualification of every npm line whose package.json version is about to be published.
   # A line is routed from the tag Changesets would create (`<tag_prefix><version>`); a malformed version, an unknown
