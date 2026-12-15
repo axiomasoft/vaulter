@@ -217,7 +217,7 @@ final readonly class NodeDeletionGuard
      *     anchor_at?: DateTimeImmutable|string|null
      * } $proposedState
      *
-     * @throws HttpException with HTTP 423 Locked when a transition weakens or removes an active hold/retention.
+     * @throws HttpException            with HTTP 423 Locked when a transition weakens or removes an active hold/retention.
      * @throws InvalidArgumentException when proposed custody fields contain unknown profiles or invalid dates.
      */
     public function assertCustodyTransitionAllowed(
@@ -236,7 +236,7 @@ final readonly class NodeDeletionGuard
 
         $current = $this->resolveNormalizedState($currentState, $now);
 
-        if ($current['litigation_hold'] && ! $proposed['litigation_hold']) {
+        if ($current['litigation_hold'] && !$proposed['litigation_hold']) {
             $this->throwLocked(
                 self::OPERATION_UPDATE_CUSTODY,
                 'litigation_hold_immutable',
@@ -254,7 +254,7 @@ final readonly class NodeDeletionGuard
             );
         }
 
-        $requestedRelease = ! $proposed['open_ended']
+        $requestedRelease = !$proposed['open_ended']
             || (array_key_exists('open_ended_until_event', $proposedState) && $proposedState['open_ended_until_event'] === false)
             || ($current['event_released_at'] === null && $proposed['event_released_at'] !== null);
 
@@ -263,7 +263,7 @@ final readonly class NodeDeletionGuard
             // release event has already occurred (`event_released_at <= nowUtc`), never a future
             // or unconfirmed timestamp.
             $validEventRelease = $eventReleaseConfirmed
-                && ! $current['litigation_hold']
+                && !$current['litigation_hold']
                 && $current['profile'] !== null
                 && $current['profile']['kind'] === 'event_driven'
                 && $proposed['profile'] !== null
@@ -286,7 +286,7 @@ final readonly class NodeDeletionGuard
                 }
             }
 
-            if (! $validEventRelease) {
+            if (!$validEventRelease) {
                 $this->throwLocked(
                     self::OPERATION_UPDATE_CUSTODY,
                     'open_ended_hold_immutable',
@@ -362,12 +362,12 @@ final readonly class NodeDeletionGuard
     /**
      * Validate raw `properties['custody']` entries before persisting them.
      *
-     * @param  array<string, mixed>  $raw
+     * @param array<string, mixed> $raw
      */
     public static function validateRawCustodyNamespace(array $raw): void
     {
         if (array_key_exists('retention_profile', $raw)) {
-            if (! is_string($raw['retention_profile']) || trim($raw['retention_profile']) === '') {
+            if (!is_string($raw['retention_profile']) || trim($raw['retention_profile']) === '') {
                 throw new InvalidArgumentException('Custody retention_profile must be a non-empty registered profile code.');
             }
             RetentionProfileRegistry::get($raw['retention_profile']);
@@ -375,7 +375,7 @@ final readonly class NodeDeletionGuard
 
         foreach (['retention_until', 'event_released_at', 'anchor_at'] as $dateKey) {
             if (array_key_exists($dateKey, $raw)) {
-                if (! is_string($raw[$dateKey]) || trim($raw[$dateKey]) === '') {
+                if (!is_string($raw[$dateKey]) || trim($raw[$dateKey]) === '') {
                     throw new InvalidArgumentException("Custody {$dateKey} must be a valid UTC ISO-8601 timestamp.");
                 }
                 self::parseUtc($raw[$dateKey]);
@@ -408,7 +408,7 @@ final readonly class NodeDeletionGuard
     /**
      * Extract normalized custody state from a node's `properties` array.
      *
-     * @param  array<string, mixed>|null  $properties
+     * @param array<string, mixed>|null $properties
      * @return array{
      *     retention_profile?: ?string,
      *     retention_until?: ?string,
@@ -420,7 +420,7 @@ final readonly class NodeDeletionGuard
      */
     public static function extractFromProperties(?array $properties): array
     {
-        if ($properties === null || ! isset($properties['custody']) || ! is_array($properties['custody'])) {
+        if ($properties === null || !isset($properties['custody']) || !is_array($properties['custody'])) {
             return [];
         }
 
@@ -456,7 +456,7 @@ final readonly class NodeDeletionGuard
     private function assertAllowed(array $custodyState, string $operation, ?DateTimeImmutable $nowUtc): void
     {
         $decision = $this->evaluate($custodyState, $nowUtc);
-        if (! $decision['locked']) {
+        if (!$decision['locked']) {
             return;
         }
 

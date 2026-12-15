@@ -127,7 +127,7 @@ class FileRevision extends Model
     #[Override]
     public function getTable(): string
     {
-        return app(DatabaseOptions::class)->table('file_revisions');
+        return self::databaseOptions()->table('file_revisions');
     }
 
     /**
@@ -135,7 +135,7 @@ class FileRevision extends Model
      */
     public function file(): BelongsTo
     {
-        return $this->belongsTo(app(DriveOptions::class)->model('file'), 'file_id');
+        return $this->belongsTo(self::driveOptions()->model('file'), 'file_id');
     }
 
     /**
@@ -145,7 +145,7 @@ class FileRevision extends Model
      */
     public function blob(): BelongsTo
     {
-        return $this->belongsTo(app(MediaOptions::class)->blobModel, 'blob_id');
+        return $this->belongsTo(self::mediaOptions()->blobModel, 'blob_id');
     }
 
     /**
@@ -156,25 +156,25 @@ class FileRevision extends Model
     public function blobs(): BelongsToMany
     {
         return $this->belongsToMany(
-            related: app(MediaOptions::class)->blobModel,
-            table: app(DatabaseOptions::class)->table('file_revision_blobs'),
+            related: self::mediaOptions()->blobModel,
+            table: self::databaseOptions()->table('file_revision_blobs'),
             foreignPivotKey: 'file_revision_id',
             relatedPivotKey: 'blob_id',
         )
-            ->using(app(DriveOptions::class)->model('file_revision_blob'))
+            ->using(self::driveOptions()->model('file_revision_blob'))
             ->withPivot(['role', 'ordinal', 'offset_bytes', 'length_bytes']);
     }
 
     /** @return HasMany<ScanEvidenceRecord, $this> */
     public function scanEvidence(): HasMany
     {
-        return $this->hasMany(app(DriveOptions::class)->model('scan_evidence'), 'revision_id');
+        return $this->hasMany(self::driveOptions()->model('scan_evidence'), 'revision_id');
     }
 
     /** @return HasMany<ScanObligation, $this> */
     public function scanObligations(): HasMany
     {
-        return $this->hasMany(app(DriveOptions::class)->model('scan_obligation'), 'revision_id');
+        return $this->hasMany(self::driveOptions()->model('scan_obligation'), 'revision_id');
     }
 
     /**
@@ -209,7 +209,7 @@ class FileRevision extends Model
      * Fails CLOSED when no active grant context (`Authorizable`, `Subject`, or explicit verifier
      * `Closure`) proves live access.
      *
-     * @param  Authorizable|Subject|(Closure(self, ?Node): bool)|null  $grantContext
+     * @param Authorizable|Subject|(Closure(self, ?Node): bool)|null $grantContext
      *
      * @throws HttpException with HTTP 403 Forbidden on tenant, drive, or grant mismatch.
      */
@@ -273,7 +273,7 @@ class FileRevision extends Model
                 && self::hasActiveSubjectGrant($ownerNode, $grantContext, $nowUtc),
         };
 
-        if (! $granted) {
+        if (!$granted) {
             throw new HttpException(
                 statusCode: 403,
                 message: 'ERR_CLAIM_CHECK_GRANT_REVOKED: caller does not hold an active grant for this revision.',
@@ -285,7 +285,7 @@ class FileRevision extends Model
     /**
      * Resolve and authorize a Claim-Check revision reference for a caller tenant/drive.
      *
-     * @param  Authorizable|Subject|(Closure(self, ?Node): bool)|null  $grantContext
+     * @param Authorizable|Subject|(Closure(self, ?Node): bool)|null $grantContext
      */
     public static function resolveClaimCheck(
         self $revision,
@@ -310,7 +310,7 @@ class FileRevision extends Model
      * Find and authorize a Claim-Check revision reference by ID with mandatory `tenant_id`,
      * `drive_id`, and live `NodeGrant` verification (fails closed with HTTP 403).
      *
-     * @param  Authorizable|Subject|(Closure(self, ?Node): bool)|null  $grantContext
+     * @param Authorizable|Subject|(Closure(self, ?Node): bool)|null $grantContext
      *
      * @throws HttpException with HTTP 403 Forbidden on missing revision, tenant/drive mismatch, or missing/revoked grant.
      */
@@ -322,9 +322,9 @@ class FileRevision extends Model
         ?AccessResolver $accessResolver = null,
         ?DateTimeImmutable $nowUtc = null,
     ): self {
-        $modelClass = app(DriveOptions::class)->model('file_revision');
+        $modelClass = self::driveOptions()->model('file_revision');
         $query = $modelClass::query();
-        if (! Identity::fitsKey($query->getModel(), $revisionId)) {
+        if (!Identity::fitsKey($query->getModel(), $revisionId)) {
             throw new HttpException(
                 statusCode: 403,
                 message: 'ERR_CLAIM_CHECK_NOT_FOUND: revision claim-check could not be resolved.',
@@ -334,7 +334,7 @@ class FileRevision extends Model
 
         /** @var self|null $revision */
         $revision = $query->with('file.node')->whereKey($revisionId)->first();
-        if (! $revision instanceof self) {
+        if (!$revision instanceof self) {
             throw new HttpException(
                 statusCode: 403,
                 message: 'ERR_CLAIM_CHECK_NOT_FOUND: revision claim-check could not be resolved.',
@@ -437,7 +437,7 @@ class FileRevision extends Model
     ): bool {
         $resolver = $accessResolver ?? app(AccessResolver::class);
         $explanation = $resolver->explain($actor, Ability::View, $node);
-        if (! $explanation->allowed) {
+        if (!$explanation->allowed) {
             return false;
         }
 
@@ -461,7 +461,7 @@ class FileRevision extends Model
     private static function hasActiveSubjectGrant(Node $node, Subject $subject, ?DateTimeImmutable $nowUtc = null): bool
     {
         $now = $nowUtc !== null ? Carbon::instance($nowUtc) : Carbon::now();
-        $grantClass = app(DriveOptions::class)->model('grant');
+        $grantClass = self::driveOptions()->model('grant');
         $strictTenancy = app(TenancyOptions::class)->enabled;
         $visited = [];
         $current = $node;
@@ -501,7 +501,7 @@ class FileRevision extends Model
                 }
             }
 
-            if (! $current->inherit_grants || $current->parent_id === null) {
+            if (!$current->inherit_grants || $current->parent_id === null) {
                 break;
             }
 
@@ -543,5 +543,20 @@ class FileRevision extends Model
             'committed_at' => 'datetime',
             'superseded_at' => 'datetime',
         ];
+    }
+
+    private static function databaseOptions(): DatabaseOptions
+    {
+        return app(DatabaseOptions::class);
+    }
+
+    private static function driveOptions(): DriveOptions
+    {
+        return app(DriveOptions::class);
+    }
+
+    private static function mediaOptions(): MediaOptions
+    {
+        return app(MediaOptions::class);
     }
 }

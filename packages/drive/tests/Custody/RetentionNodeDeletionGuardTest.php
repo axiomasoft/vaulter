@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Access\Authorizable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -12,6 +12,9 @@ use Vaulter\Custody\NodeDeletionGuard;
 use Vaulter\Custody\RetentionProfileRegistry;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Access\AccessResolver;
+use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
+use Vaulter\Drive\Access\OperationGuard;
+use Vaulter\Drive\Access\PermissionDriverCatalog;
 use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Access\ValueObjects\AccessScope;
@@ -42,6 +45,7 @@ use Vaulter\Drive\Models\FileRevision;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Profiles\ProfilePolicy;
+use Vaulter\Drive\Profiles\ProfileRegistry;
 use Vaulter\Drive\Repositories\Access\GrantReadRepository;
 use Vaulter\Drive\Repositories\DriveReadRepository;
 use Vaulter\Drive\Repositories\FileRevisionStoreRepository;
@@ -49,9 +53,7 @@ use Vaulter\Drive\Security\AllowNodeDeletionGuard;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
-use Vaulter\Drive\Tests\TestCase as DriveTestCase;
-
-uses(DriveTestCase::class, RefreshDatabase::class);
+use Vaulter\ValueObjects\Access\Actor;
 
 it('registers all statutory calendar and event-driven retention profiles and enforces monotonic extension', function (): void {
     $anchor = new DateTimeImmutable('2026-01-01T00:00:00Z');
@@ -455,11 +457,11 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
                 'database' => $driverClass,
             ],
         );
-        $container = new \Illuminate\Container\Container;
+        $container = new Container;
         $container->instance(AccessOptions::class, $customAccessOptions);
-        $container->instance(\Vaulter\Drive\Profiles\ProfileRegistry::class, app(\Vaulter\Drive\Profiles\ProfileRegistry::class));
-        $container->instance(\Vaulter\Drive\Access\PermissionDriverCatalog::class, app(\Vaulter\Drive\Access\PermissionDriverCatalog::class));
-        $container->instance(\Vaulter\Drive\Access\Drivers\DatabasePermissionDriver::class, $driver);
+        $container->instance(ProfileRegistry::class, app(ProfileRegistry::class));
+        $container->instance(PermissionDriverCatalog::class, app(PermissionDriverCatalog::class));
+        $container->instance(DatabasePermissionDriver::class, $driver);
         $container->instance($driverClass, $driver);
         $manager = new PermissionDriverManager($customAccessOptions, $container, false);
 
@@ -781,7 +783,7 @@ it('enforces custody transition monotonicity in SetNodePropertiesAction and bloc
     }
 
     // 4. Non-system actor cannot write custody namespace via SetNodePropertiesAction.
-    $userContext = DriveContext::for($driveModel, \Vaulter\ValueObjects\Access\Actor::user(AccessTestHelpers::user(id: 777)), 'corr-custody-user');
+    $userContext = DriveContext::for($driveModel, Actor::user(AccessTestHelpers::user(id: 777)), 'corr-custody-user');
     expect(fn () => $setProps->execute($userContext, new SetNodePropertiesInput(
         node: $childModel,
         namespace: 'custody',
@@ -798,7 +800,7 @@ it('enforces custody transition monotonicity in SetNodePropertiesAction and bloc
 
     // 6. Default AllowNodeDeletionGuard + PurgeNodeAction MUST block trashing & purging a folder
     // when a descendant child node holds an active retention lock, leaving rows intact.
-    expect(app(\Vaulter\Drive\Contracts\Security\NodeDeletionGuard::class))
+    expect(app(Vaulter\Drive\Contracts\Security\NodeDeletionGuard::class))
         ->toBeInstanceOf(AllowNodeDeletionGuard::class);
 
     try {
@@ -822,7 +824,7 @@ it('enforces custody transition monotonicity in SetNodePropertiesAction and bloc
 
     try {
         app(PurgeNodeAction::class)->execute(
-            DriveContext::system($driveModel, \Vaulter\Drive\Access\OperationGuard::PURGE_REASON),
+            DriveContext::system($driveModel, OperationGuard::PURGE_REASON),
             new PurgeNodeInput(node: $folderModel),
         );
         test()->fail('Expected PurgeNodeAction to block subtree purge when a child node has an active retention hold.');

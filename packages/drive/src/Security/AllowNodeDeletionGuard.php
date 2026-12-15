@@ -22,13 +22,13 @@ use Vaulter\Drive\Models\Node;
 final class AllowNodeDeletionGuard implements NodeDeletionGuard
 {
     public function __construct(
-        private readonly ?DriveOptions $config = null,
+        private readonly DriveOptions $config,
         private readonly CustodyNodeDeletionGuard $custodyGuard = new CustodyNodeDeletionGuard,
     ) {}
 
     public function assertDeletable(NodeDeletionCheck $check): void
     {
-        $nodeClass = ($this->config ?? app(DriveOptions::class))->model('node');
+        $nodeClass = $this->config->model('node');
         $operation = $check->operation === 'purge_node' || $check->operation === 'purge_drive_finish'
             ? CustodyNodeDeletionGuard::OPERATION_PURGE
             : CustodyNodeDeletionGuard::OPERATION_DELETE;

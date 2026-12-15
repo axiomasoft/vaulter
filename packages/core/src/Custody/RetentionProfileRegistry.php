@@ -177,7 +177,7 @@ final readonly class RetentionProfileRegistry
     public static function get(string $code): array
     {
         $normalized = trim($code);
-        if (! isset(self::PROFILES[$normalized])) {
+        if (!isset(self::PROFILES[$normalized])) {
             throw new InvalidArgumentException("Unknown custody retention profile [$code].");
         }
 
@@ -236,7 +236,7 @@ final readonly class RetentionProfileRegistry
         bool $currentOpenEnded = false,
         bool $proposedOpenEnded = false,
     ): ?DateTimeImmutable {
-        if ($currentOpenEnded && ! $proposedOpenEnded) {
+        if ($currentOpenEnded && !$proposedOpenEnded) {
             throw new InvalidArgumentException('Cannot downgrade an active open-ended retention hold to a finite horizon.');
         }
 

@@ -33,7 +33,7 @@ final class FileRevisionStoreRepository
     }
 
     /**
-     * @param  array<string, mixed>  $attributes
+     * @param array<string, mixed> $attributes
      * @param  array{
      *     retention_profile?: ?string,
      *     retention_until?: DateTimeImmutable|string|null,
@@ -54,7 +54,7 @@ final class FileRevisionStoreRepository
             : null;
         [$persistedCustody, $hasExistingRevision] = $this->resolvePersistedFileState($attributes);
         $number = $attributes['number'] ?? null;
-        $isNewSeparateCasNode = ! $hasExistingRevision && ($number === null || $number === 1);
+        $isNewSeparateCasNode = !$hasExistingRevision && ($number === null || $number === 1);
 
         // Always enforce against the target node's persisted custody state first so a caller-supplied
         // custodyState can never weaken or bypass an active hold.
@@ -98,7 +98,7 @@ final class FileRevisionStoreRepository
      * if `$appendOnlyEvidence = true` or a `.sig.vN` filename is passed (archival CAdES-A
      * restamping MUST create a separate new CAS node, never append revisions to a held node).
      *
-     * @param  array<string, mixed>  $attributes
+     * @param array<string, mixed> $attributes
      * @param  array{
      *     retention_profile?: ?string,
      *     retention_until?: DateTimeImmutable|string|null,
@@ -143,7 +143,7 @@ final class FileRevisionStoreRepository
             );
         }
 
-        if (! isset($attributes['file_id']) && $file->getKey() !== null) {
+        if (!isset($attributes['file_id']) && $file->getKey() !== null) {
             $attributes['file_id'] = $file->getKey();
         }
 
@@ -239,7 +239,7 @@ final class FileRevisionStoreRepository
     /**
      * Load the persisted custody metadata and existing-revision state for the target `file_id`.
      *
-     * @param  array<string, mixed>  $attributes
+     * @param array<string, mixed> $attributes
      * @return array{
      *     0: array{
      *         retention_profile?: ?string,
@@ -256,14 +256,14 @@ final class FileRevisionStoreRepository
     {
         $number = $attributes['number'] ?? null;
         $fileId = $attributes['file_id'] ?? null;
-        if (! is_int($fileId) && ! is_string($fileId)) {
+        if (!is_int($fileId) && !is_string($fileId)) {
             return [[], is_int($number) && $number > 1];
         }
 
         $fileClass = $this->vaulterConfig->model('file');
         /** @var File|null $file */
         $file = $fileClass::query()->with('node')->whereKey($fileId)->first();
-        if (! $file instanceof File) {
+        if (!$file instanceof File) {
             return [[], is_int($number) && $number > 1];
         }
 

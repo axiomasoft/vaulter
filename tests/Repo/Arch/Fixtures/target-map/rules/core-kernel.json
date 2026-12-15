@@ -2154,6 +2154,22 @@
             "action": "keep",
             "phase": "stay",
             "why": "Core checked fflush+fclose/write/copy helper for PHP 8.6 flush errors."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Custody\\NodeDeletionGuard",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Core statutory retention and litigation hold guard enforcing HTTP 423 custody locks."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Custody\\RetentionProfileRegistry",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "Core statutory retention profile registry and monotonic extension rules."
         }
     ]
 }

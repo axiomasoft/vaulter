@@ -32,7 +32,6 @@
             "packages/core/tests/Modules/ExtensionRegistryTest.php",
             "packages/core/tests/Modules/SealTest.php",
             "packages/core/tests/Security/ProductionInvariantsTest.php",
-            "packages/core/tests/Support/CheckedStreamFlushTest.php",
             "packages/core/tests/Unit/StorageAdapterRemovedGuardTest.php"
           ]
         },
@@ -1075,6 +1074,7 @@
             "packages/drive/tests/Content/DownloadGuardsTest.php",
             "packages/drive/tests/Content/NodeContentLifecycleRegistryTest.php",
             "packages/drive/tests/Content/ScanEvidenceBoundaryTest.php",
+            "packages/drive/tests/Custody/RetentionNodeDeletionGuardTest.php",
             "packages/drive/tests/Doctor/DiskDoctorChecksTest.php",
             "packages/drive/tests/Doctor/DriveDoctorChecksTest.php",
             "packages/drive/tests/Doctor/ScanDoctorChecksTest.php",

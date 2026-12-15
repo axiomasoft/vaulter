@@ -24,6 +24,7 @@ uses(TestCase::class, RefreshDatabase::class)->in(
     __DIR__.'/Doctor',
     __DIR__.'/Testing',
     __DIR__.'/Content',
+    __DIR__.'/Custody',
     __DIR__.'/Activity',
 );
 

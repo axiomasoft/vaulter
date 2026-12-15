@@ -1201,6 +1201,7 @@ export interface components {
              * @example method_not_allowed
              * @example module_graph_invalid
              * @example module_not_ready
+             * @example node_deletion_blocked
              * @example node_move_cycle
              * @example node_name_conflict
              * @example node_not_found
@@ -1240,6 +1241,7 @@ export interface components {
              * @example upload_offset_mismatch
              * @example upload_rejected
              * @example validation_failed
+             * @example vaulter.drive.deletion_blocked_by_hold
              * @example weak_etag_not_allowed
              * @example webhook_delivery_not_found
              * @example webhook_delivery_not_redeliverable
@@ -1902,7 +1904,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Content is unavailable, for example quarantined by the scanner (content_unavailable). */
+        /** @description Content is unavailable (content_unavailable), or an active hold prevents deletion (vaulter.drive.deletion_blocked_by_hold). */
         Problem423: {
             headers: {
                 "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];
@@ -3314,6 +3316,7 @@ export interface operations {
             410: components["responses"]["ProblemIdempotencyExpired"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             428: components["responses"]["Problem428"];
             500: components["responses"]["Problem500"];
         };
@@ -3586,6 +3589,7 @@ export interface operations {
             409: components["responses"]["Problem409"];
             410: components["responses"]["ProblemIdempotencyExpired"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             500: components["responses"]["Problem500"];
         };
     };
@@ -3799,6 +3803,7 @@ export interface operations {
             410: components["responses"]["ProblemIdempotencyExpired"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             428: components["responses"]["Problem428"];
             500: components["responses"]["Problem500"];
         };
@@ -4107,6 +4112,7 @@ export interface operations {
             410: components["responses"]["ProblemIdempotencyExpired"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             428: components["responses"]["Problem428"];
             500: components["responses"]["Problem500"];
         };
@@ -4505,6 +4511,7 @@ export interface operations {
             409: components["responses"]["Problem409"];
             410: components["responses"]["ProblemIdempotencyExpired"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             500: components["responses"]["Problem500"];
         };
     };

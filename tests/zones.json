@@ -24,6 +24,7 @@
                 "packages/core/src/Attributes",
                 "packages/core/src/Configuration",
                 "packages/core/src/Contracts",
+                "packages/core/src/Custody",
                 "packages/core/src/Data",
                 "packages/core/src/Exceptions",
                 "packages/core/src/Models",

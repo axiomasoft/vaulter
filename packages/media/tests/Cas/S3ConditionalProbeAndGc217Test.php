@@ -29,6 +29,10 @@ afterEach(function (): void {
 });
 
 it('probes S3 conditional write support using If-None-Match: * and cleans up the probe object', function (): void {
+    if (!class_exists(MockHandler::class) || !class_exists(FlysystemS3Adapter::class)) {
+        test()->markTestSkipped('aws/aws-sdk-php or league/flysystem-aws-s3-v3 is not installed.');
+    }
+
     $recorded = [];
     $seenKeys = [];
 
