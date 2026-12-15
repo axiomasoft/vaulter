@@ -25,12 +25,17 @@ use Vaulter\Configuration\VaulterOptions;
 use Vaulter\Console\DoctorCommand;
 use Vaulter\Console\ModulesCommand;
 use Vaulter\Contracts\Modules\PluginActivationResolver;
+use Vaulter\Contracts\Observability\MetricsRecorder;
+use Vaulter\Contracts\Observability\TraceRecorder;
+use Vaulter\Contracts\Security\ProductionInvariant;
+use Vaulter\Contracts\Tenancy\ResolvesOwnerTenant;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\CoreModule;
 use Vaulter\Exceptions\Tenancy\TenancyMisconfiguredException;
 use Vaulter\Http\Controllers\ModuleGraphInvalidController;
 use Vaulter\Kernel;
 use Vaulter\Modules\CompiledModules;
+use Vaulter\Modules\HostSpiBridge;
 use Vaulter\Modules\InvalidModuleGraph;
 use Vaulter\Modules\ModuleApplier;
 use Vaulter\Modules\ModuleCatalog;
@@ -50,6 +55,21 @@ final class CoreKernelRegistrar implements PackageRegistrar
     #[Override]
     public function register(Application $app): void
     {
+        $bridge = HostSpiBridge::of($app);
+        $bridge->registerTaggedSlots([
+            ProductionInvariant::class => 'core',
+        ]);
+        $bridge->preserveContracts([
+            PluginActivationResolver::class,
+            TenantResolver::class,
+            ResolvesOwnerTenant::class,
+            MetricsRecorder::class,
+            TraceRecorder::class,
+        ]);
+        $app->beforeResolving(Kernel::class, static function () use ($app, $bridge): void {
+            $bridge->captureBindings($app);
+        });
+
         $app->singletonIf(self::class);
         $app->scopedIf(PluginActivationResolver::class, NullPluginActivationResolver::class);
         $app->scopedIf(Kernel::class, static function (Application $scope): Kernel {
@@ -67,9 +87,10 @@ final class CoreKernelRegistrar implements PackageRegistrar
 
         $this->registerPackmanFacets($app);
 
-        $app->booting(function () use ($app): void {
+        $app->booting(function () use ($app, $bridge): void {
             $catalog = ModuleCatalog::of($app);
             $catalog->seal();
+            $bridge->captureBindings($app);
 
             $kernel = $app->make(Kernel::class);
             $config = $app->make(Repository::class);
@@ -79,6 +100,9 @@ final class CoreKernelRegistrar implements PackageRegistrar
             $compiled = (new ModuleCompiler)->compileOffered($catalog->offered(), $overrides, $catalog->pluginSpecs(),
                 static fn (string $id): bool => (!is_array($disabled) || !in_array($id, $disabled, true)) && ($gate?->isEnabled($id) ?? true),
             );
+            if ($compiled instanceof CompiledModules) {
+                $compiled = $bridge->enrichCompiledModules($app, $compiled);
+            }
             $kernel->seal($compiled);
             $app->instance($compiled::class, $compiled);
 
@@ -96,7 +120,9 @@ final class CoreKernelRegistrar implements PackageRegistrar
             }
 
             $catalog->activateFacets($kernel->compiled());
+            $bridge->bridgeTagAliases($app);
             $applier->register($kernel->compiled());
+            $bridge->restoreBindings($app);
         });
 
         $app->booted(function () use ($app): void {
@@ -123,6 +149,10 @@ final class CoreKernelRegistrar implements PackageRegistrar
     /** @param Closure(array<string, string>, string): void $publishes */
     public function bootWithPublisher(Application $app, Closure $publishes): void
     {
+        $bridge = HostSpiBridge::of($app);
+        $bridge->bridgeTagAliases($app);
+        $bridge->restoreBindings($app);
+
         $kernel = $app->make(Kernel::class);
         (new HttpRegistrar)->boot($app);
 
@@ -131,6 +161,9 @@ final class CoreKernelRegistrar implements PackageRegistrar
 
             return;
         }
+
+        $bridge->bridgeLateTaggedSlots($app, $kernel->compiled());
+        $kernel = $app->make(Kernel::class);
 
         $raw = $app->bound(Repository::class) ? $app->make(Repository::class)->get('vaulter', []) : [];
         $options = VaulterOptions::fromArray(is_array($raw) ? $raw : ['__invalid_root' => $raw], 'vaulter');
@@ -142,6 +175,7 @@ final class CoreKernelRegistrar implements PackageRegistrar
         }
 
         $app->make(ModuleApplier::class)->boot($kernel->compiled(), $publishes);
+        $bridge->restoreBindings($app);
     }
 
     private function registerPackmanFacets(Application $app): void

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Vaulter\Attributes\EventSpec;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Configuration\VaulterOptions;
 use Vaulter\Contracts\Observability\MetricsRecorder;
 use Vaulter\Contracts\Observability\TraceRecorder;
+use Vaulter\Contracts\Security\ProductionInvariant;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Events\Concerns\DescribesEvent;
 use Vaulter\Events\DomainEvent;
@@ -30,6 +32,7 @@ use Vaulter\Modules\SlotContribution;
 use Vaulter\Observability\NullTraceRecorder;
 use Vaulter\Observability\OtlpOpenTelemetryTraceRecorder;
 use Vaulter\Providers\BindingsRegistrar;
+use Vaulter\Testing\Concerns\FreshApplication;
 use Vaulter\ValueObjects\Access\ActorRef;
 use Vaulter\ValueObjects\Events\EventScope;
 use Vaulter\ValueObjects\Events\EventSubject;
@@ -971,4 +974,59 @@ it('keeps OTLP completion order and exact bytes for a nested linked span and int
         .'35010000007a0912054572726f721802123a0a1001010101010101010101010101010101120802020202020202022a04726f'
         .'6f743001397f000000000000004100400000000000007a021801';
     expect(bin2hex($wire))->toBe($expected);
+});
+
+it('preserves host core SPI bindings and bridges container-tagged ProductionInvariants', function (): void {
+    $hostMetrics = new class implements MetricsRecorder
+    {
+        public function counter(string $name, int|float $amount = 1, array $labels = []): void {}
+
+        public function gauge(string $name, int|float $value, array $labels = []): void {}
+
+        public function histogram(string $name, int|float $value, array $labels = []): void {}
+
+        public function timing(string $name, callable $operation, array $labels = []): mixed
+        {
+            return $operation();
+        }
+    };
+    $hostInvariant = new class implements ProductionInvariant
+    {
+        public function id(): string
+        {
+            return 'host.custom';
+        }
+
+        public function violation(): ?string
+        {
+            return null;
+        }
+    };
+
+    $hostProvider = new class(app()) extends ServiceProvider
+    {
+        public static ?MetricsRecorder $metrics = null;
+
+        public static ?ProductionInvariant $invariant = null;
+
+        public function register(): void
+        {
+            $this->app->instance(MetricsRecorder::class, self::$metrics);
+            $this->app->instance('host.production.invariant', self::$invariant);
+            $this->app->tag(['host.production.invariant'], ProductionInvariant::class);
+        }
+    };
+    $hostProvider::$metrics = $hostMetrics;
+    $hostProvider::$invariant = $hostInvariant;
+
+    try {
+        $app = FreshApplication::boot(before: [$hostProvider::class]);
+    } finally {
+        $hostProvider::$metrics = null;
+        $hostProvider::$invariant = null;
+    }
+
+    expect($app->make(MetricsRecorder::class))->toBe($hostMetrics)
+        ->and($app->make(Kernel::class)->extensions()->resolve(ProductionInvariant::class))
+        ->toContain($hostInvariant);
 });

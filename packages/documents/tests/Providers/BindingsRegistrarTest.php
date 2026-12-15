@@ -6,6 +6,7 @@ use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 use Packman\Extensions\Concerns\Composition\ContributesToSlots;
 use Packman\Extensions\Contracts\Composition\WithSlots;
 use Packman\Plugins\Contracts\Registry\ExtensionPlugin;
@@ -16,9 +17,11 @@ use Vaulter\Configuration\ConfigNormalizer;
 use Vaulter\CoreModule;
 use Vaulter\Documents\Content\DocumentContentLifecycle;
 use Vaulter\Documents\Contracts\CollaborationProtocolDriver;
+use Vaulter\Documents\Contracts\DocumentContent;
 use Vaulter\Documents\Contracts\DocumentExporter;
 use Vaulter\Documents\Contracts\DocumentType;
 use Vaulter\Documents\Contracts\ExportFilenameResolver;
+use Vaulter\Documents\Contracts\SnapshotWriteHook;
 use Vaulter\Documents\DocumentsModule;
 use Vaulter\Documents\Export\DefaultExportFilenameResolver;
 use Vaulter\Documents\Export\DocumentExporterRegistry;
@@ -33,6 +36,7 @@ use Vaulter\Documents\Types\RichTextDocumentType;
 use Vaulter\Drive\Contracts\Handlers\FileHandler;
 use Vaulter\Drive\Contracts\NodeContentLifecycle;
 use Vaulter\Drive\Contracts\Presentation\KindPresenter;
+use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\DriveModule;
 use Vaulter\Kernel;
 use Vaulter\Media\MediaModule;
@@ -46,6 +50,7 @@ use Vaulter\Modules\ModuleId;
 use Vaulter\Modules\PluginModuleSpec;
 use Vaulter\Modules\SlotContribution;
 use Vaulter\Modules\WithModuleRuntime;
+use Vaulter\Testing\Concerns\FreshApplication;
 
 /** What the module kernel does with the documents module's config declaration. */
 function applyDocumentsConfig(Application $app, bool $normalize = true): void
@@ -205,4 +210,55 @@ it('resolves a fresh frozen set of document handlers in each worker scope', func
     foreach ($currentExporters->all() as $key => $exporter) {
         expect($exporter)->not->toBe($exporters[$key]);
     }
+});
+
+it('preserves host documents SPI bindings and bridges container-tagged document hooks and registries', function (): void {
+    $hostFilenameResolver = new class implements ExportFilenameResolver
+    {
+        public function resolve(NodeSnapshot $node, string $extension): string
+        {
+            return 'host.'.$extension;
+        }
+    };
+    $hostSnapshotHook = new class implements SnapshotWriteHook
+    {
+        public function supportsDocumentType(string $type): bool
+        {
+            return true;
+        }
+
+        public function replaceSnapshot(
+            string $documentId,
+            int $generation,
+            DocumentContent $previous,
+            DocumentContent $next,
+        ): void {}
+    };
+
+    $hostProvider = new class(app()) extends ServiceProvider
+    {
+        public static ?ExportFilenameResolver $resolver = null;
+
+        public static ?SnapshotWriteHook $hook = null;
+
+        public function register(): void
+        {
+            $this->app->instance(ExportFilenameResolver::class, self::$resolver);
+            $this->app->instance('host.snapshot.hook', self::$hook);
+            $this->app->tag(['host.snapshot.hook'], SnapshotWriteHook::class);
+        }
+    };
+    $hostProvider::$resolver = $hostFilenameResolver;
+    $hostProvider::$hook = $hostSnapshotHook;
+
+    try {
+        $app = FreshApplication::boot(before: [$hostProvider::class]);
+    } finally {
+        $hostProvider::$resolver = null;
+        $hostProvider::$hook = null;
+    }
+
+    expect($app->make(ExportFilenameResolver::class))->toBe($hostFilenameResolver)
+        ->and($app->make(Kernel::class)->extensions()->resolve(SnapshotWriteHook::class))
+        ->toContain($hostSnapshotHook);
 });

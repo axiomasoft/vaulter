@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Support\ServiceProvider;
 use Packman\Config\Exceptions\InvalidConfiguration;
 use Vaulter\AzGuard\AzGuardPermissionDriver;
 use Vaulter\AzGuard\Configuration\AzGuardOptions;
 use Vaulter\AzGuard\Contracts\AzGuardGuard;
+use Vaulter\AzGuard\Contracts\SubjectEnumerator;
+use Vaulter\AzGuard\NullSubjectEnumerator;
 use Vaulter\AzGuard\Providers\BindingsRegistrar;
 use Vaulter\AzGuard\Testing\FakeAzGuardGuard;
 use Vaulter\AzGuard\Tests\Stubs\HostGuard;
@@ -15,6 +19,7 @@ use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Contracts\Access\PermissionDriver;
 use Vaulter\Kernel;
 use Vaulter\Modules\MissingExtensionException;
+use Vaulter\Testing\Concerns\FreshApplication;
 
 /**
  * The bridge binds no guard of its own: the seam is the optional capability the host names in
@@ -63,4 +68,43 @@ it('keeps its actor-only driver non-enumerating through the core manager', funct
     $manager = app(PermissionDriverManager::class);
 
     expect($manager->enumeratesRoleSubjects(app(AzGuardPermissionDriver::class)))->toBeFalse();
+});
+
+it('preserves host AzGuardGuard and SubjectEnumerator bindings across provider boot', function (): void {
+    $hostGuard = FakeAzGuardGuard::grantingWorkspace('project', 1, 'documents.view');
+    $hostEnumerator = new class implements SubjectEnumerator
+    {
+        public function subjectsFor(Authorizable $actor): array
+        {
+            return [];
+        }
+    };
+
+    $hostProvider = new class(app()) extends ServiceProvider
+    {
+        public static ?AzGuardGuard $guard = null;
+
+        public static ?SubjectEnumerator $enumerator = null;
+
+        public function register(): void
+        {
+            $this->app->instance(AzGuardGuard::class, self::$guard);
+            $this->app->instance(SubjectEnumerator::class, self::$enumerator);
+        }
+    };
+    $hostProvider::$guard = $hostGuard;
+    $hostProvider::$enumerator = $hostEnumerator;
+
+    try {
+        $app = FreshApplication::boot(
+            config: ['vaulter-azguard.subject_enumerator' => NullSubjectEnumerator::class],
+            before: [$hostProvider::class],
+        );
+    } finally {
+        $hostProvider::$guard = null;
+        $hostProvider::$enumerator = null;
+    }
+
+    expect($app->make(AzGuardGuard::class))->toBe($hostGuard)
+        ->and($app->make(SubjectEnumerator::class))->toBe($hostEnumerator);
 });
