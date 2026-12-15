@@ -52,10 +52,10 @@ jobs:
       # (load/docker-compose.load.yml), and its entrypoint runs `vendor/bin/testbench
       # migrate:fresh`. On a laptop `vendor/` is simply there; on a fresh checkout it is
       # not, and the stand died before serving a single request.
-      - name: Set up PHP 8.4
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: mbstring, pdo, pdo_pgsql, pgsql
           coverage: none
           tools: composer:v2
@@ -187,10 +187,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up PHP 8.4
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: mbstring, pdo, pdo_pgsql, pgsql
           coverage: none
           tools: composer:v2

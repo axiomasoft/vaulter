@@ -4,7 +4,7 @@ set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 workspace=$(dirname "$root")
-packman_ref=b2fea80d85b1787f0a74d22c0f2563fd411ad132
+packman_ref=909b7472e57af20eb65e85bbc7434a2c912655bb
 azguard_ref=1718b337ac237a260c2876ecd5fafa5867c9a9b3
 
 fetch_dependency() {

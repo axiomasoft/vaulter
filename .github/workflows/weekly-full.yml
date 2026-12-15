@@ -40,7 +40,7 @@ jobs:
 
       - name: Every lane, every package
         id: plan
-        run: python3 scripts/ci/workflow-policy.py plan --mode all --php 8.4,8.5,8.6 >> "$GITHUB_OUTPUT"
+        run: python3 scripts/ci/workflow-policy.py plan --mode all --php 8.5,8.6 >> "$GITHUB_OUTPUT"
 
   full:
     name: Full / ${{ matrix.package }} / Laravel ${{ matrix.laravel }} / PHP ${{ matrix.php }}
@@ -185,7 +185,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5', '8.6']
+        php: ['8.5', '8.6']
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -223,7 +223,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5', '8.6']
+        php: ['8.5', '8.6']
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -352,10 +352,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP 8.4
+      - name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: mbstring, pdo, pdo_pgsql, pgsql, pdo_sqlite, sqlite3, zip
           coverage: none
           tools: composer:v2
@@ -376,7 +376,7 @@ jobs:
 
       - name: Run documents-basic consumer E2E (${{ matrix.engine }})
         run: |
-          PACKMAN_REF="b2fea80d85b1787f0a74d22c0f2563fd411ad132"
+          PACKMAN_REF="909b7472e57af20eb65e85bbc7434a2c912655bb"
           test "$(git -C ../packman rev-parse --verify "${PACKMAN_REF}^{commit}")" = "${PACKMAN_REF}"
           test "$(git -C ../packman rev-parse --verify 'HEAD^{commit}')" = "${PACKMAN_REF}"
           export PACKMAN_REF
@@ -390,7 +390,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5', '8.6']
+        php: ['8.5', '8.6']
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -432,7 +432,7 @@ jobs:
           scripts/t sqlite -p repo --full
 
       - name: Prepare public PHP qualification artifact identities
-        if: matrix.php == '8.4'
+        if: matrix.php == '8.5'
         env:
           GITHUB_REF: ${{ github.ref }}
           GITHUB_SHA: ${{ github.sha }}
@@ -447,7 +447,7 @@ jobs:
             php-evidence/prepared/*.json > php-evidence/php-public-artifacts.json
 
       - name: Upload public PHP qualification evidence
-        if: matrix.php == '8.4'
+        if: matrix.php == '8.5'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: php-public-qualification-input
@@ -456,7 +456,7 @@ jobs:
           retention-days: 7
 
       - name: actionlint
-        if: matrix.php == '8.4'
+        if: matrix.php == '8.5'
         run: docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
 
   full-gate:

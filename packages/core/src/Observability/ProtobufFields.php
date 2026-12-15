@@ -46,6 +46,6 @@ final class ProtobufFields
             $remaining = ($remaining >> 7) & (PHP_INT_MAX >> 6);
         }
 
-        return $bytes.chr($remaining);
+        return $bytes.chr($remaining & 0x7F);
     }
 }
