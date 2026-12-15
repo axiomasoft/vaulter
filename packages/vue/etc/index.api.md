@@ -1958,6 +1958,7 @@ export interface operations {
             410: components["responses"]["ProblemIdempotencyExpired"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             428: components["responses"]["Problem428"];
             500: components["responses"]["Problem500"];
         };
@@ -2133,6 +2134,7 @@ export interface operations {
             409: components["responses"]["Problem409"];
             410: components["responses"]["ProblemIdempotencyExpired"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             500: components["responses"]["Problem500"];
         };
     };
@@ -2799,6 +2801,7 @@ export interface operations {
             410: components["responses"]["ProblemIdempotencyExpired"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             428: components["responses"]["Problem428"];
             500: components["responses"]["Problem500"];
         };
@@ -3033,6 +3036,7 @@ export interface operations {
             410: components["responses"]["ProblemIdempotencyExpired"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             428: components["responses"]["Problem428"];
             500: components["responses"]["Problem500"];
         };
@@ -3572,6 +3576,7 @@ export interface operations {
             409: components["responses"]["Problem409"];
             410: components["responses"]["ProblemIdempotencyExpired"];
             422: components["responses"]["Problem422"];
+            423: components["responses"]["Problem423"];
             500: components["responses"]["Problem500"];
         };
     };

@@ -61,7 +61,7 @@ final readonly class SetNodePropertiesAction
             $next = $this->policy->patchProperties(drive: $context->drive, current: $current->properties,
                 namespace: $data->namespace, set: $data->set, unset: $data->unset, system: $context->actor->isSystem());
             if ($data->namespace === 'custody') {
-                if (isset($next['custody']) && is_array($next['custody']) && $next['custody'] !== []) {
+                if (isset($next['custody']) && $next['custody'] !== []) {
                     CustodyNodeDeletionGuard::validateRawCustodyNamespace($next['custody']);
                 }
                 $this->custodyGuard->assertCustodyTransitionAllowed(

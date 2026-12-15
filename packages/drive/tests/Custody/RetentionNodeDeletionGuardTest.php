@@ -632,6 +632,10 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
 
 it('ships hermetic networkless Typst 0.15.1 render pool and fails closed when bwrap is unavailable', function (): void {
     $poolDir = dirname(__DIR__, 4).'/workers/typst-render-pool';
+    if (!is_dir($poolDir)) {
+        test()->markTestSkipped('Monorepo workers/typst-render-pool directory is not present in isolated package checkout.');
+    }
+
     $config = file_get_contents($poolDir.'/pool.toml');
     $scriptPath = $poolDir.'/render.sh';
     $script = file_get_contents($scriptPath);
