@@ -12306,6 +12306,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Repositories/TenantDriveQueries.php",
+            "fqcn": "Vaulter\\Drive\\Repositories\\TenantDriveQueries",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Repositories\\TenantDriveQueries"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Repositories/Uploads/UploadPartStoreRepository.php",
             "fqcn": "Vaulter\\Drive\\Repositories\\Uploads\\UploadPartStoreRepository",
             "kind": "final-class",
