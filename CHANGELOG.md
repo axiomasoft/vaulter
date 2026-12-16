@@ -8,6 +8,8 @@ This file covers the public release channel.
 
 ## [Unreleased]
 
+- Added composable tenant queries for live nodes, grants, file revisions, stored blobs and upload reservations. Node batch lookups discard invalid keys before querying.
+
 - Long-lived Laravel workers now rebuild permission drivers, transactional services, document handlers and file handlers in each request or job. Register request-dependent extensions by class or container tag. An instance explicitly supplied at application boot keeps the lifetime selected by its host.
 - Scan backfills and maintenance resumes now seek directly past a tied admission sequence on PostgreSQL and SQLite. MySQL uses separate index ranges for the sequence and revision ID.
 
