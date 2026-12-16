@@ -298,12 +298,12 @@ def check_e2e_documents(name: str, job: dict, needs_changes: bool = False) -> li
     if not run_steps or any(step.get('if') or str(step.get('continue-on-error', 'false')).lower() != 'false' for step in run_steps):
         errors.append(f'{name}: e2e-documents must run e2e/consumers/documents-basic/run.sh unconditionally and block errors')
     elif not any(
-        re.search(r'PACKMAN_REF=["\']?b2fea80d85b1787f0a74d22c0f2563fd411ad132["\']?', str(step.get('run', '')))
+        re.search(r'PACKMAN_REF=["\']?909b7472e57af20eb65e85bbc7434a2c912655bb["\']?', str(step.get('run', '')))
         and 'rev-parse' in str(step.get('run', ''))
         and 'refs/tags/' not in str(step.get('run', ''))
         for step in run_steps
     ):
-        errors.append(f'{name}: e2e-documents must pin immutable PACKMAN_REF commit SHA b2fea80d85b1787f0a74d22c0f2563fd411ad132 and verify it')
+        errors.append(f'{name}: e2e-documents must pin immutable PACKMAN_REF commit SHA 909b7472e57af20eb65e85bbc7434a2c912655bb and verify it')
     return errors
 
 

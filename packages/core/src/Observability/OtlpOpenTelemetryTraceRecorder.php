@@ -213,7 +213,8 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
 
     public function currentTraceparent(): ?string
     {
-        $active = $this->stack[array_key_last($this->stack)] ?? null;
+        $lastKey = array_key_last($this->stack);
+        $active = $lastKey !== null ? $this->stack[$lastKey] : null;
         $context = $active ?? $this->inboundContext;
         if ($context === null) {
             return null;

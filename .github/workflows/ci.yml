@@ -74,10 +74,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Setup PHP 8.4
+      - name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           coverage: none
 
       - name: Plan the lanes
@@ -125,7 +125,7 @@ jobs:
             args+=(--changes "$RUNNER_TEMP/changes.json" --db-pgsql "$RUNNER_TEMP/db-pgsql.json" --db-mysql "$RUNNER_TEMP/db-mysql.json")
           fi
 
-          python3 scripts/ci/workflow-policy.py plan "${args[@]}" --php 8.4,8.5 --php-wide fast | tee "$RUNNER_TEMP/plan.out" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci/workflow-policy.py plan "${args[@]}" --php 8.5,8.6 --php-wide fast | tee "$RUNNER_TEMP/plan.out" >> "$GITHUB_OUTPUT"
           {
             echo '### CI plan'
             echo '```'
@@ -600,10 +600,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP 8.4
+      - name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: mbstring, pdo, pdo_pgsql, pgsql, pdo_sqlite, sqlite3, zip
           coverage: none
           tools: composer:v2
@@ -624,7 +624,7 @@ jobs:
 
       - name: Run documents-basic consumer E2E (${{ matrix.engine }})
         run: |
-          PACKMAN_REF="b2fea80d85b1787f0a74d22c0f2563fd411ad132"
+          PACKMAN_REF="909b7472e57af20eb65e85bbc7434a2c912655bb"
           test "$(git -C ../packman rev-parse --verify "${PACKMAN_REF}^{commit}")" = "${PACKMAN_REF}"
           test "$(git -C ../packman rev-parse --verify 'HEAD^{commit}')" = "${PACKMAN_REF}"
           export PACKMAN_REF
@@ -639,7 +639,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5']
+        php: ['8.5', '8.6']
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -831,7 +831,7 @@ jobs:
           fetch-depth: 0
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: mbstring, pdo, pdo_pgsql, pgsql
           tools: composer:v2
           coverage: none

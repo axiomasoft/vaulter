@@ -37,7 +37,7 @@ node -e 'const p=process.versions.node.split(".").map(Number); if (p[0]<26 || (p
 packman="${PACKMAN_DIR:-$src/../packman}"
 vaulter_ref="${VAULTER_REF:-HEAD}"
 packman_version=$(php -r '$c = json_decode((string) file_get_contents($argv[1]), true); foreach ($c["repositories"] ?? [] as $r) { if (($r["url"] ?? null) === "../packman/packages/*" && isset($r["options"]["versions"]["axiomasoft/packman"])) { echo $r["options"]["versions"]["axiomasoft/packman"]; exit(0); } } exit(1);' "$src/composer.json" 2>/dev/null || printf '0.1.1')
-pinned_packman_ref='b2fea80d85b1787f0a74d22c0f2563fd411ad132'
+pinned_packman_ref='909b7472e57af20eb65e85bbc7434a2c912655bb'
 expected_packman_ref="${PACKMAN_REF:-$pinned_packman_ref}"
 if [[ ! "$expected_packman_ref" =~ ^[0-9a-f]{40}$ ]]; then
   echo "PACKMAN_REF must be a full 40-hex commit SHA, got: $expected_packman_ref" >&2
