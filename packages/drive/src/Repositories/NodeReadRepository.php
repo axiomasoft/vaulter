@@ -22,6 +22,7 @@ use Vaulter\Drive\Access\ValueObjects\Subject;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Contracts\Access\GrantAuthoritativeDriver;
 use Vaulter\Drive\Enums\Access\GrantScope;
+use Vaulter\Drive\Enums\NodeKind;
 use Vaulter\Drive\Exceptions\Nodes\TreeTraversalIncompleteException;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
@@ -114,6 +115,20 @@ final class NodeReadRepository
                 'tier' => LoadTier::label(),
             ],
         );
+    }
+
+    /**
+     * Direct children excluding file placeholders with no published head.
+     * Callers may further constrain the builder and must still authorize each result.
+     *
+     * @return Builder<Node>
+     */
+    public function browsableChildren(Drive $storage, Node $parent): Builder
+    {
+        return $this->children($storage, $parent)->where(static function (Builder $nodes): void {
+            $nodes->where('kind', '!=', NodeKind::File->value)
+                ->orWhereHas('file', static fn (Builder $files) => $files->whereNotNull('current_revision_id'));
+        });
     }
 
     /**

@@ -67,6 +67,7 @@ final readonly class AddCommentAction
             $this->assertParentOnNode($current, $data->parentId);
 
             $comment = $this->comments->create([
+                'tenant_id' => $current->tenant_id,
                 'node_id' => $current->getKey(),
                 'parent_id' => $data->parentId,
                 'author_type' => $author->type,
