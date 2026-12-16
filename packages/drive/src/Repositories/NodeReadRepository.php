@@ -79,6 +79,22 @@ final class NodeReadRepository
     }
 
     /**
+     * Filter malformed keys before they reach a typed database column.
+     * Callers can add their access policy before executing the batch.
+     *
+     * @param  list<int|string> $ids
+     * @return Builder<Node>
+     */
+    public function liveByIds(array $ids): Builder
+    {
+        $query = $this->query();
+        $model = $query->getModel();
+        $keys = array_filter($ids, static fn (int|string $id): bool => Identity::fitsKey($model, $id));
+
+        return $query->whereNull($model->qualifyColumn('trashed_at'))->whereKey(array_values($keys));
+    }
+
+    /**
      * Every live (non-trashed, non-deleted) node in a storage's tree.
      *
      * @return Builder<Node>

@@ -1099,6 +1099,7 @@
             "packages/drive/tests/Drive/RevisionDeletionLivenessTest.php",
             "packages/drive/tests/Drive/RevisionRetentionTest.php",
             "packages/drive/tests/Drive/StorageManagerTest.php",
+            "packages/drive/tests/Drive/TenantDriveQueriesTest.php",
             "packages/drive/tests/Drive/TrashRestoreTest.php",
             "packages/drive/tests/Drive/TrashRootsTest.php",
             "packages/drive/tests/Drive/UploadConfigTest.php",
