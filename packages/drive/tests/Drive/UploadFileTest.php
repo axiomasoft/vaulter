@@ -15,6 +15,8 @@ use Vaulter\Drive\Events\Files\FileUploaded;
 use Vaulter\Drive\Exceptions\Quota\QuotaExceededException;
 use Vaulter\Drive\Models\FileRevision;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\FileStoreRepository;
+use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
 use Vaulter\Drive\Tests\Fixtures\RevisionBlobPins;
 use Vaulter\Media\Models\Cas\Blob;
@@ -38,6 +40,23 @@ it('uploads a file: a kind=file node, File, FileRevision and an edge', function 
         ->and(DriveTestHelpers::model($node)->file()->value('current_revision_id'))->not->toBeNull()
         ->and(FileRevision::query()->count())->toBe(1)
         ->and(Blob::query()->count())->toBe(1);
+});
+
+it('filters file placeholders before applying host constraints to a folder listing', function (): void {
+    $drive = DriveTestHelpers::drive();
+    $drive->folders()->create('Docs');
+    $drive->files()->upload(UploadSource::fromStream(DriveTestHelpers::streamFor('ready'), 'ready.txt'));
+    $pending = $drive->files()->upload(UploadSource::fromStream(DriveTestHelpers::streamFor('pending'), 'pending.txt'));
+    $file = DriveTestHelpers::model($pending)->file()->firstOrFail();
+    app(VaulterDatabase::class)->write(static function () use ($file): void {
+        app(FileStoreRepository::class)->releaseHead($file);
+    });
+
+    $nodes = app(NodeReadRepository::class);
+    $root = DriveTestHelpers::model($drive->root());
+    expect($nodes->children($drive->model(), $root)->count())->toBe(3)
+        ->and($nodes->browsableChildren($drive->model(), $root)->pluck('name')->all())->toBe(['Docs', 'ready.txt'])
+        ->and($nodes->browsableChildren($drive->model(), $root)->where('name', 'Docs')->count())->toBe(1);
 });
 
 it('dedup: two identical files yield one blob, two nodes and two edges', function (): void {

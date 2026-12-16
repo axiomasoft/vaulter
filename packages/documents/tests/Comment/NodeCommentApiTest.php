@@ -101,6 +101,18 @@ it('refuses creating a comment on a node the user cannot see with node_not_found
     $this->postJson($url($node), ['body' => 'nope'])->assertNotFound()->assertJsonPath('code', 'node_not_found');
 });
 
+it('takes the tenant for a thread and its replies from the persisted node', function () use ($user, $commentNode, $url): void {
+    [$storage, $node] = $commentNode(RoleRegistry::COMMENTER);
+    $storage->newQuery()->whereKey($storage->id)->update(['tenant_id' => 42]);
+    $node->newQuery()->where('drive_id', $storage->id)->update(['tenant_id' => 42]);
+    $this->actingAs($user(1));
+
+    $root = $this->postJson($url($node), ['body' => 'root'])->assertCreated()->json('data.id');
+    $this->postJson($url($node), ['body' => 'reply', 'parent_id' => $root])->assertCreated();
+
+    expect(NodeComment::query()->where('node_id', $node->id)->where('tenant_id', 42)->count())->toBe(2);
+});
+
 it('threads a reply and rejects a cross-node parent', function () use ($user, $commentNode, $url): void {
     [$storage, $nodeA] = $commentNode(RoleRegistry::COMMENTER, name: 'thread-a');
     $nodeB = AccessTestHelpers::folder($storage, null, 'thread-b');
