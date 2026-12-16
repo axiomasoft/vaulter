@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Repositories;
 
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Packman\Attributes\Internal;
 use Vaulter\Configuration\DatabaseOptions;
@@ -80,9 +80,8 @@ final readonly class TenantDriveQueries
         return ($this->schema === null ? '' : $this->schema.'.').$this->tables->table($name);
     }
 
-    /** @return Expression<string> */
     private function now(): Expression
     {
-        return new Expression($this->connection->getDriverName() === 'pgsql' ? 'statement_timestamp()' : 'CURRENT_TIMESTAMP');
+        return $this->connection->raw($this->connection->getDriverName() === 'pgsql' ? 'statement_timestamp()' : 'CURRENT_TIMESTAMP');
     }
 }

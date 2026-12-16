@@ -134,8 +134,10 @@ final readonly class IngestFileAction
 
     private function executeUpload(DriveContext $context, IngestFileInput $data): IngestReceipt
     {
-        $name = $data->isNewVersion() ? null : $this->policy->name(drive: $context->drive, name: $data->resolvedName());
-        $parentId = $data->isNewVersion() ? null : $this->tree->destinationId(storage: $data->storage, into: $data->into);
+        $destination = $data->isNewVersion() ? null : [
+            'name' => $this->policy->name(drive: $context->drive, name: $data->resolvedName()),
+            'parentId' => $this->tree->destinationId(storage: $data->storage, into: $data->into),
+        ];
         $ownsPreparation = $data->prepared === null;
         $prepared = $data->prepared ?? $this->prepare($context, $data);
         $facts = $prepared->facts;
@@ -148,14 +150,14 @@ final readonly class IngestFileAction
             // A fast refusal before any lock; the conditional UPDATE below is authoritative.
             $this->assertWithinQuota(data: $data, delta: $staged->sizeBytes());
 
-            $receipt = $this->database->transaction(function () use ($context, $data, $staged, $name, $parentId): IngestReceipt {
+            $receipt = $this->database->transaction(function () use ($context, $data, $staged, $destination): IngestReceipt {
                 // Lock order: drive → nodes → file → quota → CAS, so concurrent writers never deadlock.
                 $this->database->lockAggregateShared('drives', $data->storage->id);
                 $this->lifecycle->assertWritable($context);
 
-                if ($name !== null && $parentId !== null) {
-                    $this->assertDestination(context: $context, data: $data, parentId: $parentId);
-                    $name = $this->names->resolve($context->drive, $parentId, $name, $data->onConflict);
+                if ($destination !== null) {
+                    $this->assertDestination(context: $context, data: $data, parentId: $destination['parentId']);
+                    $destination['name'] = $this->names->resolve($context->drive, $destination['parentId'], $destination['name'], $data->onConflict);
                 }
 
                 $target = $data->targetNode === null ? null : $this->locator->find(context: $context, key: $data->targetNode);
@@ -197,9 +199,15 @@ final readonly class IngestFileAction
                 $commit = fn (): Blob => $this->committedRow($this->blobs->commitStaged(staged: $staged, scope: $scope, disk: $data->storage->disk));
                 $blob = $commit();
 
-                return $file instanceof File
-                    ? $this->commitNewVersion(context: $context, data: $data, file: $file, previousHead: $previousHead, blob: $blob, commit: $commit, size: $size, admissionSequence: $admissionSequence)
-                    : $this->commitNewFile(context: $context, data: $data, blob: $blob, commit: $commit, size: $size, name: $name ?? '', parentId: $parentId ?? throw new LogicException('An upload requires a destination.'), admissionSequence: $admissionSequence);
+                if ($file instanceof File) {
+                    return $this->commitNewVersion(context: $context, data: $data, file: $file, previousHead: $previousHead, blob: $blob, commit: $commit, size: $size, admissionSequence: $admissionSequence);
+                }
+
+                if ($destination === null) {
+                    throw new LogicException('An upload requires a destination.');
+                }
+
+                return $this->commitNewFile(context: $context, data: $data, blob: $blob, commit: $commit, size: $size, name: $destination['name'], parentId: $destination['parentId'], admissionSequence: $admissionSequence);
             }, 3);
 
             $this->metrics->counter(

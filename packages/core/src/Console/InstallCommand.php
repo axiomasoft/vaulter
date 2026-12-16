@@ -36,9 +36,8 @@ final class InstallCommand extends Command
     public function handle(): int
     {
         $interactive = $this->input->isInteractive();
-        $rawMiddleware = $this->option('middleware');
-        $middleware = is_string($rawMiddleware) ? $rawMiddleware : null;
-        if ($rawMiddleware !== null && ($middleware === null || preg_match('/^[A-Za-z0-9_\\\\.:,\-]+$/D', $middleware) !== 1)) {
+        $middleware = $this->option('middleware');
+        if ($middleware !== null && preg_match('/^[A-Za-z0-9_\\\\.:,\-]+$/D', $middleware) !== 1) {
             $this->components->error('Invalid --middleware value.');
 
             return self::FAILURE;
