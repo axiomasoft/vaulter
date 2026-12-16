@@ -68,7 +68,7 @@ final class OfficeFileDelivery
         $copy = tmpfile();
         try {
             if ($copy === false || stream_copy_to_stream($input, $copy, $size + 1) !== $size
-                || !feof($input) || !rewind($copy)) {
+                || fread($input, 1) !== '' || !feof($input) || !rewind($copy)) {
                 return null;
             }
             $hash = hash_init('sha256');

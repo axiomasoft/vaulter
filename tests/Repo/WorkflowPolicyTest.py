@@ -256,7 +256,7 @@ def e2e_job():
         'timeout-minutes': 30,
         'strategy': {'fail-fast': False, 'matrix': {'engine': ['sqlite', 'pgsql']}},
         'services': {'postgres': {'image': 'postgres:18.7-alpine@sha256:' + '0' * 64}},
-        'steps': [{'run': 'PACKMAN_REF="b2fea80d85b1787f0a74d22c0f2563fd411ad132"\ntest "$(git -C ../packman rev-parse --verify "${PACKMAN_REF}^{commit}")" = "${PACKMAN_REF}"\nexport PACKMAN_REF\nbash e2e/consumers/documents-basic/run.sh'}],
+        'steps': [{'run': 'PACKMAN_REF="909b7472e57af20eb65e85bbc7434a2c912655bb"\ntest "$(git -C ../packman rev-parse --verify "${PACKMAN_REF}^{commit}")" = "${PACKMAN_REF}"\nexport PACKMAN_REF\nbash e2e/consumers/documents-basic/run.sh'}],
     }
 
 
@@ -430,13 +430,13 @@ class SingleCiTest(unittest.TestCase):
         self.assertEqual({'8.4', '8.5'}, {row['php'] for row in fast})
 
         ci = policy.load_workflow(ROOT / '.github' / 'workflows' / 'ci.yml')
-        self.assertIn('--php 8.4,8.5 --php-wide fast', ci['jobs']['changes']['steps'][-1]['run'])
-        self.assertEqual(['8.4', '8.5'], ci['jobs']['repo']['strategy']['matrix']['php'])
+        self.assertIn('--php 8.5,8.6 --php-wide fast', ci['jobs']['changes']['steps'][-1]['run'])
+        self.assertEqual(['8.5', '8.6'], ci['jobs']['repo']['strategy']['matrix']['php'])
 
         weekly = policy.load_workflow(ROOT / '.github' / 'workflows' / 'weekly-full.yml')
-        self.assertIn('--php 8.4,8.5,8.6', weekly['jobs']['plan']['steps'][-1]['run'])
+        self.assertIn('--php 8.5,8.6', weekly['jobs']['plan']['steps'][-1]['run'])
         self.assertEqual("${{ matrix.php == '8.6' }}", weekly['jobs']['full']['continue-on-error'])
-        self.assertEqual(['8.4', '8.5', '8.6'], weekly['jobs']['repo']['strategy']['matrix']['php'])
+        self.assertEqual(['8.5', '8.6'], weekly['jobs']['repo']['strategy']['matrix']['php'])
 
     def test_pr_plan_crosses_php_only_on_the_fast_lane(self):
         wide = policy.plan_outputs(self.support, 'all', php_versions=('8.4', '8.5'))
@@ -1402,7 +1402,7 @@ class ScaWorkflowTest(unittest.TestCase):
                     if 'e2e/consumers/documents-basic/run.sh' in str(step.get('run', '')):
                         step['run'] = bad_cmd
                 e2e_errors = policy.check_e2e_documents(name, bad_e2e['jobs']['e2e-documents'])
-                self.assertTrue(any('b2fea80d85b1787f0a74d22c0f2563fd411ad132' in e for e in e2e_errors), (name, e2e_errors))
+                self.assertTrue(any('909b7472e57af20eb65e85bbc7434a2c912655bb' in e for e in e2e_errors), (name, e2e_errors))
         self.assertIn('e2e-documents: required lane is failure', policy.gate_errors(needs({'vue': 'success', 'e2e-documents': 'failure'}, has_vue='true')))
         vue_pkg = json.loads((ROOT / 'packages' / 'vue' / 'package.json').read_text(encoding='utf-8'))
         self.assertIs(True, vue_pkg['publishConfig']['provenance'])
