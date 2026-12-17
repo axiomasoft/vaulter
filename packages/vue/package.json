@@ -43,6 +43,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/vaulter-vue.js",
       "require": "./dist/vaulter-vue.umd.cjs"
+    },
+    "./theme.css": {
+      "types": "./dist/theme.css.d.ts",
+      "default": "./dist/theme.css"
     }
   },
   "scripts": {

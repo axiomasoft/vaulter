@@ -456,3 +456,16 @@ defineExpose({
     </p>
   </div>
 </template>
+
+<style scoped>
+.vaulter-document-node {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
+}
+.vaulter-document-node__status,
+.vaulter-document-node__fallback-note { color: var(--vaulter-muted, inherit); }
+.vaulter-document-node__conflict,
+.vaulter-document-node__error { color: var(--vaulter-danger, inherit); }
+</style>

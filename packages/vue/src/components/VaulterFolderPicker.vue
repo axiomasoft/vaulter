@@ -292,10 +292,18 @@ defineExpose({ goTo, moveHere, currentParentId, folders, breadcrumb, canMoveHere
   width: 100%;
   max-height: 80vh;
   overflow: auto;
-  background: #fff;
-  border-radius: 0.5rem;
+  background: var(--vaulter-surface, #fff);
+  color: var(--vaulter-text, inherit);
+  border-radius: var(--vaulter-radius, 0.5rem);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
   padding: 1rem;
 }
+.vaulter-folder-picker__item {
+  min-height: var(--vaulter-row-height, 0);
+}
+.vaulter-folder-picker__loading,
+.vaulter-folder-picker__empty { color: var(--vaulter-muted, inherit); }
+.vaulter-folder-picker__error { color: var(--vaulter-danger, inherit); }
 .vaulter-folder-picker__move-here[disabled] {
   opacity: 0.5;
   cursor: not-allowed;

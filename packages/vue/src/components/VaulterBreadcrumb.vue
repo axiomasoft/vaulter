@@ -43,3 +43,8 @@ const emit = defineEmits<{
     </template>
   </nav>
 </template>
+
+<style scoped>
+.vaulter-breadcrumb { color: var(--vaulter-text, inherit); }
+.vaulter-breadcrumb__sep { color: var(--vaulter-muted, inherit); }
+</style>

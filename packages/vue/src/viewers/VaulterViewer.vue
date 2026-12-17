@@ -53,3 +53,11 @@ const viewerProps = computed(() => ({
     </template>
   </component>
 </template>
+
+<style scoped>
+.vaulter-viewer {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+}
+</style>

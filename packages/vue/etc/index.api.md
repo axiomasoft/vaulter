@@ -5951,6 +5951,42 @@ export interface VaulterPluginOptions extends VaulterClientOptions {
     viewers?: Record<string, ViewerEntry>;
 }
 
+// @public (undocumented)
+export interface VaulterPreviewSlot {
+    // (undocumented)
+    kind: NodeIconKind;
+    // (undocumented)
+    node: Node_2;
+    // (undocumented)
+    selected: boolean;
+}
+
+// @public (undocumented)
+export interface VaulterSelectionChange {
+    // (undocumented)
+    readonly ids: readonly NodeId[];
+    // (undocumented)
+    readonly reason: VaulterSelectionReason;
+    // (undocumented)
+    readonly visibleNodes: readonly Node_2[];
+}
+
+// @public (undocumented)
+export type VaulterSelectionMode = 'single' | 'multiple';
+
+// @public (undocumented)
+export interface VaulterSelectionProps {
+    // (undocumented)
+    isSelectable?: (node: Node_2) => boolean;
+    // (undocumented)
+    selectedIds?: readonly NodeId[];
+    // (undocumented)
+    selectionMode?: VaulterSelectionMode;
+}
+
+// @public (undocumented)
+export type VaulterSelectionReason = 'pointer' | 'keyboard' | 'navigation' | 'unavailable';
+
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_10" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_10" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_10" needs to be exported by the entry point index.d.ts

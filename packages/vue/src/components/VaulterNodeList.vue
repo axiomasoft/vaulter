@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { humanByteSize, nodeIconKind, type NodeIconKind } from './drive/nodeDisplay'
+import { useSelection, type VaulterPreviewSlot, type VaulterSelectionChange, type VaulterSelectionProps } from './drive/selection'
 import type { Node, NodeId } from '../api/types'
 
 // The Drive node listing — a list or grid of nodes with a kind/mime icon, name, size and
 // modified date, built as a WAI-ARIA listbox. Selection + double-click/Enter → open.
 // Keyboard: Up/Down/Home/End move focus (one tab stop, roving tabindex), Enter opens,
-// Space selects, F2 asks to rename, Delete asks to trash. After a node leaves the list
+// Space selects or toggles, F2 asks to rename, Delete asks to trash. After a node leaves the list
 // (trash, move, purge) focus lands on its neighbour instead of falling back to the page.
 // Per-row actions are gated on `node.abilities` (an action the actor can't do is never
 // offered, by button or by key) and surfaced both as default buttons and via the `actions`
@@ -28,7 +29,7 @@ const ACTION_ABILITY: Record<NodeAction, keyof Node['abilities']> = {
 }
 
 const props = withDefaults(
-  defineProps<{
+  defineProps<VaulterSelectionProps & {
     nodes: Node[]
     viewMode?: 'list' | 'grid'
     /** The currently-selected node id (single-select). */
@@ -50,40 +51,44 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'select': [node: Node]
+  'update:selectedIds': [ids: readonly NodeId[]]
+  'selection-change': [change: VaulterSelectionChange]
   /** A double-click (or Enter) — the host opens the node (navigate/edit/preview). */
   'open': [node: Node]
   /** A row action was invoked — the host/parent runs the matching composable call. */
   'action': [action: NodeAction, node: Node]
 }>()
 
+defineSlots<{
+  preview?: (props: VaulterPreviewSlot) => unknown
+  icon?: (props: { node: Node, kind: NodeIconKind }) => unknown
+  name?: (props: { node: Node }) => unknown
+  actions?: (props: { node: Node, actions: NodeAction[], run: (action: NodeAction) => void }) => unknown
+  empty?: () => unknown
+  loading?: () => unknown
+}>()
+
+const selection = useSelection(props, () => props.nodes, () => props.selectedId, (change) => {
+  emit('update:selectedIds', change.ids)
+  emit('selection-change', change)
+})
+const { multiple, selected } = selection
 const isEmpty = computed(() => !props.loading && props.nodes.length === 0)
 
 const list = ref<HTMLElement | null>(null)
 /** The row that owns the single tab stop and the keyboard focus. */
 const focusedId = ref<NodeId | null>(null)
-let previousIds: NodeId[] = props.nodes.map((node) => node.id)
-
-function iconKind(node: Node): NodeIconKind {
-  return nodeIconKind(node)
-}
-
-function isSelected(node: Node): boolean {
-  return props.selectedId != null && props.selectedId === node.id
-}
+let anchorId: NodeId | null = null
 
 /** The actions offered for a node: the requested set ∩ the node's abilities. */
 function actionsFor(node: Node): NodeAction[] {
-  return props.actions.filter((action) => node.abilities[ACTION_ABILITY[action]])
+  return node.abilities.view ? props.actions.filter((action) => node.abilities[ACTION_ABILITY[action]]) : []
 }
 
 /** Exactly one row is a tab stop: the focused one, else the selected one, else the first. */
-function tabIndexFor(node: Node, index: number): 0 | -1 {
-  const stop = props.nodes.some((candidate) => candidate.id === focusedId.value)
-    ? focusedId.value
-    : props.nodes.some((candidate) => candidate.id === props.selectedId) ? props.selectedId : props.nodes[0]?.id
-
-  return (stop === node.id || (stop === undefined && index === 0)) ? 0 : -1
-}
+const tabStop = computed(() => props.nodes.find((node) => node.id === focusedId.value)?.id
+  ?? props.nodes.find((node) => selected.value.has(node.id))?.id
+  ?? props.nodes[0]?.id)
 
 function itemElement(nodeId: NodeId): HTMLElement | null {
   const rows = list.value?.querySelectorAll<HTMLElement>('[data-node-id]') ?? []
@@ -97,22 +102,65 @@ function focusNode(nodeId: NodeId): void {
   void nextTick(() => itemElement(nodeId)?.focus())
 }
 
-function onSelect(node: Node): void {
+function onSelect(node: Node, event: MouseEvent | KeyboardEvent): void {
+  if (!selection.canSelect(node)) return
   focusedId.value = node.id
-  emit('select', node)
+  const keyboard = event instanceof KeyboardEvent
+  const reason = keyboard ? 'keyboard' : 'pointer'
+
+  if (!multiple.value) {
+    selection.commit([node.id], reason)
+    emit('select', node)
+    return
+  }
+
+  if (event.shiftKey) {
+    const end = props.nodes.indexOf(node)
+    const start = props.nodes.findIndex((candidate) => candidate.id === anchorId && selection.canSelect(candidate))
+    if (start >= 0) {
+      const range = props.nodes.slice(Math.min(start, end), Math.max(start, end) + 1)
+      selection.commit(range.filter(selection.canSelect).map((candidate) => candidate.id), reason)
+      return
+    }
+  }
+
+  anchorId = node.id
+  if (!event.shiftKey && (keyboard || event.ctrlKey || event.metaKey)) {
+    const next = new Set(selected.value)
+    if (!next.delete(node.id)) next.add(node.id)
+    selection.commit([...next], reason)
+  } else {
+    selection.commit([node.id], reason)
+  }
+}
+
+function isRowClick(event: MouseEvent): boolean {
+  return !(event.target as Element).closest('button, input, select, textarea, a[href], [contenteditable]')
 }
 
 function onOpen(node: Node): void {
-  emit('open', node)
+  if (node.abilities.view) emit('open', node)
 }
 
-function onAction(action: NodeAction, node: Node): void {
-  emit('action', action, node)
+function onAction(action: NodeAction, id: NodeId, event?: KeyboardEvent): void {
+  if (props.loading) return
+  const node = props.nodes.find((row) => row.id === id)
+  if (node && actionsFor(node).includes(action)) {
+    event?.preventDefault()
+    emit('action', action, node)
+  }
 }
 
 function onKeydown(event: KeyboardEvent, node: Node, index: number): void {
   // Keys pressed on a button inside the row belong to that button.
   if (event.target !== event.currentTarget) {
+    return
+  }
+
+  if (multiple.value && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+    event.preventDefault()
+    const visible = props.nodes.filter(selection.canSelect).map((candidate) => candidate.id)
+    selection.commit([...selected.value, ...visible], 'keyboard')
     return
   }
 
@@ -135,27 +183,27 @@ function onKeydown(event: KeyboardEvent, node: Node, index: number): void {
       return onOpen(node)
     case ' ':
       event.preventDefault()
-      return onSelect(node)
-    case 'F2':
-      if (actionsFor(node).includes('rename')) {
-        event.preventDefault()
-        onAction('rename', node)
-      }
-      return
-    case 'Delete':
-      if (actionsFor(node).includes('trash')) {
-        event.preventDefault()
-        onAction('trash', node)
-      }
+      return onSelect(node, event)
+    case 'F2': return onAction('rename', node.id, event)
+    case 'Delete': return onAction('trash', node.id, event)
   }
 }
 
 // When the focused row disappears (trashed, moved, purged) hand the focus to its neighbour:
 // the row that took its place, or the new last row when it was the last one.
+watch(selection.unavailable, (unavailable, previous) => {
+  if (selection.ids.value.some((id) => unavailable.has(id) && !previous.has(id))) {
+    selection.commit(selection.ids.value, 'unavailable')
+  }
+})
+
+watch(() => props.selectedIds, (ids) => {
+  if (ids?.length === 0) anchorId = null
+})
+
 watch(
-  () => props.nodes,
-  (next) => {
-    const ids = next.map((node) => node.id)
+  () => props.nodes.map((node) => node.id),
+  (ids, previousIds) => {
     const gone = focusedId.value !== null && !ids.includes(focusedId.value)
 
     if (gone) {
@@ -167,8 +215,6 @@ watch(
         void nextTick(() => itemElement(neighbour)?.focus())
       }
     }
-
-    previousIds = ids
   },
 )
 
@@ -189,26 +235,39 @@ defineExpose({ focusNode })
       class="vaulter-node-list__items"
       role="listbox"
       :aria-label="label"
+      :aria-multiselectable="multiple || undefined"
     >
       <li
         v-for="(node, index) in nodes"
         :key="node.id"
         class="vaulter-node-list__item"
-        :class="{ 'is-selected': isSelected(node) }"
+        :class="{ 'is-selected': selected.has(node.id) }"
         :data-node-id="node.id"
         :data-kind="node.kind"
         :data-starred="node.viewer.starred ? 'true' : undefined"
         :data-document-type="node.presentation?.document_type ?? undefined"
         role="option"
-        :aria-selected="isSelected(node)"
-        :tabindex="tabIndexFor(node, index)"
-        @click="onSelect(node)"
-        @dblclick="onOpen(node)"
-        @focus="focusedId = node.id"
+        :aria-selected="selected.has(node.id)"
+        :aria-disabled="!node.abilities.view || undefined"
+        :tabindex="tabStop === node.id ? 0 : -1"
+        @click="isRowClick($event) && onSelect(node, $event)"
+        @dblclick="isRowClick($event) && onOpen(node)"
+        @focusin="focusedId = node.id"
         @keydown="onKeydown($event, node, index)"
       >
-        <span class="vaulter-node-list__icon" :class="`vaulter-node-icon--${iconKind(node)}`" aria-hidden="true">
-          <slot name="icon" :node="node" :kind="iconKind(node)">{{ iconKind(node) }}</slot>
+        <slot
+          v-if="node.abilities.view && $slots.preview"
+          name="preview"
+          :node="node"
+          :kind="nodeIconKind(node)"
+          :selected="selected.has(node.id)"
+        >
+          <span class="vaulter-node-list__icon" :class="`vaulter-node-icon--${nodeIconKind(node)}`" aria-hidden="true">
+            <slot name="icon" :node="node" :kind="nodeIconKind(node)">{{ nodeIconKind(node) }}</slot>
+          </span>
+        </slot>
+        <span v-else class="vaulter-node-list__icon" :class="`vaulter-node-icon--${nodeIconKind(node)}`" aria-hidden="true">
+          <slot name="icon" :node="node" :kind="nodeIconKind(node)">{{ nodeIconKind(node) }}</slot>
         </span>
         <span class="vaulter-node-list__name">
           <slot name="name" :node="node">{{ node.name }}</slot>
@@ -216,7 +275,7 @@ defineExpose({ focusNode })
         <span class="vaulter-node-list__size">{{ node.kind === 'folder' ? '' : humanByteSize(node.size_bytes) }}</span>
         <span class="vaulter-node-list__modified">{{ node.content_modified_at ?? node.updated_at }}</span>
         <span class="vaulter-node-list__actions">
-          <slot name="actions" :node="node" :actions="actionsFor(node)" :run="(action: NodeAction) => onAction(action, node)">
+          <slot name="actions" :node="node" :actions="actionsFor(node)" :run="(action: NodeAction) => onAction(action, node.id)">
             <button
               v-for="action in actionsFor(node)"
               :key="action"
@@ -224,7 +283,7 @@ defineExpose({ focusNode })
               class="vaulter-node-list__action"
               :class="`vaulter-node-list__action--${action}`"
               :aria-label="`${action} ${node.name}`"
-              @click.stop="onAction(action, node)"
+              @click.stop="onAction(action, node.id)"
             >
               {{ action }}
             </button>
@@ -238,7 +297,7 @@ defineExpose({ focusNode })
 <style scoped>
 .vaulter-node-list[data-view='grid'] .vaulter-node-list__items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--vaulter-tile-min, 8rem)), 1fr));
   gap: 0.5rem;
 }
 .vaulter-node-list__items {
@@ -246,7 +305,25 @@ defineExpose({ focusNode })
   margin: 0;
   padding: 0;
 }
+.vaulter-node-list {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+}
+.vaulter-node-list__item {
+  min-height: var(--vaulter-row-height, 0);
+  border-radius: var(--vaulter-radius, 0);
+}
 .vaulter-node-list__item.is-selected {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--vaulter-accent, currentColor);
+  background-color: var(--vaulter-selected, transparent);
+}
+.vaulter-node-list__item:focus-visible {
+  outline-color: var(--vaulter-accent, currentColor);
+}
+.vaulter-node-list__size,
+.vaulter-node-list__modified,
+.vaulter-node-list__loading,
+.vaulter-node-list__empty {
+  color: var(--vaulter-muted, inherit);
 }
 </style>

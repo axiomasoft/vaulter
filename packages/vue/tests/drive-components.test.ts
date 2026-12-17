@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { h, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import VaulterBreadcrumb from '../src/components/VaulterBreadcrumb.vue'
 import VaulterDrive from '../src/components/VaulterDrive.vue'
 import VaulterFolderPicker from '../src/components/VaulterFolderPicker.vue'
 import VaulterNameDialog from '../src/components/VaulterNameDialog.vue'
-import VaulterNodeList from '../src/components/VaulterNodeList.vue'
+import VaulterNodeList, { type NodeAction } from '../src/components/VaulterNodeList.vue'
 import VaulterUploader from '../src/components/VaulterUploader.vue'
 import { humanByteSize, nodeIconKind } from '../src/components/drive/nodeDisplay'
 import { VaulterApiError } from '../src/api/errors'
@@ -110,6 +110,99 @@ describe('VaulterNodeList', () => {
     expect(wrapper.emitted('open')?.[0]?.[0]).toMatchObject({ id: '9' })
   })
 
+  it('preserves selectedId and the repeated single select event on click and Space', async () => {
+    const nodes = [node({ id: 'legacy-a' }), node({ id: 'legacy-b' })]
+    const wrapper = mount(VaulterNodeList, { props: { nodes, selectedId: 'legacy-a' } })
+    const target = wrapper.get('[data-node-id="legacy-b"]')
+    expect(wrapper.get('[data-node-id="legacy-a"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[role="listbox"]').attributes('aria-multiselectable')).toBeUndefined()
+    await target.trigger('click')
+    expect(target.attributes('aria-selected')).toBe('false')
+    await wrapper.setProps({ selectedId: 'legacy-b' })
+    await target.trigger('keydown', { key: ' ' })
+    expect(target.attributes('aria-selected')).toBe('true')
+    expect(wrapper.emitted('select')).toEqual([[nodes[1]], [nodes[1]]])
+    expect(wrapper.emitted('update:selectedIds')).toEqual([[['legacy-b']]])
+
+    await wrapper.setProps({ selectedIds: ['legacy-a', 'legacy-b'] })
+    expect(wrapper.get('[data-node-id="legacy-a"]').attributes('aria-selected')).toBe('true')
+    expect(target.attributes('aria-selected')).toBe('false')
+    expect(wrapper.emitted('update:selectedIds')).toHaveLength(1)
+  })
+
+  it('requests controlled ranges and loaded select-all, preserves pages and drops revoked rows', async () => {
+    const a = node({ id: 'a' })
+    const b = node({ id: 'b' })
+    const c = node({ id: 'c', abilities: { view: false } })
+    const d = node({ id: 'd' })
+    const e = node({ id: 'e' })
+    const nodes = [a, b, c, d]
+    const wrapper = mount(VaulterNodeList, {
+      attachTo: document.body,
+      props: { selectionMode: 'multiple', selectedIds: [], nodes, isSelectable: (row) => row.id !== 'b' },
+      slots: { preview: ({ node: row, selected }) => h('span', { class: 'preview' }, `${row.id}:${selected}`) },
+    })
+    const row = (id: string) => wrapper.get(`[data-node-id="${id}"]`)
+    const events = () => wrapper.emitted('selection-change') ?? []
+    const selected = () => wrapper.findAll('[aria-selected="true"]').map((item) => item.attributes('data-node-id'))
+    try {
+      expect(wrapper.get('[role="listbox"]').attributes('aria-multiselectable')).toBe('true')
+      expect(row('c').find('.preview').exists()).toBe(false)
+      await row('c').trigger('click')
+      await row('c').trigger('keydown', { key: 'Enter' })
+      expect(events()).toHaveLength(0)
+      expect(wrapper.emitted('open')).toBeUndefined()
+      await row('a').trigger('click')
+      expect(selected()).toEqual([])
+      expect(events()).toEqual([[{ ids: ['a'], visibleNodes: [a], reason: 'pointer' }]])
+      await wrapper.setProps({ selectedIds: ['a'] })
+      expect(row('a').get('.preview').text()).toBe('a:true')
+      await row('d').trigger('keydown', { key: ' ', shiftKey: true })
+      expect(events().at(-1)).toEqual([{ ids: ['a', 'd'], visibleNodes: [a, d], reason: 'keyboard' }])
+      await wrapper.setProps({ selectedIds: ['a', 'd', 'off-page'], nodes: [...nodes, e], viewMode: 'grid' })
+      expect(events()).toHaveLength(2)
+      expect(selected()).toEqual(['a', 'd'])
+      await row('a').trigger('keydown', { key: 'a', metaKey: true })
+      expect(events().at(-1)).toEqual([{ ids: ['a', 'd', 'off-page', 'e'], visibleNodes: [a, d, e], reason: 'keyboard' }])
+      expect(wrapper.emitted('select')).toBeUndefined()
+      await wrapper.setProps({ selectedIds: ['a', 'd', 'off-page', 'e'] })
+      await row('a').trigger('keydown', { key: 'a', ctrlKey: true })
+      await row('a').get('button').trigger('keydown', { key: ' ', shiftKey: true })
+      expect(events()).toHaveLength(3)
+      await row('d').trigger('click', { ctrlKey: true })
+      expect(events().at(-1)).toEqual([{ ids: ['a', 'off-page', 'e'], visibleNodes: [a, e], reason: 'pointer' }])
+      await wrapper.setProps({ selectedIds: ['a', 'e', 'off-page'], nodes: [node({ id: 'a', abilities: { view: false } }), b, c, d, e] })
+      expect(events().at(-1)).toEqual([{ ids: ['e', 'off-page'], visibleNodes: [e], reason: 'unavailable' }])
+      expect(wrapper.emitted('update:selectedIds')).toHaveLength(events().length)
+      expect(selected()).toEqual(['e'])
+      await wrapper.setProps({ selectedIds: [], viewMode: 'list' })
+      expect(events()).toHaveLength(5)
+      expect(selected()).toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps local multi-selection, restores nearby focus and supports a missing anchor', async () => {
+    const nodes = ['a', 'b', 'c'].map((id) => node({ id }))
+    const wrapper = mount(VaulterNodeList, { attachTo: document.body, props: { selectionMode: 'multiple', nodes } })
+    const row = (id: string) => wrapper.get(`[data-node-id="${id}"]`)
+    try {
+      const focused = row('b').element as HTMLElement
+      focused.focus()
+      await row('b').trigger('keydown', { key: ' ' })
+      expect(row('b').attributes('aria-selected')).toBe('true')
+      await wrapper.setProps({ nodes: [nodes[0], nodes[2]] })
+      await nextTick()
+      expect(document.activeElement).toBe(row('c').element)
+      expect(wrapper.emitted('selection-change')).toHaveLength(1)
+      await row('c').trigger('click', { shiftKey: true })
+      expect(wrapper.emitted('update:selectedIds')).toEqual([[['b']], [['c']]])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('emits action with the node when a row action is clicked', async () => {
     const wrapper = mount(VaulterNodeList, {
       props: { nodes: [node({ id: '4', kind: 'file', name: 'x' })], actions: ['rename'] },
@@ -117,6 +210,30 @@ describe('VaulterNodeList', () => {
 
     await wrapper.get('.vaulter-node-list__action--rename').trigger('click')
     expect(wrapper.emitted('action')?.[0]).toEqual(['rename', expect.objectContaining({ id: '4' })])
+  })
+
+  it('checks current visibility and abilities before running a retained action slot handler', async () => {
+    const original = node({ id: 'a', etag: '"a.1"' })
+    const current = { ...original, etag: '"a.2"' }
+    let run: ((action: NodeAction) => void) | undefined
+    const wrapper = mount(VaulterNodeList, {
+      props: { nodes: [original], actions: ['trash'] },
+      slots: { actions: (slot) => { run ??= slot.run } },
+    })
+
+    await wrapper.setProps({ nodes: [current] })
+    run?.('trash')
+    expect(wrapper.emitted('action')).toEqual([['trash', current]])
+
+    await wrapper.setProps({ nodes: [{ ...current, abilities: { ...current.abilities, trash: false } }] })
+    run?.('trash')
+    await wrapper.setProps({ nodes: [{ ...current, abilities: { ...current.abilities, view: false } }] })
+    run?.('trash')
+    await wrapper.setProps({ nodes: [current], loading: true })
+    run?.('trash')
+    await wrapper.setProps({ nodes: [], loading: false })
+    run?.('trash')
+    expect(wrapper.emitted('action')).toHaveLength(1)
   })
 
   it('renders the empty state when there are no nodes', () => {
@@ -206,6 +323,79 @@ describe('VaulterDrive', () => {
     // Double-click the FILE row → open-node emitted (folder would navigate instead).
     await rows[1].trigger('dblclick')
     expect(wrapper.emitted('open-node')?.[0]?.[0]).toMatchObject({ id: '2', kind: 'file' })
+  })
+
+  it('preserves the single-drive node-selected event and highlight', async () => {
+    const legacy = node({ id: 'legacy', kind: 'file' })
+    const { client } = driveClient([legacy])
+    const wrapper = mount(VaulterDrive, { props: { driveId: '7' }, ...withClient(client) })
+    await flushAll()
+    const row = wrapper.get('[data-node-id="legacy"]')
+    await row.trigger('click')
+    await row.trigger('keydown', { key: ' ' })
+    expect(row.attributes('aria-selected')).toBe('true')
+    expect(wrapper.emitted('node-selected')).toEqual([[legacy], [legacy]])
+    expect(wrapper.emitted('update:selectedIds')).toEqual([[['legacy']]])
+  })
+
+  it('forwards list slots and clears selection after an external folder or search change', async () => {
+    const folder = node({ id: 'folder', kind: 'folder' })
+    const file = node({ id: 'file', kind: 'file' })
+    const result = node({ id: 'result', kind: 'file' })
+    const { client } = driveClient([folder], { folder: [file] })
+    const search = vi.fn().mockResolvedValue(page([result]))
+    const wrapper = mount(VaulterDrive, {
+      props: { driveId: '7', selectionMode: 'multiple', selectedIds: ['folder'] },
+      slots: {
+        loading: () => h('p', { class: 'host-loading' }, 'Waiting'),
+        preview: ({ node: row, selected }) => row.id === 'file' ? h('p', { class: 'host-preview' }, String(selected)) : undefined,
+        icon: ({ kind }) => h('span', { class: 'host-icon' }, kind),
+        name: ({ node: row }) => h('span', { class: 'host-name' }, row.id),
+        actions: ({ actions }) => h('span', { class: 'host-actions' }, actions.join(',')),
+      },
+      ...withClient({ ...client, nodes: { ...client.nodes, search } }),
+    })
+    await nextTick()
+    expect(wrapper.find('.host-loading').exists()).toBe(true)
+    await flushAll()
+    expect(wrapper.get('.host-icon').text()).toBe('folder')
+    expect(wrapper.get('.host-actions').text()).toContain('rename')
+    expect(wrapper.get('.host-name').text()).toBe('folder')
+    await wrapper.setProps({ initialParentId: 'folder' })
+    await flushAll()
+    expect(wrapper.emitted('selection-change')).toEqual([[{ ids: [], visibleNodes: [], reason: 'navigation' }]])
+    await wrapper.setProps({ selectedIds: ['file'] })
+    expect(wrapper.get('.host-preview').text()).toBe('true')
+    await wrapper.get('.vaulter-drive__search').setValue('result')
+    await wrapper.get('.vaulter-drive__search').trigger('keydown.enter')
+    await flushAll()
+    expect(wrapper.emitted('update:selectedIds')).toEqual([[[]], [[]]])
+    expect(wrapper.emitted('selection-change')?.at(-1)).toEqual([{ ids: [], visibleNodes: [], reason: 'navigation' }])
+    expect(wrapper.get('.host-name').text()).toBe('result')
+  })
+
+  it('keeps selection across cursor append and a background page refresh', async () => {
+    const first = node({ id: 'first', kind: 'file' })
+    const later = node({ id: 'later', kind: 'file' })
+    const denied = node({ id: 'denied', kind: 'file', abilities: { view: false } })
+    const { client, children } = driveClient([first])
+    children.mockResolvedValueOnce(page([first], 'cursor-2'))
+      .mockResolvedValueOnce(page([later, denied]))
+    const wrapper = mount(VaulterDrive, { props: { driveId: '7', selectionMode: 'multiple' }, ...withClient(client) })
+    await flushAll()
+    await wrapper.get('[data-node-id="first"]').trigger('click')
+    await wrapper.get('.vaulter-drive__more').trigger('click')
+    await flushAll()
+    expect(children).toHaveBeenLastCalledWith('7', { parent: null, cursor: 'cursor-2' })
+    expect(wrapper.emitted('update:selectedIds')).toEqual([[['first']]])
+    await wrapper.get('[data-node-id="later"]').trigger('keydown', { key: 'a', ctrlKey: true })
+    expect(wrapper.emitted('update:selectedIds')).toEqual([[['first']], [['first', 'later']]])
+    const drive = wrapper.vm as unknown as { refresh: () => Promise<void> }
+    await drive.refresh()
+    expect(wrapper.find('[data-node-id="later"]').exists()).toBe(false)
+    expect(wrapper.emitted('update:selectedIds')).toHaveLength(2)
+    await wrapper.get('[data-node-id="first"]').trigger('keydown', { key: 'a', ctrlKey: true })
+    expect(wrapper.emitted('update:selectedIds')).toHaveLength(2)
   })
 
   it('navigates into a folder on open (folder is handled internally) and loads its breadcrumb', async () => {
@@ -346,6 +536,83 @@ describe('VaulterDrive', () => {
     expect(wrapper.find('.vaulter-name-dialog').exists()).toBe(false)
   })
 
+  it('removes a moved node from selected IDs when it leaves the listed folder', async () => {
+    const folder = node({ id: 'target', kind: 'folder' })
+    const file = node({ id: 'moving', kind: 'file', parent_id: null, etag: '"moving.1"' })
+    const { client, move } = driveClient([folder, file], { target: [] })
+    const wrapper = mount(VaulterDrive, {
+      props: { driveId: '7', selectionMode: 'multiple', selectedIds: ['moving'] },
+      ...withClient(client),
+    })
+    await flushAll()
+    await wrapper.get('[data-node-id="moving"] .vaulter-node-list__action--move').trigger('click')
+    await flushAll()
+    await wrapper.get('.vaulter-folder-picker__item').trigger('click')
+    await flushAll()
+    await wrapper.get('.vaulter-folder-picker__move-here').trigger('click')
+    await flushAll()
+    expect(move).toHaveBeenCalledWith('moving', 'target', { etag: file.etag })
+    expect(wrapper.emitted('selection-change')).toEqual([[{ ids: [], visibleNodes: [], reason: 'unavailable' }]])
+  })
+
+  it('drops a confirmed trashed selection and keeps the remaining IDs across view changes', async () => {
+    const a = node({ id: 'a', etag: '"a.1"' })
+    const b = node({ id: 'b' })
+    const { client, trash } = driveClient([a, b])
+    const wrapper = mount(VaulterDrive, {
+      props: { driveId: '7', selectionMode: 'multiple', selectedIds: ['a', 'b'], confirm: () => true },
+      ...withClient(client),
+    })
+    await flushAll()
+    await wrapper.get('.vaulter-drive__view-grid').trigger('click')
+    expect(wrapper.findAll('[aria-selected="true"]')).toHaveLength(2)
+    expect(wrapper.emitted('selection-change')).toBeUndefined()
+    await wrapper.get('[data-node-id="a"] .vaulter-node-list__action--trash').trigger('click')
+    await flushAll()
+    expect(trash).toHaveBeenCalledWith('a', { etag: a.etag })
+    expect(wrapper.emitted('selection-change')).toEqual([[{ ids: ['b'], visibleNodes: [b], reason: 'unavailable' }]])
+    expect(wrapper.find('[data-node-id="a"]').exists()).toBe(false)
+  })
+
+  it.each([
+    [403, false, false],
+    [404, true, false],
+    [403, true, true],
+    [404, false, true],
+  ] as const)('drops a selected ID after an authoritative %i re-read (controlled: %s, search only: %s)', async (status, controlled, searchOnly) => {
+    const a = node({ id: 'a' })
+    const b = node({ id: 'b' })
+    const { client, trash } = driveClient(searchOnly ? [b] : [a, b])
+    const search = vi.fn().mockResolvedValue(page([a, b]))
+    trash.mockRejectedValueOnce(new VaulterApiError({ status: 412, code: 'node_sequence_mismatch' }))
+    const wrapper = mount(VaulterDrive, {
+      props: { driveId: '7', selectionMode: 'multiple', selectedIds: controlled ? [] : undefined, confirm: () => true },
+      ...withClient({ ...client, nodes: { ...client.nodes, search } }),
+    })
+    await flushAll()
+    if (searchOnly) {
+      await wrapper.get('.vaulter-drive__search').setValue('results')
+      await wrapper.get('.vaulter-drive__search').trigger('keydown.enter')
+      await flushAll()
+    }
+    if (controlled) await wrapper.setProps({ selectedIds: ['a'] })
+    else await wrapper.get('[data-node-id="a"]').trigger('click')
+    const previousChanges = wrapper.emitted('selection-change')?.length ?? 0
+    client.nodes.get.mockClear()
+    client.nodes.get.mockRejectedValueOnce(new VaulterApiError({ status, code: 'node_unavailable' }))
+    await wrapper.get('[data-node-id="a"] .vaulter-node-list__action--trash').trigger('click')
+    await flushAll()
+
+    expect(client.nodes.get.mock.calls).toEqual([['a']])
+    expect(wrapper.find('[data-node-id="a"]').exists()).toBe(false)
+    expect(wrapper.emitted('selection-change')?.slice(previousChanges))
+      .toEqual([[{ ids: [], visibleNodes: [], reason: 'unavailable' }]])
+    if (controlled) await wrapper.setProps({ selectedIds: [] })
+
+    await wrapper.get('[data-node-id="b"]').trigger('keydown', { key: 'a', ctrlKey: true })
+    expect(wrapper.emitted('update:selectedIds')?.at(-1)).toEqual([['b']])
+  })
+
   it('trashes after the confirm gate, with the node etag', async () => {
     const target = node({ id: '3', kind: 'file', name: 'x.txt', etag: '"3.2.cafe"' })
     const { client, trash } = driveClient([target])
@@ -392,7 +659,7 @@ describe('VaulterDrive', () => {
 
       return Promise.resolve(node({ id, kind: 'folder', name: 'Root' }))
     })
-    const wrapper = mount(VaulterDrive, { props: { driveId: '7' }, ...withClient(client) })
+    const wrapper = mount(VaulterDrive, { props: { driveId: '7', selectionMode: 'multiple', selectedIds: ['3'] }, ...withClient(client) })
     await flushAll()
 
     await wrapper.get('.vaulter-node-list__action--rename').trigger('click')
@@ -404,6 +671,8 @@ describe('VaulterDrive', () => {
     const message = wrapper.get('.vaulter-drive__error').text()
     expect(message).not.toContain('reloaded')
     expect(message).toContain('412')
+    expect(wrapper.get('[data-node-id="3"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.emitted('selection-change')).toBeUndefined()
     expect(wrapper.get('.vaulter-node-list__name').text()).toBe('old.txt')
 
     get.mockImplementation((id: string) => {
@@ -420,6 +689,8 @@ describe('VaulterDrive', () => {
     await flushAll()
 
     expect(wrapper.get('.vaulter-drive__error').text()).not.toContain('reloaded')
+    expect(wrapper.get('[data-node-id="3"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.emitted('selection-change')).toBeUndefined()
     expect(wrapper.get('.vaulter-node-list__name').text()).toBe('old.txt')
   })
 

@@ -168,3 +168,14 @@ defineExpose({ list, grant: add, revoke: remove, grants, loading, error, setSubj
     </p>
   </div>
 </template>
+
+<style scoped>
+.vaulter-grants-panel {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
+}
+.vaulter-grants-panel__expiry { color: var(--vaulter-muted, inherit); }
+.vaulter-grants-panel__error { color: var(--vaulter-danger, inherit); }
+</style>

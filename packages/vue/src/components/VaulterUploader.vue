@@ -245,8 +245,15 @@ defineExpose({ openPicker, items, clearFinished })
 </template>
 
 <style scoped>
+.vaulter-uploader {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+}
+.vaulter-uploader__meta { color: var(--vaulter-muted, inherit); }
+.vaulter-uploader__announce { color: var(--vaulter-danger, inherit); }
 .vaulter-uploader.is-dragging {
-  outline: 2px dashed currentColor;
+  outline: 2px dashed var(--vaulter-accent, currentColor);
 }
 .vaulter-uploader__dropzone {
   display: block;

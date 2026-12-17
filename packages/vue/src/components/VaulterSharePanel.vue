@@ -191,3 +191,16 @@ defineExpose({ list, create: add, rotate: replaceToken, revoke: remove, shares, 
     </p>
   </div>
 </template>
+
+<style scoped>
+.vaulter-share-panel {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
+}
+.vaulter-share-panel__uses,
+.vaulter-share-panel__expiry,
+.vaulter-share-panel__created-note { color: var(--vaulter-muted, inherit); }
+.vaulter-share-panel__error { color: var(--vaulter-danger, inherit); }
+</style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
-import { useNodes } from '../composables/useNodes'
+import { useDriveNodes } from '../composables/useNodes'
 import { useVaulterClient } from '../composables/useVaulterClient'
 import VaulterBreadcrumb from './VaulterBreadcrumb.vue'
 import VaulterFolderPicker from './VaulterFolderPicker.vue'
@@ -8,13 +8,15 @@ import VaulterNameDialog from './VaulterNameDialog.vue'
 import VaulterNodeList, { type NodeAction } from './VaulterNodeList.vue'
 import VaulterUploader from './VaulterUploader.vue'
 import type { DriveId, Node, NodeId } from '../api/types'
+import type { NodeIconKind } from './drive/nodeDisplay'
+import { useSelection, type VaulterPreviewSlot, type VaulterSelectionChange, type VaulterSelectionProps } from './drive/selection'
 
 // The headline Drive file-manager: a breadcrumb, a toolbar (new folder, upload,
 // view toggle, search) and the node listing. Folder opens navigate internally;
 // file/document opens emit `open-node` for the host to handle. Row actions wire to
-// the `useNodes` composable mutations, with a confirm on the destructive ones.
+// the node mutations, with a confirm on the destructive ones.
 const props = withDefaults(
-  defineProps<{
+  defineProps<VaulterSelectionProps & {
     driveId: DriveId
     /** The folder to open initially (null/undefined = the drive root). */
     initialParentId?: NodeId | null
@@ -37,11 +39,34 @@ const emit = defineEmits<{
   'open-node': [node: Node]
   /** A node was selected (single-click). */
   'node-selected': [node: Node]
+  'update:selectedIds': [ids: readonly NodeId[]]
+  'selection-change': [change: VaulterSelectionChange]
   /** The Share action was triggered on a node — open the share panel for it. */
   'share-node': [node: Node]
   /** The listed folder changed (navigation). */
   'navigate': [parentId: NodeId | null]
 }>()
+
+defineSlots<{
+  toolbar?: (props: {
+    newFolder: () => void
+    canCreate: boolean
+    view: 'list' | 'grid'
+    setView: (view: 'list' | 'grid') => void
+    searchTerm: string
+  }) => unknown
+  empty?: () => unknown
+  error?: (props: { error: unknown, message: string }) => unknown
+  preview?: (props: VaulterPreviewSlot) => unknown
+  icon?: (props: { node: Node, kind: NodeIconKind }) => unknown
+  name?: (props: { node: Node }) => unknown
+  actions?: (props: { node: Node, actions: NodeAction[], run: (action: NodeAction) => void }) => unknown
+  loading?: () => unknown
+}>()
+
+const listSlots = ['preview', 'icon', 'name', 'actions', 'loading'] as const
+// Vue's template type checker treats dynamic slot props as an intersection.
+type ForwardedSlotProps = VaulterPreviewSlot & Parameters<NonNullable<InstanceType<typeof VaulterNodeList>['$slots']['actions']>>[0]
 
 const client = useVaulterClient()
 
@@ -49,11 +74,15 @@ const {
   nodes, parentId, cursor, loading, error, conflict,
   refresh: refreshNodes, loadMore, navigate, createFolder,
   rename, move, trash, restore, purge,
-} = useNodes(props.driveId, () => props.initialParentId ?? null)
+} = useDriveNodes(props.driveId, () => props.initialParentId ?? null, removeFromSelection)
 
 const view = ref<'list' | 'grid'>(props.viewMode)
 const selectedId = ref<NodeId | null>(null)
 const searchTerm = ref('')
+const appliedSearchTerm = ref('')
+const requestedSearchTerm = ref('')
+const searchRemovedIds = new Set<NodeId>()
+const selectionScope = ref(0)
 /** The visible ancestry of the current folder (root → here). */
 const breadcrumb: Ref<Array<{ id: NodeId, name: string }>> = ref([])
 const canCreate = ref(false)
@@ -78,6 +107,29 @@ const nameDialog = ref<NameDialogState | null>(null)
 const nameDialogOpen = ref(false)
 
 const displayNodes = computed<Node[]>(() => searchResults.value ?? nodes.value)
+const selection = useSelection(props, () => displayNodes.value, () => selectedId.value, (change) => {
+  if (!selection.multiple.value) selectedId.value = change.ids[0] ?? null
+  emit('update:selectedIds', change.ids)
+  emit('selection-change', change)
+})
+const { ids: displayedSelection } = selection
+
+function canSelectDisplayed(node: Node): boolean {
+  return requestedSearchTerm.value === appliedSearchTerm.value && (props.isSelectable?.(node) ?? true)
+}
+
+function removeFromSelection(id: NodeId): void {
+  searchRemovedIds.add(id)
+  if (searchResults.value !== null) {
+    searchResults.value = searchResults.value.filter((node) => node.id !== id)
+  }
+  selection.commit(selection.ids.value.filter((candidate) => candidate !== id), 'unavailable')
+}
+
+function resetSelectionScope(): void {
+  selection.commit([], 'navigation')
+  selectionScope.value += 1
+}
 
 function defaultConfirm(message: string): boolean {
   return typeof window !== 'undefined' ? window.confirm(message) : true
@@ -152,23 +204,34 @@ async function refresh(): Promise<void> {
   await refreshBreadcrumb()
 }
 
-async function goTo(into: NodeId | null): Promise<void> {
+function resetFolderScope(): void {
   breadcrumbSeq += 1
   canCreate.value = false
-  // Opening a folder ends any search: its answer must not come back and replace the listing.
+  // Opening a folder ends any search: its answer must not replace the listing.
   searchSeq += 1
   searchResults.value = null
   searchCursor.value = null
+  searchLoading.value = false
   searchTerm.value = ''
-  selectedId.value = null
+  appliedSearchTerm.value = ''
+  requestedSearchTerm.value = ''
+  searchRemovedIds.clear()
+  resetSelectionScope()
+}
+
+async function goTo(into: NodeId | null): Promise<void> {
+  resetFolderScope()
   await navigate(into)
   await refreshBreadcrumb()
   emit('navigate', into)
 }
 
 function onSelect(node: Node): void {
-  selectedId.value = node.id
   emit('node-selected', node)
+}
+
+function onSelectionChange(change: VaulterSelectionChange): void {
+  selection.commit(change.ids, change.reason)
 }
 
 function onOpen(node: Node): void {
@@ -204,9 +267,7 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
       if (await confirmAction(`Move "${node.name}" to trash?`)) {
         await runMutation(async () => {
           await trash(node)
-          if (String(selectedId.value) === String(node.id)) {
-            selectedId.value = null
-          }
+          removeFromSelection(node.id)
         })
       }
       break
@@ -217,7 +278,10 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
     }
     case 'purge': {
       if (await confirmAction(`Permanently delete "${node.name}"? This cannot be undone.`)) {
-        await runMutation(() => purge(node))
+        await runMutation(async () => {
+          await purge(node)
+          removeFromSelection(node.id)
+        })
       }
       break
     }
@@ -230,7 +294,7 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
     case 'share': {
       // Sharing UI lives in VaulterSharePanel — surface the share intent and selection to the host.
       emit('share-node', node)
-      emit('node-selected', node)
+      if (!selection.multiple.value) emit('node-selected', node)
       break
     }
   }
@@ -242,7 +306,10 @@ async function onMovePicked(targetId: NodeId | null): Promise<void> {
   pickerOpen.value = false
   moveTarget.value = null
   if (node) {
-    await runMutation(() => move(node, targetId))
+    await runMutation(async () => {
+      const moved = await move(node, targetId)
+      if (moved.parent_id !== parentId.value) removeFromSelection(node.id)
+    })
   }
 }
 
@@ -281,9 +348,16 @@ async function runSearch(): Promise<void> {
   const term = searchTerm.value.trim()
   // An empty query also supersedes a search that is still in flight.
   const seq = ++searchSeq
+  if (term !== requestedSearchTerm.value) {
+    requestedSearchTerm.value = term
+    resetSelectionScope()
+    searchRemovedIds.clear()
+  }
   if (term === '') {
+    appliedSearchTerm.value = ''
     searchResults.value = null
     searchCursor.value = null
+    searchLoading.value = false
     return
   }
   searchLoading.value = true
@@ -292,11 +366,13 @@ async function runSearch(): Promise<void> {
     if (seq !== searchSeq) {
       return
     }
-    searchResults.value = page.data
+    appliedSearchTerm.value = term
+    searchResults.value = page.data.filter((node) => !searchRemovedIds.has(node.id))
     searchCursor.value = page.meta.next_cursor ?? null
     error.value = null
   } catch (caught) {
     if (seq === searchSeq) {
+      requestedSearchTerm.value = appliedSearchTerm.value
       error.value = caught
     }
   } finally {
@@ -307,7 +383,7 @@ async function runSearch(): Promise<void> {
 }
 
 async function loadMoreSearch(): Promise<void> {
-  const term = searchTerm.value.trim()
+  const term = appliedSearchTerm.value
   const next = searchCursor.value
   if (term === '' || next === null || searchLoading.value) {
     return
@@ -319,7 +395,7 @@ async function loadMoreSearch(): Promise<void> {
     if (seq !== searchSeq) {
       return
     }
-    searchResults.value = [...(searchResults.value ?? []), ...page.data]
+    searchResults.value = [...(searchResults.value ?? []), ...page.data.filter((node) => !searchRemovedIds.has(node.id))]
     searchCursor.value = page.meta.next_cursor ?? null
     error.value = null
   } catch (caught) {
@@ -341,6 +417,10 @@ function onUploaded(): void {
 }
 
 watch(() => props.viewMode, (next) => { view.value = next })
+watch(() => props.initialParentId, () => {
+  resetFolderScope()
+  void refreshBreadcrumb()
+})
 
 onMounted(() => {
   void refresh().catch(() => undefined)
@@ -415,16 +495,24 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
     </p>
 
     <VaulterNodeList
+      :key="selectionScope"
       class="vaulter-drive__list"
       :nodes="displayNodes"
       :view-mode="view"
-      :selected-id="selectedId"
+      :selected-ids="displayedSelection"
+      :selection-mode="selectionMode"
+      :is-selectable="canSelectDisplayed"
       :actions="actions"
-      :loading="loading"
+      :loading="searchResults === null && loading"
       @select="onSelect"
+      @selection-change="onSelectionChange"
       @open="onOpen"
       @action="onAction"
     >
+      <!-- The same name on both sides carries that slot's props. -->
+      <template v-for="name in listSlots.filter((slot) => $slots[slot])" #[name]="slotProps">
+        <slot :name="name" v-bind="slotProps as ForwardedSlotProps" />
+      </template>
       <template #empty>
         <slot name="empty">
           <p class="vaulter-drive__empty">{{ searchResults ? 'No matches.' : 'This folder is empty.' }}</p>
@@ -464,3 +552,14 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
     />
   </div>
 </template>
+
+<style scoped>
+.vaulter-drive {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
+}
+.vaulter-drive__error { color: var(--vaulter-danger, inherit); }
+.vaulter-drive__empty { color: var(--vaulter-muted, inherit); }
+</style>

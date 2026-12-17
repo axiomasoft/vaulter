@@ -1,0 +1,35 @@
+@import './vaulter-vue.css';
+
+/* Set overrides on each theme container. */
+:where([data-vaulter-theme]) {
+  --vaulter-surface: #fff;
+  --vaulter-text: #1f2937;
+  --vaulter-muted: #64748b;
+  --vaulter-border: #e2e8f0;
+  --vaulter-accent: #2563eb;
+  --vaulter-selected: #eff6ff;
+  --vaulter-danger: #b91c1c;
+  --vaulter-radius: 8px;
+  --vaulter-row-height: 44px;
+  --vaulter-tile-min: 180px;
+}
+
+:where([data-vaulter-theme])
+  :where(.vaulter-drive, .vaulter-node-list, .vaulter-breadcrumb, .vaulter-folder-picker,
+    .vaulter-name-dialog, .vaulter-uploader, .vaulter-document-node, .vaulter-viewer,
+    .vaulter-share-panel, .vaulter-grants-panel, .vaulter-comments-panel)
+  :where(button, input, select, textarea) {
+  color: var(--vaulter-text);
+  background-color: var(--vaulter-surface);
+  border: 1px solid var(--vaulter-border);
+  border-radius: var(--vaulter-radius);
+}
+
+:where([data-vaulter-theme])
+  :where(.vaulter-drive, .vaulter-node-list, .vaulter-breadcrumb, .vaulter-folder-picker,
+    .vaulter-name-dialog, .vaulter-uploader, .vaulter-document-node, .vaulter-viewer,
+    .vaulter-share-panel, .vaulter-grants-panel, .vaulter-comments-panel)
+  :focus-visible {
+  outline: 2px solid var(--vaulter-accent);
+  outline-offset: 2px;
+}

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -8,7 +9,19 @@ import dts from 'vite-plugin-dts'
 export default defineConfig({
   plugins: [
     vue(),
-    dts({ tsconfigPath: './tsconfig.json', include: ['src'], exclude: ['tests'] }),
+    dts({
+      tsconfigPath: './tsconfig.json',
+      include: ['src'],
+      exclude: ['tests', 'src/env.d.ts'],
+      copyDtsFiles: true,
+    }),
+    {
+      name: 'vaulter-theme',
+      async generateBundle() {
+        const source = await readFile(new URL('./src/theme.css', import.meta.url))
+        this.emitFile({ type: 'asset', fileName: 'theme.css', source })
+      },
+    },
   ],
   resolve: {
     alias: {

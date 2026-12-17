@@ -233,8 +233,10 @@ defineExpose({ value, submit })
   position: relative;
   max-width: 24rem;
   width: 100%;
-  background: #fff;
-  border-radius: 0.5rem;
+  background: var(--vaulter-surface, #fff);
+  color: var(--vaulter-text, inherit);
+  border-radius: var(--vaulter-radius, 0.5rem);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
   padding: 1rem;
 }
 .vaulter-name-dialog__input {
@@ -247,7 +249,7 @@ defineExpose({ value, submit })
 }
 .vaulter-name-dialog__error {
   margin: 0.25rem 0 0;
-  color: #b91c1c;
+  color: var(--vaulter-danger, #b91c1c);
   font-size: 0.8125rem;
 }
 </style>

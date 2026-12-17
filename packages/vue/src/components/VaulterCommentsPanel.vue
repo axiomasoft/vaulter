@@ -64,3 +64,13 @@ defineExpose({ list, loadMore, add: submit, resolve: markResolved, comments, loa
     </button>
   </div>
 </template>
+
+<style scoped>
+.vaulter-comments-panel {
+  color: var(--vaulter-text, inherit);
+  background-color: var(--vaulter-surface, transparent);
+  border-radius: var(--vaulter-radius, 0);
+  box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
+}
+.vaulter-comments-panel__error { color: var(--vaulter-danger, inherit); }
+</style>

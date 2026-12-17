@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import VaulterCommentsPanel from '../src/components/VaulterCommentsPanel.vue'
 import { pageOf } from './support/nodes'
@@ -37,6 +38,29 @@ describe('VaulterCommentsPanel', () => {
     mount(VaulterCommentsPanel, { props: { nodeId: '42', autoLoad: false }, ...withClient(client) })
 
     expect(client.comments.list).not.toHaveBeenCalled()
+  })
+
+  it('keeps a denied comment response local to its host and preserves the error slot', async () => {
+    const response = {
+      id: 'note', node_id: '42', parent_id: null, author: { type: 'user', id: '1' }, body: 'Private thread',
+      anchor: null, resolved_at: null, resolved_by: null, created_at: '2026-01-01T00:00:00Z',
+    }
+    const permitted = mockClient({ list: vi.fn().mockResolvedValue(pageOf([response])) })
+    const forbidden = mockClient({ list: vi.fn().mockRejectedValue(new Error('Forbidden')) })
+    const props = { nodeId: '42' }
+    const left = mount(VaulterCommentsPanel, { props, ...withClient(permitted) })
+    const right = mount(VaulterCommentsPanel, {
+      props,
+      slots: { error: ({ error }) => h('span', { class: 'host-error' }, error instanceof Error ? error.message : String(error)) },
+      ...withClient(forbidden),
+    })
+    await flushPromises()
+    expect(permitted.comments.list).toHaveBeenCalledWith('42')
+    expect(forbidden.comments.list).toHaveBeenCalledWith('42')
+    expect(left.text()).toContain('Private thread')
+    expect(left.find('[role="alert"]').exists()).toBe(false)
+    expect(right.find('.vaulter-comments-panel__item').exists()).toBe(false)
+    expect(right.get('[role="alert"] .host-error').text()).toBe('Forbidden')
   })
 
   it('announces a failed load and offers the next page', async () => {

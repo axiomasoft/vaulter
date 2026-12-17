@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import contentExample from '../../../../openapi/examples/document-content.json' with { type: 'json' }
+import nodeExample from '../../../../openapi/examples/node.json' with { type: 'json' }
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const { output } = await build({
@@ -18,6 +19,58 @@ const { output } = await build({
   },
 })
 const script = output.find(asset => asset.type === 'chunk').code
+const { output: themed } = await build({
+  configFile: false,
+  logLevel: 'error',
+  plugins: [{
+    name: 'vaulter-theme-host',
+    resolveId(id) { return id === 'vaulter-theme-host' ? '\0vaulter-theme-host' : null },
+    load(id) {
+      if (id !== '\0vaulter-theme-host') return null
+      return `
+        import { createApp, h, ref } from 'vue'
+        import { VaulterDocumentNode, VaulterGrantsPanel, VaulterNodeList, VaulterPlugin } from '@vaulter/vue'
+        import '@vaulter/vue/theme.css'
+
+        const example = ${JSON.stringify(nodeExample.body.data)}
+        const document = { ...example, id: '13', name: 'Editor', kind: 'document' }
+        const rows = ['a', 'b', 'c', 'd'].map(id => ({
+          ...example, id, name: id, abilities: { ...example.abilities, view: id !== 'b' },
+        }))
+        for (const host of ['light', 'dark', 'fallback']) {
+          const selected = ref(host === 'dark' ? ['d'] : [])
+          const nodes = ref(rows)
+          const view = ref('grid')
+          if (host === 'light') {
+            window.selectionFixture = {
+              list: () => { view.value = 'list' },
+              revoke: () => { nodes.value = rows.map(row => row.id === 'c'
+                ? { ...row, abilities: { ...row.abilities, view: false } } : row) },
+              reset: () => { selected.value = [] },
+            }
+          }
+          createApp({ render: () => [
+            h(VaulterNodeList, {
+              selectionMode: 'multiple', selectedIds: selected.value, nodes: nodes.value,
+              viewMode: view.value, actions: [],
+              'onUpdate:selectedIds': ids => { selected.value = ids },
+            }, {
+              preview: ({ node }) => h('span', { 'data-preview': node.id }),
+            }),
+            host === 'light' ? h(VaulterGrantsPanel, { nodeId: '13', autoLoad: false }) : null,
+            host === 'dark' ? h(VaulterDocumentNode, { node: document, collaboration: false }) : null,
+          ] }).use(VaulterPlugin).mount('#' + host)
+        }
+      `
+    },
+  }],
+  build: {
+    write: false,
+    rollupOptions: { input: 'vaulter-theme-host', output: { inlineDynamicImports: true } },
+  },
+})
+const themedScript = themed.find(asset => asset.type === 'chunk').code
+const themedStyle = themed.filter(asset => asset.fileName.endsWith('.css')).map(asset => asset.source).join('')
 
 // A loopback-only HTTP fixture with a single shared conditional write. Both tabs use
 // the shipped fetch transport. No database or application credentials are needed.
@@ -30,6 +83,25 @@ const server = createServer(async (req, res) => {
     res.end('<!doctype html><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><style>'
       + output.filter(asset => asset.fileName.endsWith('.css')).map(asset => asset.source).join('')
       + '</style><main id="app"></main><script type="module" src="/host.js"></script>')
+  } else if (path === '/selection') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    res.end(`<!doctype html><meta name="viewport" content="width=device-width"><style>
+      ${themedStyle}
+      section { width: 420px; }
+      #dark {
+        --vaulter-surface: #111827;
+        --vaulter-text: #f9fafb;
+        --vaulter-selected: #1e3a8a;
+        --vaulter-row-height: 60px;
+        --vaulter-tile-min: 250px;
+        --vaulter-radius: 12px;
+      }
+      </style><section id="light" data-vaulter-theme></section>
+      <section id="dark" data-vaulter-theme></section><section id="fallback"></section>
+      <script type="module" src="/selection-host.js"></script>`)
+  } else if (path === '/selection-host.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript' })
+    res.end(themedScript)
   } else if (path === '/host.js') {
     res.writeHead(200, { 'Content-Type': 'application/javascript' })
     res.end(script)
@@ -56,11 +128,73 @@ const server = createServer(async (req, res) => {
   }
 })
 
+async function checkThemes(browser, baseUrl) {
+  head = structuredClone(contentExample.body.data)
+  const page = await browser.newPage()
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    await page.goto(`${baseUrl}/selection`)
+    await page.locator('#dark .vaulter-document-node').waitFor()
+    const light = page.locator('#light')
+    const dark = page.locator('#dark')
+    const row = (host, id) => host.locator(`[data-node-id="${id}"]`)
+    const picked = (host) => host.locator('[aria-selected="true"]').evaluateAll(rows => rows.map(row => row.dataset.nodeId))
+    const measured = await page.evaluate(() => {
+      const styles = (host) => {
+        const row = getComputedStyle(document.querySelector(`#${host} [role="option"]`))
+        const list = getComputedStyle(document.querySelector(`#${host} [role="listbox"]`))
+        return {
+          color: row.color, radius: row.borderRadius, rowHeight: row.minHeight,
+          columns: list.gridTemplateColumns.split(' ').length,
+        }
+      }
+      const panel = getComputedStyle(document.querySelector('#light .vaulter-grants-panel'))
+      const editor = getComputedStyle(document.querySelector('#dark .vaulter-document-node'))
+      return {
+        light: styles('light'), dark: styles('dark'), fallback: styles('fallback'),
+        panel: panel.backgroundColor, editor: editor.backgroundColor,
+        rootToken: getComputedStyle(document.documentElement).getPropertyValue('--vaulter-surface'),
+      }
+    })
+    assert.deepEqual(measured.light, { color: 'rgb(31, 41, 55)', radius: '8px', rowHeight: '44px', columns: 2 })
+    assert.deepEqual(measured.dark, { color: 'rgb(249, 250, 251)', radius: '12px', rowHeight: '60px', columns: 1 })
+    assert.equal(measured.fallback.rowHeight, '0px')
+    assert.equal(measured.fallback.columns, 3)
+    assert.equal(measured.panel, 'rgb(255, 255, 255)')
+    assert.equal(measured.editor, 'rgb(17, 24, 39)')
+    assert.equal(measured.rootToken, '')
+    assert.deepEqual(await picked(dark), ['d'])
+    assert.equal(await row(dark, 'd').evaluate(row => getComputedStyle(row).backgroundColor), 'rgb(30, 58, 138)')
+    assert.equal(await row(light, 'b').locator('[data-preview]').count(), 0)
+    await row(light, 'a').click()
+    await row(light, 'c').click({ modifiers: ['Shift'] })
+    assert.deepEqual(await picked(light), ['a', 'c'])
+    await row(light, 'c').press('Control+a')
+    assert.deepEqual(await picked(light), ['a', 'c', 'd'])
+    assert.equal(await row(light, 'c').evaluate(row => getComputedStyle(row).backgroundColor), 'rgb(239, 246, 255)')
+    await page.evaluate(() => window.selectionFixture.list())
+    assert.deepEqual(await picked(light), ['a', 'c', 'd'])
+    await page.evaluate(() => window.selectionFixture.revoke())
+    assert.deepEqual(await picked(light), ['a', 'd'])
+    assert.equal(await row(light, 'c').locator('[data-preview]').count(), 0)
+    await page.evaluate(() => window.selectionFixture.reset())
+    assert.deepEqual(await picked(light), [])
+    assert.deepEqual(await picked(dark), ['d'])
+    assert.deepEqual(errors, [])
+    console.log('Theme and selection PASS', JSON.stringify(measured))
+  } finally {
+    await page.close()
+  }
+}
+
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 let browser
 try {
   browser = await chromium.launch()
   console.log('Chromium', browser.version())
+  if (!process.argv.includes('--measure')) await checkThemes(browser, 'http://127.0.0.1:' + server.address().port)
   for (const locale of ['en', 'ru']) {
     head = structuredClone(contentExample.body.data)
     writes.length = 0

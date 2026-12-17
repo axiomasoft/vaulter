@@ -61,6 +61,45 @@ describe('VaulterGrantsPanel', () => {
     expect(wrapper.findAll('.vaulter-grants-panel__item')).toHaveLength(1)
   })
 
+  it('keeps grants and their conditional revoke local to each themed host', async () => {
+    const lightGrant = grant({ id: 'light', node_id: '13' })
+    const darkGrant = grant({ id: 'dark', node_id: '13' })
+    const light = {
+      listTagged: vi.fn()
+        .mockResolvedValueOnce({ etag: '"light.1"', data: [lightGrant] })
+        .mockResolvedValueOnce({ etag: '"light.2"', data: [] }),
+      revoke: vi.fn().mockResolvedValue(undefined),
+    }
+    const dark = {
+      listTagged: vi.fn().mockResolvedValue({ etag: '"dark.1"', data: [darkGrant] }),
+      revoke: vi.fn(),
+    }
+    const root = document.createElement('div')
+    const containers = ['light', 'dark'].map((theme) => {
+      const container = document.createElement('section')
+      container.setAttribute('data-vaulter-theme', theme)
+      root.append(container)
+      return container
+    })
+    document.body.append(root)
+    const hosts = [light, dark].map((grants, index) => mount(VaulterGrantsPanel, {
+      attachTo: containers[index], props: { nodeId: '13' }, ...withClient({ grants }),
+    }))
+    try {
+      await flushAll()
+      await hosts[0].get('.vaulter-grants-panel__revoke').trigger('click')
+      await flushAll()
+      expect(light.revoke).toHaveBeenCalledWith('13', 'light', { etag: '"light.1"' })
+      expect(hosts[0].find('.vaulter-grants-panel__item').exists()).toBe(false)
+      expect(hosts[1].find('.vaulter-grants-panel__item').exists()).toBe(true)
+      expect(dark.revoke).not.toHaveBeenCalled()
+      expect(dark.listTagged).toHaveBeenCalledTimes(1)
+    } finally {
+      hosts.forEach((host) => host.unmount())
+      root.remove()
+    }
+  })
+
   it('lets the host resolve the subject before it is granted', async () => {
     const create = vi.fn().mockResolvedValue(grant({ id: 'g3' }))
     const resolveSubject = vi.fn().mockResolvedValue({ type: 'team', id: 7 })

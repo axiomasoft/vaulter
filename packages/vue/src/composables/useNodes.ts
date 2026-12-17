@@ -59,6 +59,14 @@ export function useNodes(
   driveId: DriveId,
   parentRef?: MaybeRefOrGetter<NodeId | null>,
 ): UseNodesReturn {
+  return useDriveNodes(driveId, parentRef)
+}
+
+export function useDriveNodes(
+  driveId: DriveId,
+  parentRef: MaybeRefOrGetter<NodeId | null> | undefined,
+  onUnavailable?: (id: NodeId) => void,
+): UseNodesReturn {
   const client = useVaulterClient()
   const nodes = shallowRef<Node[]>([])
   const parentId = ref<NodeId | null>(toValue(parentRef) ?? null)
@@ -195,6 +203,7 @@ export function useNodes(
           // error keeps the row: the file was not deleted and was not reloaded.
           if (readError instanceof VaulterApiError && (readError.status === 404 || readError.status === 403)) {
             drop(node.id)
+            onUnavailable?.(node.id)
             reloaded = true
           } else {
             error.value = readError
