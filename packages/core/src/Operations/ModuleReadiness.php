@@ -78,7 +78,7 @@ final class ModuleReadiness
         $placeholders = implode(', ', array_fill(0, count($names), '?'));
         $sql = match ($connection->getDriverName()) {
             'sqlite' => "select name from sqlite_master where type = 'table' and name in ({$placeholders})",
-            'pgsql' => "select table_name as name from information_schema.tables where table_schema = any (current_schemas(false)) and table_name in ({$placeholders})",
+            'pgsql' => "select c.relname as name from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = any (pg_catalog.current_schemas(false)) and pg_catalog.pg_table_is_visible(c.oid) and c.relkind in ('r', 'p') and c.relname in ({$placeholders})",
             default => "select table_name as name from information_schema.tables where table_schema = database() and table_name in ({$placeholders})",
         };
 
