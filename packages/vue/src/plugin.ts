@@ -1,4 +1,4 @@
-import type { App, InjectionKey } from 'vue'
+import { inject, type App, type InjectionKey } from 'vue'
 import { createVaulterClient, type VaulterClient, type VaulterClientOptions } from './api/client'
 import { VaulterCollaborationKey, type CollaborationAdapter } from './collaboration-adapter'
 import { vaulterClientKey } from './composables/useVaulterClient'
@@ -22,11 +22,31 @@ import VaulterViewer from './viewers/VaulterViewer.vue'
 
 export const vaulterHostKey: InjectionKey<HostAdapter> = Symbol('vaulter-host')
 
+export interface VaulterHostContext {
+  instanceId: string
+  theme: string
+  locale: string
+  abilities: readonly string[]
+}
+
+export const vaulterHostContextKey: InjectionKey<VaulterHostContext> = Symbol('vaulter-host-context')
+
+/** Read the per-app host context (theme, locale, abilities, instanceId). */
+export function useVaulterHostContext(): VaulterHostContext | null {
+  return inject(vaulterHostContextKey, null)
+}
+
 export interface VaulterPluginOptions extends VaulterClientOptions {
   /** Provide a pre-built client instead of constructing one from the options. */
   client?: VaulterClient
   /** Optional host adapter for migrated port operations. Legacy client continues to work without it. */
   host?: HostAdapter
+  /** Optional per-app host instance identifier. */
+  instanceId?: string
+  /** Optional per-app theme identifier. */
+  theme?: string
+  /** Optional per-app effective abilities list. */
+  abilities?: string[]
   /**
    * Viewers by `presentation.viewer.key`, merged over the built-in ones: a host adds its own
    * (`'acme/diagram': () => import('./DiagramViewer.vue')`) or replaces any built-in key.
@@ -60,6 +80,12 @@ export const VaulterPlugin = {
     // One registry per app: viewers registered on one application never leak into another.
     app.provide(viewerRegistryKey, createViewerRegistry({ ...builtinViewers(), ...options.viewers }))
     app.provide(vaulterI18nKey, createVaulterI18n(options.i18n))
+    app.provide(vaulterHostContextKey, {
+      instanceId: options.instanceId ?? 'default',
+      theme: options.theme ?? 'light',
+      locale: options.i18n?.locale ?? 'en',
+      abilities: Object.freeze([...(options.abilities ?? [])]),
+    })
     if (options.collaboration) {
       app.provide(VaulterCollaborationKey, options.collaboration)
     }

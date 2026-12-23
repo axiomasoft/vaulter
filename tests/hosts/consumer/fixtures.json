@@ -1,0 +1,52 @@
+{
+  "schema": "vaulter.host.contract/v1",
+  "profile": "minimal",
+  "forbiddenModules": [
+    "flexcrm",
+    "ai",
+    "collaboration",
+    "tauri",
+    "@tauri-apps"
+  ],
+  "allowedDifferences": [
+    "transport",
+    "traceId",
+    "timestamp",
+    "capabilities"
+  ],
+  "vectors": [
+    {
+      "id": "open-readonly",
+      "description": "Open a document in viewer-only mode",
+      "capabilities": ["documents.read"],
+      "commands": [
+        { "type": "document.load", "nodeId": "doc-1" },
+        { "type": "viewer.mount", "viewerKey": "vaulter/download" }
+      ],
+      "expectedEvents": ["document.loaded", "viewer.mounted"],
+      "expectedSideEffects": { "reads": 1, "writes": 0, "deletes": 0 }
+    },
+    {
+      "id": "deny-write-without-ability",
+      "description": "Command presence does not grant write permission",
+      "capabilities": ["documents.read"],
+      "commands": [
+        { "type": "document.load", "nodeId": "doc-2" },
+        { "type": "document.update", "nodeId": "doc-2", "body": { "text": "blocked" } }
+      ],
+      "expectedEvents": ["document.loaded", "command.denied"],
+      "expectedSideEffects": { "reads": 1, "writes": 0, "deletes": 0 }
+    },
+    {
+      "id": "write-with-ability",
+      "description": "Authorized writer persists a single update with ETag",
+      "capabilities": ["documents.read", "documents.write"],
+      "commands": [
+        { "type": "document.load", "nodeId": "doc-3" },
+        { "type": "document.update", "nodeId": "doc-3", "body": { "text": "saved" }, "ifMatch": "\"v1\"" }
+      ],
+      "expectedEvents": ["document.loaded", "document.saved"],
+      "expectedSideEffects": { "reads": 1, "writes": 1, "deletes": 0 }
+    }
+  ]
+}

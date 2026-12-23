@@ -611,3 +611,6 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
     },
   }
 }
+
+export * from './manifest'
+export * from './compose'
