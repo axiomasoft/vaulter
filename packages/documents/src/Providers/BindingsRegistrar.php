@@ -31,6 +31,9 @@ use Vaulter\Documents\Contracts\DocumentType;
 use Vaulter\Documents\DocumentsManager;
 use Vaulter\Documents\DocumentsModule;
 use Vaulter\Documents\Export\DocumentExporterRegistry;
+use Vaulter\Documents\Merge\CommitSnapshotMerge;
+use Vaulter\Documents\Merge\ReviewMergeGuard;
+use Vaulter\Documents\Merge\ThreeWayDocument;
 use Vaulter\Documents\Models\Documents\Document;
 use Vaulter\Documents\Models\Documents\DocumentPayload;
 use Vaulter\Documents\Models\Documents\DocumentSyncState;
@@ -82,6 +85,11 @@ final class BindingsRegistrar implements ModuleBindings
         $app->bind(DocumentOperations::class);
         $app->bind(CommentOperations::class);
         $app->bind(AtomicDocumentMutation::class, RunAtomicDocumentMutation::class);
+        $app->bind(ThreeWayDocument::class);
+        $app->bind(CommitSnapshotMerge::class, static fn (Container $app): CommitSnapshotMerge => new CommitSnapshotMerge(
+            $app->make(ThreeWayDocument::class),
+            $app->bound(ReviewMergeGuard::class) ? $app->make(ReviewMergeGuard::class) : null,
+        ));
         $app->alias(DocumentsManager::class, 'vaulter.documents');
         $app->scoped(CollaborativeState::class, DatabaseCollaborativeState::class);
 

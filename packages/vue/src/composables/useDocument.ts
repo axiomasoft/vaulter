@@ -53,6 +53,10 @@ export interface UseDocumentReturn {
   save: () => Promise<DocumentContent>
   /** Wait for queued saves, retry on new edits up to `maxRetries`, and keep tab open on conflict/dirty/error. */
   saveAndClose: (options?: { maxRetries?: number }) => Promise<SaveAndCloseResult>
+  /** Monotonically increasing counter incremented on every local edit. */
+  editVersion: Ref<number>
+  /** Capture an immutable snapshot of B, L, R and the current editVersion for a merge attempt. */
+  captureMergeAttempt: () => { base: DocumentContent | null; local: DocumentBody | null; remote: DocumentContent | null; editVersion: number }
   exportAs: (format: string, options?: { revision?: string }) => Promise<DocumentExport>
 }
 
@@ -352,6 +356,15 @@ export function useDocumentSession(
     return client.documents.export(toValue(nodeId), format, exportOptions)
   }
 
+  function captureMergeAttempt(): { base: DocumentContent | null; local: DocumentBody | null; remote: DocumentContent | null; editVersion: number } {
+    return {
+      base: base.value,
+      local: content.value,
+      remote: head.value,
+      editVersion: editVersion.value,
+    }
+  }
+
   return {
     content,
     base,
@@ -363,11 +376,13 @@ export function useDocumentSession(
     lastSavedAt,
     saveState,
     conflict,
+    editVersion,
     load,
     setContent,
     flush,
     save,
     saveAndClose,
+    captureMergeAttempt,
     exportAs,
   }
 }
