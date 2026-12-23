@@ -52,14 +52,19 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
   const guard = createListGuard()
   const cache = new Map<string, DocumentRevisionWithContent>()
 
+  let epoch = 0
   function clearCache(): void {
+    epoch++
     cache.clear()
   }
 
   async function findListed(id: string): Promise<DocumentRevision | null> {
+    const visited = new Set<string>()
     let found = revisions.value.find(row => row.id === id)
     while (!found && cursor.value?.next_cursor) {
       const before = cursor.value.next_cursor
+      if (visited.has(before)) throw new Error('Repeated revision cursor')
+      visited.add(before)
       await loadMore()
       found = revisions.value.find(row => row.id === id)
       if (cursor.value?.next_cursor === before) break
@@ -68,6 +73,7 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
   }
 
   async function read(row: DocumentRevision, expectedType: string): Promise<DocumentRevisionWithContent> {
+    const ticket = epoch
     const key = `${nodeId}:${row.id}:${row.content_hash}`
     const cached = cache.get(key)
     if (cached) return cached
@@ -78,7 +84,8 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
       if (isAccessDenied(caught)) clearCache()
       throw caught
     }
-    if (result.id !== row.id || result.content_hash !== row.content_hash || result.type !== expectedType)
+    if (ticket !== epoch) throw new Error('Revision access changed')
+    if (result.number !== row.number || result.collab_epoch !== row.collab_epoch || result.id !== row.id || result.content_hash !== row.content_hash || result.type !== expectedType)
       throw new Error('Unexpected revision')
     if (cache.size >= MAX_CACHE_ENTRIES) {
       const firstKey = cache.keys().next().value
@@ -95,6 +102,7 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
     try {
       const page = await client.documents.revisions(nodeId)
       if (guard.isCurrent(token)) {
+        clearCache()
         revisions.value = page.data
         cursor.value = page.meta
       }
@@ -110,7 +118,12 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
     }
   }
 
-  async function loadMore(): Promise<DocumentRevision[]> {
+  let pendingPage: Promise<DocumentRevision[]> | undefined
+  function loadMore(): Promise<DocumentRevision[]> {
+    return pendingPage ??= fetchMore().finally(() => { pendingPage = undefined })
+  }
+
+  async function fetchMore(): Promise<DocumentRevision[]> {
     const next = cursor.value?.next_cursor
     const token = next == null ? null : guard.beginMore()
     if (next == null || token === null) {
@@ -137,6 +150,7 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
   }
 
   async function comparePair(fromRevisionId: string | null, toRevisionId: string): Promise<RevisionPairResult> {
+    const ticket = epoch
     const toMeta = await findListed(toRevisionId)
     if (!toMeta || toMeta.type !== 'vaulter/rich-text') throw new TypeError('Expected a listed rich text revision')
     let fromMeta: DocumentRevision | null = null
@@ -148,13 +162,14 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
         fromMeta = null
       }
     }
+    if (ticket !== epoch) throw new Error('Revision access changed')
     const to = await read(toMeta, toMeta.type)
     let from: DocumentRevisionWithContent | null = null
     if (fromMeta) {
       try {
         from = await read(fromMeta, toMeta.type)
       } catch (caught) {
-        if ((caught as { status?: number })?.status === 401) throw caught
+        if (!isAccessDenied(caught) || (caught as { status?: number })?.status === 401) throw caught
         baseUnavailable = true
         fromMeta = null
       }

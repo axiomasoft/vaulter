@@ -139,3 +139,17 @@ it('cancels the hover timeout and keeps the selected range on transfer', async (
   expect(dock.expanded.value).toBe(false)
   scope.stop()
 })
+
+it('fences late snapshots after the consumer clears access', async () => {
+  const { useRevisions } = await import('../src/composables/useRevisions')
+  const row = rev('r', 1, '2026-12-23')
+  const history = useRevisions('node', { documents: {
+    revisions: async () => ({ data: [row], meta: {} }),
+    revision: async () => {
+      history.clearCache()
+      return { ...row, content: doc('private') }
+    },
+  } } as unknown as import('../src/api/client').VaulterClient)
+  await history.list()
+  await expect(history.comparePair(null, 'r')).rejects.toThrow()
+})
