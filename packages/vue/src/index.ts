@@ -55,11 +55,20 @@ export type { UseCommentsReturn } from './composables/useComments'
 export { useDocument } from './composables/useDocument'
 export type { DocumentLoadOptions, DocumentSaveState, SaveAndCloseResult, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
 export { compareDocumentRevisions } from './revisionChanges'
-export type { RevisionChange } from './revisionChanges'
+export type {
+  HistoryEditEvidence,
+  HistoryEditItem,
+  HistoryEditRange,
+  HistoryLastSeenState,
+  HistoryReviewPinMeta,
+  HistoryTargetRef,
+  HistoryTargetResolution,
+  RevisionChange,
+} from './revisionChanges'
 export { useDocumentPanels, useDocumentDock } from './composables/useDocumentPanels'
 export type { DocumentPanels, DocumentDock } from './composables/useDocumentPanels'
 export { useRevisions } from './composables/useRevisions'
-export type { UseRevisionsReturn } from './composables/useRevisions'
+export type { RevisionPairResult, UseRevisionsReturn } from './composables/useRevisions'
 export { buildReusableHints, useConflictResolution } from './composables/useConflictResolution'
 export type {
   ConflictChoice,

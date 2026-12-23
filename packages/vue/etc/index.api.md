@@ -1115,6 +1115,100 @@ export interface GrantSubject {
     type: string;
 }
 
+// @public (undocumented)
+export interface HistoryEditEvidence {
+    // (undocumented)
+    epochChanged?: boolean;
+    // (undocumented)
+    items: HistoryEditItem[];
+    // (undocumented)
+    missingRevisions?: boolean;
+    // (undocumented)
+    truncated: boolean;
+}
+
+// @public (undocumented)
+export interface HistoryEditItem {
+    // (undocumented)
+    actor: string;
+    // (undocumented)
+    ai_assisted?: boolean;
+    // (undocumented)
+    at: string;
+    // (undocumented)
+    ranges: HistoryEditRange[];
+    // (undocumented)
+    revision_id?: string;
+    // (undocumented)
+    truncated: boolean;
+}
+
+// @public (undocumented)
+export interface HistoryEditRange {
+    // (undocumented)
+    block_id?: string;
+    // (undocumented)
+    format: number;
+    // (undocumented)
+    insert: number;
+    // (undocumented)
+    offset: number;
+    // (undocumented)
+    path: number[];
+    // (undocumented)
+    remove: number;
+    // (undocumented)
+    unit: 'text' | 'node';
+}
+
+// @public (undocumented)
+export interface HistoryLastSeenState {
+    // (undocumented)
+    number: number | null;
+    // (undocumented)
+    revisionId: string | null;
+    // (undocumented)
+    seenAt?: string | null;
+}
+
+// @public (undocumented)
+export interface HistoryReviewPinMeta {
+    // (undocumented)
+    number?: number;
+    // (undocumented)
+    pinnedAt?: string;
+    // (undocumented)
+    pinnedBy?: string | null;
+    // (undocumented)
+    reason?: string | null;
+    // (undocumented)
+    revisionId: string;
+}
+
+// @public (undocumented)
+export interface HistoryTargetRef {
+    // (undocumented)
+    blockId?: string | null;
+    // (undocumented)
+    changeKey?: string | null;
+    // (undocumented)
+    fallbackQuote?: string | null;
+    // (undocumented)
+    revisionId?: string | null;
+}
+
+// @public (undocumented)
+export interface HistoryTargetResolution {
+    // (undocumented)
+    blockId?: string | null;
+    // (undocumented)
+    changeKey?: string | null;
+    // (undocumented)
+    reason?: string;
+    // (undocumented)
+    status: 'opened' | 'pending_checkpoint' | 'unavailable';
+}
+
 // @public
 export function humanByteSize(bytes: number | null | undefined, fractionDigits?: number): string;
 
@@ -5504,7 +5598,25 @@ export interface RevisionChange {
     before: string;
     block: number;
     // (undocumented)
+    blockId?: string | null;
+    // (undocumented)
     kind: 'text' | 'structure';
+}
+
+// @public (undocumented)
+export interface RevisionPairResult {
+    // (undocumented)
+    baseUnavailable: boolean;
+    // (undocumented)
+    changes: RevisionChange[];
+    // (undocumented)
+    from: DocumentRevisionWithContent | null;
+    // (undocumented)
+    fromMeta: DocumentRevision | null;
+    // (undocumented)
+    to: DocumentRevisionWithContent;
+    // (undocumented)
+    toMeta: DocumentRevision;
 }
 
 // @public (undocumented)
@@ -5805,6 +5917,9 @@ export interface UseRevisionsReturn {
         previous: DocumentRevision | null;
         changes: RevisionChange[];
     }>;
+    // (undocumented)
+    clearCache: () => void;
+    comparePair: (fromRevisionId: string | null, toRevisionId: string) => Promise<RevisionPairResult>;
     // (undocumented)
     cursor: ShallowRef<PageMeta | null>;
     // (undocumented)
