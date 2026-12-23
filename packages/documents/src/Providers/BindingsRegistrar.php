@@ -89,6 +89,7 @@ final class BindingsRegistrar implements ModuleBindings
         $app->bind(CommitSnapshotMerge::class, static fn (Container $app): CommitSnapshotMerge => new CommitSnapshotMerge(
             $app->make(ThreeWayDocument::class),
             $app->bound(ReviewMergeGuard::class) ? $app->make(ReviewMergeGuard::class) : null,
+            $app->bound(AtomicDocumentMutation::class) ? $app->make(AtomicDocumentMutation::class) : null,
         ));
         $app->alias(DocumentsManager::class, 'vaulter.documents');
         $app->scoped(CollaborativeState::class, DatabaseCollaborativeState::class);

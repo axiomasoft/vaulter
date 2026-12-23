@@ -356,11 +356,22 @@ export function useDocumentSession(
     return client.documents.export(toValue(nodeId), format, exportOptions)
   }
 
+  function cloneSnapshot<T>(value: T): T {
+    if (value === null || typeof value !== 'object') {
+      return value
+    }
+    try {
+      return structuredClone(value)
+    } catch {
+      return JSON.parse(JSON.stringify(value)) as T
+    }
+  }
+
   function captureMergeAttempt(): { base: DocumentContent | null; local: DocumentBody | null; remote: DocumentContent | null; editVersion: number } {
     return {
-      base: base.value,
-      local: content.value,
-      remote: head.value,
+      base: cloneSnapshot(base.value),
+      local: cloneSnapshot(content.value),
+      remote: cloneSnapshot(head.value),
       editVersion: editVersion.value,
     }
   }

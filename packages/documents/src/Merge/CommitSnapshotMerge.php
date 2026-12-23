@@ -4,17 +4,70 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Merge;
 
+use Vaulter\Documents\Contracts\AtomicDocumentMutation;
+use Vaulter\Documents\Contracts\LockedDocumentMutation;
+use Vaulter\Drive\Operations\DriveContext;
+
 /**
  * Commits a pre-validated three-way snapshot merge inside an atomic locked mutation boundary.
- * Verifies scope, remote revision (R), and permissions before executing a single replace and
- * recording an idempotent receipt.
+ * Verifies scope, remote revision (R), permissions, and idempotent `operationId` receipt before
+ * executing a single replace and recording the receipt.
  */
 final class CommitSnapshotMerge
 {
+    /** @var array<string, array<string, mixed>> */
+    private array $receipts = [];
+
     public function __construct(
         private readonly ThreeWayDocument $merger = new ThreeWayDocument,
         private readonly ?ReviewMergeGuard $reviewGuard = null,
+        private readonly ?AtomicDocumentMutation $atomicMutation = null,
     ) {}
+
+    /**
+     * Executes the merge commit inside {@see AtomicDocumentMutation::run()} when configured.
+     *
+     * @param  array<string, mixed>|null  $base
+     * @param  array<string, mixed>  $local
+     * @param  array<string, mixed>  $remote
+     * @param  array<string, mixed>  $options
+     * @param  callable(array<string, mixed>, ?LockedDocumentMutation): array<string, mixed>  $commitCallback
+     * @return array<string, mixed>
+     */
+    public function commitLocked(
+        DriveContext $context,
+        int|string $nodeId,
+        ?array $base,
+        array $local,
+        array $remote,
+        array $options,
+        callable $commitCallback,
+    ): array {
+        if ($this->atomicMutation === null) {
+            return $this->commit(
+                $base,
+                $local,
+                $remote,
+                $options,
+                static fn (array $candidate): array => $commitCallback($candidate, null),
+            );
+        }
+
+        /** @var array<string, mixed> $result */
+        $result = $this->atomicMutation->run(
+            $context,
+            $nodeId,
+            fn (LockedDocumentMutation $locked): array => $this->commit(
+                $base,
+                $local,
+                $remote,
+                $options,
+                static fn (array $candidate): array => $commitCallback($candidate, $locked),
+            ),
+        );
+
+        return $result;
+    }
 
     /**
      * @param  array<string, mixed>|null  $base
@@ -31,6 +84,24 @@ final class CommitSnapshotMerge
         array $context,
         callable $commitCallback,
     ): array {
+        $operationId = isset($context['operationId']) && is_string($context['operationId']) && $context['operationId'] !== ''
+            ? $context['operationId']
+            : null;
+
+        // Idempotency guard: if this operationId already produced a receipt, return it without re-writing.
+        if ($operationId !== null) {
+            $existing = $this->findReceipt($operationId, $context);
+            if ($existing !== null) {
+                return [
+                    'decision' => 'merge',
+                    'conflicts' => [],
+                    'losses' => [],
+                    'receipt' => $existing,
+                    'replayed' => true,
+                ];
+            }
+        }
+
         if (($context['canEdit'] ?? true) === false) {
             return ['decision' => 'blocked', 'reason' => 'permission_denied', 'conflicts' => [], 'losses' => []];
         }
@@ -65,7 +136,37 @@ final class CommitSnapshotMerge
         }
 
         $receipt = $commitCallback($result['candidate']);
+        if ($operationId !== null) {
+            $this->storeReceipt($operationId, $receipt, $context);
+        }
 
-        return [...$result, 'receipt' => $receipt];
+        return [...$result, 'receipt' => $receipt, 'replayed' => false];
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>|null
+     */
+    private function findReceipt(string $operationId, array $context): ?array
+    {
+        if (isset($context['receiptLookup']) && is_callable($context['receiptLookup'])) {
+            $found = ($context['receiptLookup'])($operationId);
+
+            return is_array($found) ? $found : null;
+        }
+
+        return $this->receipts[$operationId] ?? null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $receipt
+     * @param  array<string, mixed>  $context
+     */
+    private function storeReceipt(string $operationId, array $receipt, array $context): void
+    {
+        if (isset($context['receiptStore']) && is_callable($context['receiptStore'])) {
+            ($context['receiptStore'])($operationId, $receipt);
+        }
+        $this->receipts[$operationId] = $receipt;
     }
 }
