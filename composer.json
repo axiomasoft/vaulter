@@ -24,6 +24,7 @@
                     "axiomasoft/vaulter-drive": "1.0.x-dev",
                     "axiomasoft/vaulter-filament": "1.0.x-dev",
                     "axiomasoft/vaulter-media": "1.0.x-dev",
+                    "axiomasoft/vaulter-sync": "1.0.x-dev",
                     "axiomasoft/vaulter-webhooks": "1.0.x-dev"
                 }
             }
@@ -71,6 +72,7 @@
         "axiomasoft/packman-testkit": "^0.1",
         "axiomasoft/vaulter-azguard": "@dev",
         "axiomasoft/vaulter-filament": "@dev",
+        "axiomasoft/vaulter-sync": "@dev",
         "axiomasoft/vaulter-webhooks": "@dev",
         "larastan/larastan": "^3.15.0",
         "laravel/pao": "^1.1",
@@ -102,6 +104,7 @@
             "Vaulter\\Media\\Tests\\": "packages/media/tests/",
             "Vaulter\\Drive\\Tests\\": "packages/drive/tests/",
             "Vaulter\\Webhooks\\Tests\\": "packages/webhooks/tests/",
+            "Vaulter\\Sync\\Tests\\": "packages/sync/tests/",
             "Vaulter\\AzGuard\\Tests\\": "packages/azguard/tests/",
             "Vaulter\\Filament\\Tests\\": "packages/filament/tests/"
         }

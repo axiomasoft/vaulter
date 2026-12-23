@@ -266,6 +266,20 @@
                 "drive"
             ]
         },
+        "sync": {
+            "suite": "sync",
+            "src": [
+                "packages/sync/src",
+                "packages/sync/database",
+                "packages/sync/routes"
+            ],
+            "tests": [
+                "packages/sync/tests"
+            ],
+            "uses": [
+                "core"
+            ]
+        },
         "load": {
             "suite": "load",
             "explicit": true,

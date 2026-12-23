@@ -2221,6 +2221,37 @@
         }
       ]
     },
+    "sync": {
+      "kind": "pest",
+      "cwd": "packages/sync",
+      "vendor": "../../vendor/bin/pest",
+      "config": "phpunit.xml",
+      "tests_dir": "packages/sync/tests",
+      "path_base": "package",
+      "default": true,
+      "discovery": [
+        "--list-tests"
+      ],
+      "partitions": [
+        {
+          "key": "RefreshDatabase+TestCase",
+          "fingerprint": "sync00000001",
+          "lifecycle": "refresh",
+          "database": true,
+          "engines": [
+            "sqlite",
+            "pgsql"
+          ],
+          "skeleton_writer": false,
+          "empty_passes": [
+            "serial"
+          ],
+          "files": [
+            "packages/sync/tests/CommandLedgerTest.php"
+          ]
+        }
+      ]
+    },
     "vue": {
       "kind": "node",
       "cwd": "packages/vue",

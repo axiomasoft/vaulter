@@ -23,6 +23,8 @@ parameters:
         - packages/webhooks/database
         - packages/azguard/src
         - packages/filament/src
+        - packages/sync/src
+        - packages/sync/database
 
     inferPrivatePropertyTypeFromConstructor: true
 

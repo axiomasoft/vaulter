@@ -1,0 +1,29 @@
+{
+    "name": "axiomasoft/vaulter-sync",
+    "description": "Vaulter Sync v1 command ledger and operation status endpoints (SY03).",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5 <8.7",
+        "axiomasoft/vaulter-core": "@dev"
+    },
+    "autoload": {
+        "psr-4": {
+            "Vaulter\\Sync\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Vaulter\\Sync\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Vaulter\\Sync\\SyncServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

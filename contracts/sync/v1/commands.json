@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vaulter Sync v1 Commands Contract",
+  "version": "1.0.0",
+  "window_seconds": 2592000,
+  "endpoints": {
+    "submit": {
+      "method": "POST",
+      "path": "/sync/v1/commands"
+    },
+    "status": {
+      "method": "GET",
+      "path": "/sync/v1/operations/{operationId}"
+    }
+  },
+  "statuses": [
+    "applied",
+    "duplicate",
+    "conflict",
+    "in_progress",
+    "unknown",
+    "rejected"
+  ],
+  "command_key": [
+    "installation",
+    "tenant",
+    "actor",
+    "client_binding",
+    "operation_id"
+  ],
+  "allowed_actions": [
+    "folder.create",
+    "file.commit",
+    "node.rename",
+    "node.move"
+  ],
+  "command_schema": {
+    "type": "object",
+    "required": [
+      "installation",
+      "tenant",
+      "actor",
+      "client_binding",
+      "operation_id",
+      "action",
+      "payload_digest",
+      "payload"
+    ],
+    "properties": {
+      "installation": { "type": "string", "minLength": 1 },
+      "tenant": { "type": "string", "minLength": 1 },
+      "actor": { "type": "string", "minLength": 1 },
+      "client_binding": { "type": "string", "minLength": 1 },
+      "operation_id": { "type": "string", "minLength": 1 },
+      "action": {
+        "type": "string",
+        "enum": ["folder.create", "file.commit", "node.rename", "node.move"]
+      },
+      "base_remote_revision": { "type": ["string", "null"] },
+      "upload_handle": { "type": ["string", "null"] },
+      "payload_digest": { "type": "string", "minLength": 1 },
+      "payload": { "type": "object" }
+    },
+    "additionalProperties": false
+  },
+  "receipt_schema": {
+    "type": "object",
+    "required": [
+      "operation_id",
+      "status",
+      "payload_digest",
+      "recorded_at"
+    ],
+    "properties": {
+      "operation_id": { "type": "string" },
+      "status": {
+        "type": "string",
+        "enum": ["applied", "duplicate", "conflict", "in_progress", "unknown", "rejected"]
+      },
+      "payload_digest": { "type": "string" },
+      "owner_revision": { "type": ["string", "null"] },
+      "error_code": { "type": ["string", "null"] },
+      "recorded_at": { "type": "string", "format": "date-time" },
+      "expires_at": { "type": ["string", "null"], "format": "date-time" }
+    }
+  }
+}
