@@ -190,3 +190,20 @@ it('retains the contracted layer sizes even if both files lost the Hub', functio
     expect($result['ok'])->toBeFalse()
         ->and(implode("\n", $result['errors']))->toMatch('/realtime-office.*8.*7/');
 });
+
+it('B01 validates release/office-next/versions.json structure and profiles', function (): void {
+    $path = dirname(__DIR__, 3).'/release/office-next/versions.json';
+    expect(is_file($path))->toBeTrue();
+    $versions = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+    expect($versions['schema'])->toBe('vaulter.office-next.versions/v1')
+        ->and($versions['database_policy']['office_next'])->toBe('postgresql-only')
+        ->and(array_keys($versions['providers']))->toBe([
+            'vaulter',
+            'vaulter-collaboration',
+            'vaulter-sheets',
+            'vaulter-editor-pro',
+            'vaulter-ai',
+        ])
+        ->and($versions['consumers']['flexcrm']['pin_divergences'])->toHaveCount(2)
+        ->and(array_keys($versions['profiles']))->toBe(['minimal', 'files-full', 'local']);
+});

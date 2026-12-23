@@ -1,0 +1,174 @@
+{
+    "schema": "vaulter.office-next.versions/v1",
+    "generated_at": "2026-12-23",
+    "database_policy": {
+        "office_next": "postgresql-only",
+        "primary_version": "18",
+        "note": "New office-next development, integration tests, and deliveries use PostgreSQL only. Legacy SQLite/MySQL references in public packages require separate compatibility and migration checks before removal."
+    },
+    "runtime_observed": {
+        "php": "8.6.0",
+        "node": "26.13.1"
+    },
+    "providers": {
+        "vaulter": {
+            "role": "provider",
+            "contract_owner": "vaulter",
+            "branch": "feat/c03-05-vue-drive-i18n",
+            "head_sha": "20fa931b2ac87186233e34a5867f6b67c40ddcd0",
+            "dirty": true,
+            "dirty_note": "untracked plan/ directory in main checkout; worktree office-next/B01 is clean",
+            "public_version": "1.0.x-dev (dev-main alias)",
+            "published_artifact": "unverified (local branch differs from published release)",
+            "min_php": ">=8.4 <8.7",
+            "min_node": ">=22",
+            "min_pg": "18",
+            "release_manifest": "release/packages.json",
+            "packages_count": 9
+        },
+        "vaulter-collaboration": {
+            "role": "provider",
+            "contract_owner": "vaulter-collaboration",
+            "branch": "main",
+            "head_sha": "979c842b43953aa7e1d8e5839bb7fd24c3fda907",
+            "dirty": false,
+            "public_version": "1.0.x-dev (private)",
+            "published_artifact": "pinned in flexcrm private-packages.json as 9e6a8f13c6ab0531421671b00c4010f94348740a (branch crm-func/F1.8)",
+            "min_php": ">=8.4 <8.7",
+            "min_node": ">=22",
+            "min_pg": "18",
+            "release_manifest": "release/packages.json",
+            "packages_count": 3
+        },
+        "vaulter-sheets": {
+            "role": "provider",
+            "contract_owner": "vaulter-sheets",
+            "branch": "main",
+            "head_sha": "2b840a3aff0cf947f492edb22a69717a910d3464",
+            "dirty": false,
+            "public_version": "1.0.x-dev (private)",
+            "published_artifact": "matches flexcrm private-packages.json commit",
+            "min_php": ">=8.4 <8.7",
+            "min_node": ">=22",
+            "min_pg": "18",
+            "release_manifest": "release/packages.json",
+            "packages_count": 7
+        },
+        "vaulter-editor-pro": {
+            "role": "provider",
+            "contract_owner": "vaulter-editor-pro",
+            "branch": "feat/ui-70-comment-layout",
+            "head_sha": "48c6b9ebd85a18ee1085237f028315c9a838cb66",
+            "dirty": false,
+            "public_version": "1.0.x-dev (private)",
+            "published_artifact": "unverified (local branch feat/ui-70-comment-layout matches flexcrm pin)",
+            "min_php": ">=8.4 <8.7",
+            "min_node": ">=22",
+            "min_pg": "18",
+            "release_manifest": "release/packages.json",
+            "packages_count": 4
+        },
+        "vaulter-ai": {
+            "role": "provider",
+            "contract_owner": "vaulter-ai",
+            "branch": "main",
+            "head_sha": "bceffbb8fcc2ef8c401d5921bbf55ed571203a25",
+            "dirty": false,
+            "public_version": "1.0.x-dev (private)",
+            "published_artifact": "pinned in flexcrm private-packages.json as 1b679159428f6e5cda6d62213d41aa08aecb9eb8",
+            "min_php": ">=8.4 <8.7",
+            "min_node": ">=22",
+            "min_pg": "18",
+            "release_manifest": "release/packages.json",
+            "packages_count": 9
+        }
+    },
+    "consumers": {
+        "flexcrm": {
+            "role": "consumer",
+            "contract_owner": "flexcrm",
+            "branch": "main",
+            "head_sha": "59c0e5facebb82ff1694bcd6adc86b8803ffa150",
+            "dirty": true,
+            "dirty_note": "M backlog/ROUTING.md",
+            "min_php": "^8.6",
+            "min_laravel": "^13.44",
+            "min_node": ">=22.18.0",
+            "min_pg": "18",
+            "private_packages_manifest": "architecture/manifests/private-packages.json",
+            "composer_manifest": "apps/files/composer.json",
+            "frontend_manifest": "frontend/package.json",
+            "pin_divergences": [
+                {
+                    "repository": "vaulter-collaboration",
+                    "local_head_sha": "979c842b43953aa7e1d8e5839bb7fd24c3fda907",
+                    "local_branch": "main",
+                    "flexcrm_pin_sha": "9e6a8f13c6ab0531421671b00c4010f94348740a",
+                    "flexcrm_pin_branch": "crm-func/F1.8",
+                    "source": "architecture/manifests/private-packages.json"
+                },
+                {
+                    "repository": "vaulter-ai",
+                    "local_head_sha": "bceffbb8fcc2ef8c401d5921bbf55ed571203a25",
+                    "local_branch": "main",
+                    "flexcrm_pin_sha": "1b679159428f6e5cda6d62213d41aa08aecb9eb8",
+                    "flexcrm_pin_branch": "main",
+                    "source": "architecture/manifests/private-packages.json"
+                }
+            ],
+            "local_tarballs": {
+                "directory": "frontend/local-packages/vaulter",
+                "files": [
+                    {
+                        "name": "@vaulter/ai-vue",
+                        "file": "vaulter-ai-vue-1.0.0.tgz",
+                        "size_bytes": 76107
+                    },
+                    {
+                        "name": "@vaulter/editor-pro-docx",
+                        "file": "vaulter-editor-pro-docx-1.0.0.tgz",
+                        "size_bytes": 116507
+                    },
+                    {
+                        "name": "@vaulter/editor-pro-vue",
+                        "file": "vaulter-editor-pro-vue-1.0.0.tgz",
+                        "size_bytes": 122445
+                    },
+                    {
+                        "name": "@vaulter/vue",
+                        "file": "vaulter-vue-1.0.0.tgz",
+                        "size_bytes": 113169
+                    },
+                    {
+                        "name": "@vaulter/vue-collaboration",
+                        "file": "vaulter-vue-collaboration-0.0.0.tgz",
+                        "size_bytes": 39535
+                    }
+                ]
+            }
+        }
+    },
+    "profiles": {
+        "minimal": {
+            "description": "Core documents only (no collaboration hub, sheets, editor-pro, or AI)",
+            "office_profile": "core-documents",
+            "database": "postgresql",
+            "drivers": ["local", "s3"],
+            "health_routes": ["/up"]
+        },
+        "files-full": {
+            "description": "Full FlexCRM Files cell profile with collaboration, sheets, editor-pro, and AI",
+            "office_profile": "full-ai-office",
+            "database": "postgresql",
+            "drivers": ["local", "s3"],
+            "health_routes": ["/up"]
+        },
+        "local": {
+            "description": "Headless/local contract profile without browser runtime",
+            "office_profile": "core-documents",
+            "database": "postgresql",
+            "drivers": ["local"],
+            "health_routes": ["/up"]
+        }
+    }
+}

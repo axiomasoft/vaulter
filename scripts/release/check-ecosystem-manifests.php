@@ -146,6 +146,28 @@ if ($checkOffice) {
         $executor = null;
     }
     $office = officeProfiles($workspaceRoot, $catalog, $executor, $errors);
+
+    $versionsPath = $workspaceRoot.'/vaulter/release/office-next/versions.json';
+    if (is_file($versionsPath)) {
+        $versions = officeReadJson($versionsPath, 'office-next versions', $errors);
+        if (($versions['schema'] ?? null) !== 'vaulter.office-next.versions/v1') {
+            $errors[] = "office-next: invalid schema in {$versionsPath}";
+        }
+        foreach ($defaultRepos as $provider) {
+            if (!is_array($versions['providers'][$provider] ?? null)) {
+                $errors[] = "office-next: missing provider {$provider} in {$versionsPath}";
+            }
+        }
+        if (!is_array($versions['consumers']['flexcrm'] ?? null)) {
+            $errors[] = "office-next: missing consumer flexcrm in {$versionsPath}";
+        }
+        foreach (['minimal', 'files-full', 'local'] as $profileId) {
+            if (!is_array($versions['profiles'][$profileId] ?? null)) {
+                $errors[] = "office-next: missing profile {$profileId} in {$versionsPath}";
+            }
+        }
+        $office['office_next_versions'] = $versions['schema'] ?? null;
+    }
 }
 
 if ($jsonMode) {

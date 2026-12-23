@@ -86,6 +86,8 @@ The `tenancy.enabled` flag is what *your* tenant-aware models and migrations sho
 key on. Vaulter reads it only to decide whether to apply the optional column on the
 **legacy DocVault** tables (`Vaulter\Schema\VaulterSchema::tenant()` is conditional);
 the modern Drive tables emit the column unconditionally as explained above.
+For the `office-next` program, PostgreSQL 18 is the only supported database for
+development, integration tests, and deliveries.
 :::
 
 ## How `tenant_id` actually flows

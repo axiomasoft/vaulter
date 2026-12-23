@@ -10,3 +10,9 @@ The first release: install it on an empty database (`php artisan vaulter:install
 to migrate from.
 
 From 1.0 on, each breaking change of a stable surface is listed here under the release that makes it.
+
+### Office-next baseline (`release/office-next/versions.json`)
+
+- **Database target:** The `office-next` program uses **PostgreSQL 18 only** for development, integration checks, and deliveries.
+- **Legacy installations:** Removing legacy SQLite/MySQL support from already-published public packages requires a separate compatibility and data-migration check before upgrading production installations.
+- **Pin alignment:** Compare your consumer lockfiles and `architecture/manifests/private-packages.json` against `release/office-next/versions.json` before switching profiles (`minimal`, `files-full`, `local`). To roll back, restore the previous version set as a whole.

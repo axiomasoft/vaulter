@@ -4,9 +4,11 @@ Files, folders and collaborative documents for any Laravel app — authorized by
 
 ## Requirements
 
-- PHP 8.4, Laravel 13
-- PostgreSQL 18 (primary), MySQL 9.7 LTS, or SQLite for development
-- Node 26 for the `@vaulter/vue` client
+- PHP 8.4+, Laravel 13 (FlexCRM Files cell targets PHP ^8.6 and Laravel ^13.44)
+- PostgreSQL 18 (required for the `office-next` program, integration checks, and deliveries)
+- Node 22+ (Node 26 observed locally) for the `@vaulter/vue` client
+
+> Legacy MySQL/SQLite notes in existing public package tests do not represent `office-next` delivery targets; see [UPGRADE.md](UPGRADE.md) and `release/office-next/versions.json`.
 
 ## Install
 
