@@ -4,14 +4,51 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { runInstalledReports } from './installed.mjs'
+
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const profileIndex = args.indexOf('--profile')
 const profile = profileIndex >= 0 ? args[profileIndex + 1] : 'minimal'
 
-if (profile !== 'minimal') {
+if (profile !== 'minimal' && profile !== 'all-hosts') {
   console.error(`Unsupported profile: ${profile}`)
   process.exit(2)
+}
+
+if (profile === 'all-hosts') {
+  const matrix = JSON.parse(readFileSync(join(here, 'matrix.json'), 'utf8'))
+  const consumers = JSON.parse(readFileSync(join(here, '..', '..', 'release', 'office-next', 'host-consumers.json'), 'utf8'))
+  const reports = runInstalledReports()
+  const byHost = new Map(reports.map((report) => [report.host, report]))
+
+  for (const host of matrix.hosts) {
+    if (!host.required) continue
+    const report = byHost.get(host.id)
+    assert.ok(report, `Missing required host report: ${host.id}`)
+    assert.equal(report.commit, host.commit, `Commit mismatch for host ${host.id}`)
+    assert.equal(report.version, consumers.version, `Version mismatch for host ${host.id}`)
+    assert.equal(report.checksum, consumers.checksum, `Checksum mismatch for host ${host.id}`)
+    assert.equal(report.leakedHandles, 0, `Handle leak for host ${host.id}`)
+    assert.equal(report.tokenRequestsOffline, 0, `Offline token request for host ${host.id}`)
+  }
+
+  const baseline = reports[0]
+  for (const report of reports.slice(1)) {
+    assert.deepEqual(report.events, baseline.events, `Events parity mismatch: ${report.host} vs ${baseline.host}`)
+    assert.deepEqual(report.sideEffects, baseline.sideEffects, `Side effects mismatch: ${report.host} vs ${baseline.host}`)
+  }
+
+  console.log(JSON.stringify({
+    ok: true,
+    profile,
+    version: consumers.version,
+    checksum: consumers.checksum,
+    hosts: reports.map((r) => ({ host: r.host, commit: r.commit, transport: r.transport })),
+    events: baseline.events,
+    sideEffects: baseline.sideEffects,
+  }, null, 2))
+  process.exit(0)
 }
 
 const fixtures = JSON.parse(readFileSync(join(here, 'consumer', 'fixtures.json'), 'utf8'))

@@ -1,0 +1,40 @@
+{
+  "schema": "vaulter.host.matrix/v1",
+  "artifact": {
+    "package": "@vaulter/office-host",
+    "version": "1.0.0-h07",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "hosts": [
+    {
+      "id": "laravel-http",
+      "owner": "vaulter",
+      "transport": "http",
+      "required": true,
+      "commit": "0ba97e41080dd81f4575e3eb46ea1156f244310e"
+    },
+    {
+      "id": "flexcrm-http",
+      "owner": "flexcrm",
+      "transport": "http",
+      "required": true,
+      "commit": "ef9f0e7d55262254b2aac9ce517a9e26e9fc75fc"
+    },
+    {
+      "id": "desktop-ipc",
+      "owner": "vaulter-office",
+      "transport": "ipc",
+      "required": true,
+      "commit": "b84714793aa3a9e4ae022ac285c1ea3be86faf39"
+    }
+  ],
+  "sharedVectors": [
+    "open-readonly",
+    "deny-write-without-ability",
+    "write-with-ability",
+    "cancel-inflight-on-user-switch",
+    "timeout-status-check",
+    "offline-no-token-request",
+    "revoke-hides-action"
+  ]
+}
