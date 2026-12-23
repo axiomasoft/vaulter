@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vaulter.dev/contracts/host/v1/config.schema.json",
+  "title": "Vaulter Host Instance Config v1",
+  "description": "Local per-instance host configuration. Separated from module manifests and forbids executable strings, remote loader URLs, and global tenant overrides.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId"],
+  "properties": {
+    "instanceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "locale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "theme": {
+      "type": "string",
+      "minLength": 1
+    },
+    "abilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "enabledModules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "not": {
+    "anyOf": [
+      { "required": ["script"] },
+      { "required": ["code"] },
+      { "required": ["eval"] },
+      { "required": ["moduleUrl"] },
+      { "required": ["remoteEntry"] },
+      { "required": ["cdnUrl"] },
+      { "required": ["importUrl"] },
+      { "required": ["loaderUrl"] },
+      { "required": ["function"] },
+      { "required": ["html"] },
+      { "required": ["globalTenantConfig"] },
+      { "required": ["deviceOverrides"] }
+    ]
+  }
+}

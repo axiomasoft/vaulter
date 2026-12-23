@@ -40,6 +40,11 @@ const props = withDefaults(
      * newer schema opens read-only and emits `schema-outdated`.
      */
     supportedSchemaVersion?: number
+    /**
+     * Phased import state forwarded to the slot. While not `'complete'`, the editor stays
+     * read-only and no autosave/update is sent to the server.
+     */
+    importState?: 'reading' | 'preview' | 'complete' | 'cancelled' | 'failed'
   }>(),
   {
     readonly: false,
@@ -47,6 +52,7 @@ const props = withDefaults(
     debounceMs: 800,
     collaboration: true,
     supportedSchemaVersion: undefined,
+    importState: 'complete',
   },
 )
 
@@ -102,10 +108,13 @@ function endSession(): void {
 const sessionReadOnly = computed<boolean>(() =>
   collaborative.value && (session.value === null || session.value.readOnly.value))
 
-/** Read-only is forced by the prop, the caller's abilities, a failed session, or a read-only session. */
+const isPreviewReadonly = computed<boolean>(() => props.importState !== 'complete')
+
+/** Read-only is forced by the prop, the caller's abilities, a failed session, a read-only session, or an incomplete import. */
 const isReadonly = computed<boolean>(() =>
   props.readonly
   || opening.value
+  || isPreviewReadonly.value
   || !props.node.abilities.view
   || !props.node.abilities.edit
   || props.node.presentation?.type_available === false
@@ -127,6 +136,7 @@ const {
   setContent,
   flush,
   save: saveRest,
+  saveAndClose,
 } = useDocumentSession(
   () => props.node.id,
   { debounceMs: props.debounceMs },
@@ -366,6 +376,7 @@ defineExpose({
   load: loadAll,
   flush: persist,
   save: saveAll,
+  saveAndClose,
   content,
   base,
   head,
@@ -433,6 +444,7 @@ defineExpose({
       :dirty="dirty"
       :last-saved-at="lastSavedAt"
       :conflict="conflict"
+      :import-state="props.importState"
     >
       <!-- Fallback: no editor was mounted in the slot. -->
       <div class="vaulter-document-node__fallback">

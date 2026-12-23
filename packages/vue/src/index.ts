@@ -15,8 +15,15 @@ export type { ResumableUpload, ResumableUploadOptions } from './api/uploads/shar
 export type { components, operations, paths } from './api/schema'
 
 // Plugin
-export { VaulterPlugin, provideVaulterClient, provideViewerRegistry } from './plugin'
-export type { VaulterPluginOptions } from './plugin'
+export {
+  VaulterPlugin,
+  provideVaulterClient,
+  provideViewerRegistry,
+  useVaulterHostContext,
+  vaulterHostContextKey,
+  vaulterHostKey,
+} from './plugin'
+export type { VaulterHostContext, VaulterPluginOptions } from './plugin'
 export { createVaulterI18n, useVaulterI18n } from './i18n'
 export type { VaulterI18n, VaulterI18nOptions, VaulterMessageKey, VaulterMessages } from './i18n'
 
@@ -46,7 +53,7 @@ export type { UseActivityReturn } from './composables/useActivity'
 export { useComments } from './composables/useComments'
 export type { UseCommentsReturn } from './composables/useComments'
 export { useDocument } from './composables/useDocument'
-export type { DocumentLoadOptions, DocumentSaveState, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
+export type { DocumentLoadOptions, DocumentSaveState, SaveAndCloseResult, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
 export { useRevisions } from './composables/useRevisions'
 export type { UseRevisionsReturn } from './composables/useRevisions'
 
