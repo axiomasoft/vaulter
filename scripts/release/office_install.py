@@ -195,12 +195,14 @@ def qualify(args, work, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
-    parser.add_argument("--archives", type=Path, required=True)
+    parser.add_argument("--archives", type=Path)
     parser.add_argument("--profile", required=True)
-    parser.add_argument("--channel", choices=("source-consumer", "customer-dist"), required=True)
+    parser.add_argument("--channel", choices=("source-consumer", "customer-dist"))
     parser.add_argument("--executor")
     parser.add_argument("--composer-registry")
     args = parser.parse_args()
+    if args.archives is None or args.channel is None:
+        parser.error("--archives and --channel are required to perform a real installation (profile=" + args.profile + ")")
     args.archives, args.root = args.archives.resolve(strict=True), args.root.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix="office-install-")).resolve()
     report = {"profile": args.profile, "channel": args.channel, "ok": False}
