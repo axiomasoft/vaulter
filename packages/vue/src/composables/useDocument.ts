@@ -6,6 +6,10 @@ import type { DocumentBody, DocumentContent, DocumentExport, NodeId } from '../a
 
 export type DocumentSaveState = 'loading' | 'idle' | 'dirty' | 'saving' | 'saved' | 'conflict' | 'error'
 
+export type SaveAndCloseResult =
+  | { ok: true; attempts: number }
+  | { ok: false; reason: 'conflict' | 'dirty' | 'error'; attempts: number; error?: unknown }
+
 export interface UseDocumentOptions {
   /** Autosave debounce window in ms (default 800). */
   debounceMs?: number
@@ -47,6 +51,8 @@ export interface UseDocumentReturn {
   flush: () => Promise<DocumentContent | null>
   /** Save now. Refuses to perform another PUT while a conflict is active. */
   save: () => Promise<DocumentContent>
+  /** Wait for queued saves, retry on new edits up to `maxRetries`, and keep tab open on conflict/dirty/error. */
+  saveAndClose: (options?: { maxRetries?: number }) => Promise<SaveAndCloseResult>
   exportAs: (format: string, options?: { revision?: string }) => Promise<DocumentExport>
 }
 
@@ -304,6 +310,44 @@ export function useDocumentSession(
     }
   }
 
+  async function saveAndClose(closeOptions?: { maxRetries?: number }): Promise<SaveAndCloseResult> {
+    const maxRetries = closeOptions?.maxRetries ?? 3
+    clearTimer()
+    const myGen = generation
+    const knownConflict = conflictGeneration
+    let attempts = 0
+
+    // Wait for any in-flight save/load in the queue first.
+    await enqueue(async () => undefined)
+
+    if (myGen !== generation || !canWrite()) {
+      return { ok: false, reason: 'error', attempts }
+    }
+    if (conflict.value !== null || knownConflict !== conflictGeneration) {
+      return { ok: false, reason: 'conflict', attempts, error: conflict.value ?? undefined }
+    }
+
+    while (dirty.value && attempts < maxRetries) {
+      attempts += 1
+      try {
+        await enqueue(() => persist(myGen, knownConflict))
+      } catch (caught) {
+        if (conflict.value !== null || isStaleError(caught)) {
+          return { ok: false, reason: 'conflict', attempts, error: conflict.value ?? caught }
+        }
+        return { ok: false, reason: 'error', attempts, error: caught }
+      }
+      if (conflict.value !== null) {
+        return { ok: false, reason: 'conflict', attempts, error: conflict.value }
+      }
+    }
+
+    if (dirty.value) {
+      return { ok: false, reason: 'dirty', attempts }
+    }
+    return { ok: true, attempts }
+  }
+
   function exportAs(format: string, exportOptions?: { revision?: string }): Promise<DocumentExport> {
     return client.documents.export(toValue(nodeId), format, exportOptions)
   }
@@ -323,6 +367,7 @@ export function useDocumentSession(
     setContent,
     flush,
     save,
+    saveAndClose,
     exportAs,
   }
 }

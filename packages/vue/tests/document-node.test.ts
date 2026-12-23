@@ -574,4 +574,96 @@ describe('VaulterDocumentNode', () => {
     await flushAll()
     expect(failedWrapper.find('.retry-session').exists()).toBe(true)
   })
+
+  it('DO03: does not call server update when import stops at 64 blocks (preview/cancelled)', async () => {
+    const { client, update } = docClient()
+    const presentation = makePresentation({ key: 'vaulter/tiptap', documentType: 'richtext', handler: null })
+    const wrapper = mount(VaulterDocumentNode, {
+      props: {
+        node: makeDocument({ id: '20', presentation }),
+        debounceMs: 0,
+        importState: 'preview',
+      },
+      slots: {
+        default: `<template #default="{ readonly, importState, setContent, save }">
+          <div class="preview-slot" :data-readonly="readonly" :data-import-state="importState">
+            <button class="edit" @click="setContent({ type: 'doc', partial: true })">edit</button>
+            <button class="save" @click="save()">save</button>
+          </div>
+        </template>`,
+      },
+      ...withClient(client),
+    })
+    await flushAll()
+
+    expect(wrapper.get('.preview-slot').attributes('data-readonly')).toBe('true')
+    expect(wrapper.get('.preview-slot').attributes('data-import-state')).toBe('preview')
+
+    await wrapper.get('.edit').trigger('click')
+    await wrapper.get('.save').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(update).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ importState: 'cancelled' })
+    await flushAll()
+    expect(wrapper.get('.preview-slot').attributes('data-readonly')).toBe('true')
+    expect(wrapper.get('.preview-slot').attributes('data-import-state')).toBe('cancelled')
+
+    await wrapper.get('.edit').trigger('click')
+    await wrapper.get('.save').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('DO03: saveAndClose keeps last typed char visible and tab open on 412 conflict', async () => {
+    let rejectSave!: (err: unknown) => void
+    const update = vi.fn().mockImplementationOnce(
+      () => new Promise((_, reject) => { rejectSave = reject }),
+    )
+    const contentFn = vi.fn()
+      .mockResolvedValueOnce(content({ type: 'doc', text: 'base' }, '"20.0.1"'))
+      .mockResolvedValueOnce(content({ type: 'doc', text: 'server' }, '"20.0.2"'))
+    const client = { documents: { content: contentFn, update } }
+
+    const presentation = makePresentation({ key: 'vaulter/tiptap', documentType: 'richtext', handler: null })
+    const wrapper = mount(VaulterDocumentNode, {
+      props: { node: makeDocument({ id: '20', presentation }), debounceMs: 5000 },
+      slots: {
+        default: `<template #default="{ content, setContent }">
+          <button class="type-a" @click="setContent({ type: 'doc', text: 'a' })">a</button>
+          <button class="type-b" @click="setContent({ type: 'doc', text: 'ab' })">b</button>
+          <output class="draft">{{ content?.text ?? '' }}</output>
+        </template>`,
+      },
+      ...withClient(client),
+    })
+    await flushAll()
+
+    const vm = wrapper.vm as unknown as {
+      save: () => Promise<unknown>
+      saveAndClose: () => Promise<{ ok: boolean; reason?: string; attempts: number }>
+    }
+
+    await wrapper.get('.type-a').trigger('click')
+    const inFlight = vm.save()
+    const closePromise = vm.saveAndClose()
+
+    // Type one more character while save is in flight
+    await wrapper.get('.type-b').trigger('click')
+    await flushAll()
+    expect(wrapper.get('.draft').text()).toBe('ab')
+
+    // Return 412 for the in-flight save
+    rejectSave(new VaulterApiError({ status: 412, code: 'document_state_mismatch', title: 'Conflict' }))
+    await expect(inFlight).rejects.toBeInstanceOf(VaulterApiError)
+
+    const result = await closePromise
+    await flushAll()
+
+    expect(result.ok).toBe(false)
+    expect(result.reason).toBe('conflict')
+    // Last typed character remains visible and no automatic overwrite occurred
+    expect(wrapper.get('.draft').text()).toBe('ab')
+    expect(update).toHaveBeenCalledTimes(1)
+  })
 })
