@@ -30,6 +30,41 @@ export type VaulterMessageKey =
   | 'name.leading_or_trailing_space'
   | 'name.reserved_name'
   | 'name.too_long'
+  | 'name.title'
+  | 'name.label'
+  | 'name.placeholder'
+  | 'name.save'
+  | 'name.create'
+  | 'name.cancel'
+  | 'name.close'
+  | 'breadcrumb.label'
+  | 'breadcrumb.root'
+  | 'breadcrumb.showHidden'
+  | 'list.label'
+  | 'action.rename'
+  | 'action.move'
+  | 'action.copy'
+  | 'action.trash'
+  | 'action.restore'
+  | 'action.purge'
+  | 'action.download'
+  | 'action.share'
+  | 'drive.newFolder'
+  | 'drive.upload'
+  | 'drive.viewMode'
+  | 'drive.viewList'
+  | 'drive.viewGrid'
+  | 'drive.searchPlaceholder'
+  | 'drive.searchLabel'
+  | 'drive.clearSearch'
+  | 'drive.searchResults'
+  | 'drive.noMatches'
+  | 'drive.empty'
+  | 'drive.loadMore'
+  | 'drive.confirmTrash'
+  | 'drive.confirmPurge'
+  | 'drive.conflict'
+  | 'drive.genericError'
 
 export type VaulterMessages = Partial<Record<VaulterMessageKey, string>>
 
@@ -63,6 +98,41 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'name.leading_or_trailing_space': 'The name must not start or end with a space.',
     'name.reserved_name': 'This name is reserved by operating systems (CON, NUL, COM1, desktop.ini, …).',
     'name.too_long': 'The name must be at most 255 characters.',
+    'name.title': 'Name',
+    'name.label': 'Name',
+    'name.placeholder': 'Name',
+    'name.save': 'Save',
+    'name.create': 'Create',
+    'name.cancel': 'Cancel',
+    'name.close': 'Close',
+    'breadcrumb.label': 'Breadcrumb',
+    'breadcrumb.root': 'Drive',
+    'breadcrumb.showHidden': 'Show hidden folders',
+    'list.label': 'Files',
+    'action.rename': 'rename',
+    'action.move': 'move',
+    'action.copy': 'copy',
+    'action.trash': 'trash',
+    'action.restore': 'restore',
+    'action.purge': 'purge',
+    'action.download': 'download',
+    'action.share': 'share',
+    'drive.newFolder': 'New folder',
+    'drive.upload': 'Upload',
+    'drive.viewMode': 'View mode',
+    'drive.viewList': 'List',
+    'drive.viewGrid': 'Grid',
+    'drive.searchPlaceholder': 'Search…',
+    'drive.searchLabel': 'Search files',
+    'drive.clearSearch': 'Clear search',
+    'drive.searchResults': 'Results for “{query}”: {count}',
+    'drive.noMatches': 'No matches.',
+    'drive.empty': 'This folder is empty.',
+    'drive.loadMore': 'Load more',
+    'drive.confirmTrash': 'Move "{name}" to trash?',
+    'drive.confirmPurge': 'Permanently delete "{name}"? This cannot be undone.',
+    'drive.conflict': 'This item was changed by someone else. It has been reloaded — review it and try again.',
+    'drive.genericError': 'Something went wrong.',
   },
   ru: {
     'document.viewing': 'Просмотр документа',
@@ -93,6 +163,41 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'name.leading_or_trailing_space': 'Имя не должно начинаться или заканчиваться пробелом.',
     'name.reserved_name': 'Это имя зарезервировано операционными системами (CON, NUL, COM1, desktop.ini, …).',
     'name.too_long': 'Имя должно быть не длиннее 255 символов.',
+    'name.title': 'Название',
+    'name.label': 'Название',
+    'name.placeholder': 'Название',
+    'name.save': 'Сохранить',
+    'name.create': 'Создать',
+    'name.cancel': 'Отмена',
+    'name.close': 'Закрыть',
+    'breadcrumb.label': 'Путь',
+    'breadcrumb.root': 'Диск',
+    'breadcrumb.showHidden': 'Показать скрытые папки',
+    'list.label': 'Файлы',
+    'action.rename': 'Переименовать',
+    'action.move': 'Переместить',
+    'action.copy': 'Копировать',
+    'action.trash': 'В корзину',
+    'action.restore': 'Восстановить',
+    'action.purge': 'Удалить навсегда',
+    'action.download': 'Скачать',
+    'action.share': 'Поделиться',
+    'drive.newFolder': 'Новая папка',
+    'drive.upload': 'Загрузить',
+    'drive.viewMode': 'Вид списка',
+    'drive.viewList': 'Список',
+    'drive.viewGrid': 'Плитка',
+    'drive.searchPlaceholder': 'Поиск…',
+    'drive.searchLabel': 'Поиск файлов',
+    'drive.clearSearch': 'Сбросить поиск',
+    'drive.searchResults': 'Результаты по запросу «{query}»: {count}',
+    'drive.noMatches': 'Ничего не найдено.',
+    'drive.empty': 'Эта папка пуста.',
+    'drive.loadMore': 'Загрузить ещё',
+    'drive.confirmTrash': 'Переместить «{name}» в корзину?',
+    'drive.confirmPurge': 'Удалить «{name}» навсегда? Это действие нельзя отменить.',
+    'drive.conflict': 'Элемент был изменён другим пользователем. Он перезагружен — проверьте изменения и повторите попытку.',
+    'drive.genericError': 'Что-то пошло не так.',
   },
 }
 

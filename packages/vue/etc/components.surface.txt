@@ -1,4 +1,6 @@
 VaulterBreadcrumb emit (event: "navigate", nodeId: string | null): void
+VaulterBreadcrumb prop compact?: boolean | undefined
+VaulterBreadcrumb prop maxVisible?: number | undefined
 VaulterBreadcrumb prop onNavigate?: ((nodeId: string | null) => any) | undefined
 VaulterBreadcrumb prop path?: { id: string; name: string; }[] | undefined
 VaulterBreadcrumb prop rootLabel?: string | undefined

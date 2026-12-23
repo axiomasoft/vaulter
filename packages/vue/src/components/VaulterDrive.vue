@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useDriveNodes } from '../composables/useNodes'
 import { useVaulterClient } from '../composables/useVaulterClient'
+import { useVaulterI18n } from '../i18n'
 import VaulterBreadcrumb from './VaulterBreadcrumb.vue'
 import VaulterFolderPicker from './VaulterFolderPicker.vue'
 import VaulterNameDialog from './VaulterNameDialog.vue'
@@ -54,6 +55,9 @@ defineSlots<{
     view: 'list' | 'grid'
     setView: (view: 'list' | 'grid') => void
     searchTerm: string
+    setSearchTerm: (value: string) => void
+    runSearch: () => Promise<void>
+    clearSearch: () => void
   }) => unknown
   empty?: () => unknown
   error?: (props: { error: unknown, message: string }) => unknown
@@ -69,6 +73,7 @@ const listSlots = ['preview', 'icon', 'name', 'actions', 'loading'] as const
 type ForwardedSlotProps = VaulterPreviewSlot & Parameters<NonNullable<InstanceType<typeof VaulterNodeList>['$slots']['actions']>>[0]
 
 const client = useVaulterClient()
+const { t } = useVaulterI18n()
 
 const {
   nodes, parentId, cursor, loading, error, conflict,
@@ -158,13 +163,13 @@ async function runMutation(action: () => Promise<unknown>): Promise<void> {
  *  else a neutral fallback (the error covers BOTH a failed listing and a failed mutation). */
 const errorMessage = computed<string>(() => {
   if (conflict.value !== null) {
-    return 'This item was changed by someone else. It has been reloaded — review it and try again.'
+    return t('drive.conflict')
   }
   const caught = error.value
   if (caught instanceof Error && caught.message !== '') {
     return caught.message
   }
-  return 'Something went wrong.'
+  return t('drive.genericError')
 })
 
 /** Refresh the breadcrumb for the current folder (root → here), if not at root. */
@@ -245,7 +250,7 @@ function onOpen(node: Node): void {
 function onNewFolder(): void {
   if (!canCreate.value) return
   // Open the name dialog in "new folder" mode; createFolder runs on `submit`.
-  nameDialog.value = { mode: 'new', title: 'New folder', initialValue: '' }
+  nameDialog.value = { mode: 'new', title: t('drive.newFolder'), initialValue: '' }
   nameDialogOpen.value = true
 }
 
@@ -253,7 +258,7 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
   switch (action) {
     case 'rename': {
       // Open the name dialog prefilled with the current name; rename runs on `submit`.
-      nameDialog.value = { mode: 'rename', node, title: 'Rename', initialValue: node.name }
+      nameDialog.value = { mode: 'rename', node, title: t('action.rename'), initialValue: node.name }
       nameDialogOpen.value = true
       break
     }
@@ -264,7 +269,7 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
       break
     }
     case 'trash': {
-      if (await confirmAction(`Move "${node.name}" to trash?`)) {
+      if (await confirmAction(t('drive.confirmTrash', { name: node.name }))) {
         await runMutation(async () => {
           await trash(node)
           removeFromSelection(node.id)
@@ -277,7 +282,7 @@ async function onAction(action: NodeAction, node: Node): Promise<void> {
       break
     }
     case 'purge': {
-      if (await confirmAction(`Permanently delete "${node.name}"? This cannot be undone.`)) {
+      if (await confirmAction(t('drive.confirmPurge', { name: node.name }))) {
         await runMutation(async () => {
           await purge(node)
           removeFromSelection(node.id)
@@ -342,6 +347,21 @@ async function onNameSubmit(name: string): Promise<void> {
 function onNameDialogClose(): void {
   nameDialogOpen.value = false
   nameDialog.value = null
+}
+
+function clearSearch(): void {
+  searchTerm.value = ''
+  void runSearch()
+}
+
+function setSearchTerm(value: string): void {
+  searchTerm.value = value
+}
+
+function onSearchInputEvent(): void {
+  if (searchTerm.value.trim() === '' && (appliedSearchTerm.value !== '' || searchResults.value !== null)) {
+    void runSearch()
+  }
 }
 
 async function runSearch(): Promise<void> {
@@ -426,7 +446,20 @@ onMounted(() => {
   void refresh().catch(() => undefined)
 })
 
-defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCursor, loadMoreSearch })
+defineExpose({
+  refresh,
+  goTo,
+  nodes,
+  displayNodes,
+  selectedId,
+  view,
+  searchTerm,
+  appliedSearchTerm,
+  runSearch,
+  clearSearch,
+  searchCursor,
+  loadMoreSearch,
+})
 </script>
 
 <template>
@@ -439,8 +472,11 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
         :view="view"
         :set-view="(v: 'list' | 'grid') => (view = v)"
         :search-term="searchTerm"
+        :set-search-term="setSearchTerm"
+        :run-search="runSearch"
+        :clear-search="clearSearch"
       >
-        <button v-if="canCreate" type="button" class="vaulter-drive__new-folder" @click="onNewFolder">New folder</button>
+        <button v-if="canCreate" type="button" class="vaulter-drive__new-folder" @click="onNewFolder">{{ t('drive.newFolder') }}</button>
 
         <VaulterUploader
           v-if="canCreate"
@@ -450,18 +486,18 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
           @uploaded="onUploaded"
         >
           <template #dropzone="{ openPicker }">
-            <button type="button" class="vaulter-drive__upload-label" @click.stop="openPicker">Upload</button>
+            <button type="button" class="vaulter-drive__upload-label" @click.stop="openPicker">{{ t('drive.upload') }}</button>
           </template>
         </VaulterUploader>
 
-        <div class="vaulter-drive__view-toggle" role="group" aria-label="View mode">
+        <div class="vaulter-drive__view-toggle" role="group" :aria-label="t('drive.viewMode')">
           <button
             type="button"
             class="vaulter-drive__view-list"
             :aria-pressed="view === 'list'"
             @click="view = 'list'"
           >
-            List
+            {{ t('drive.viewList') }}
           </button>
           <button
             type="button"
@@ -469,7 +505,7 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
             :aria-pressed="view === 'grid'"
             @click="view = 'grid'"
           >
-            Grid
+            {{ t('drive.viewGrid') }}
           </button>
         </div>
 
@@ -477,9 +513,10 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
           v-model="searchTerm"
           class="vaulter-drive__search"
           type="search"
-          placeholder="Search…"
-          aria-label="Search files"
+          :placeholder="t('drive.searchPlaceholder')"
+          :aria-label="t('drive.searchLabel')"
           @keydown.enter.prevent="runSearch"
+          @search="onSearchInputEvent"
         >
       </slot>
     </div>
@@ -489,6 +526,15 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
       :path="breadcrumb"
       @navigate="goTo"
     />
+
+    <div v-if="searchResults !== null" class="vaulter-drive__search-status" role="status">
+      <span class="vaulter-drive__search-summary">
+        {{ t('drive.searchResults', { query: appliedSearchTerm, count: String(searchResults.length) }) }}
+      </span>
+      <button type="button" class="vaulter-drive__search-clear" @click="clearSearch">
+        {{ t('drive.clearSearch') }}
+      </button>
+    </div>
 
     <p v-if="error" class="vaulter-drive__error" role="alert">
       <slot name="error" :error="error" :message="errorMessage">{{ errorMessage }}</slot>
@@ -515,7 +561,7 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
       </template>
       <template #empty>
         <slot name="empty">
-          <p class="vaulter-drive__empty">{{ searchResults ? 'No matches.' : 'This folder is empty.' }}</p>
+          <p class="vaulter-drive__empty">{{ searchResults ? t('drive.noMatches') : t('drive.empty') }}</p>
         </slot>
       </template>
     </VaulterNodeList>
@@ -526,7 +572,7 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
       class="vaulter-drive__more"
       @click="searchResults !== null ? loadMoreSearch() : loadMore()"
     >
-      Load more
+      {{ t('drive.loadMore') }}
     </button>
 
     <VaulterFolderPicker
@@ -545,8 +591,8 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
       :open="nameDialogOpen"
       :title="nameDialog.title"
       :initial-value="nameDialog.initialValue"
-      :confirm-label="nameDialog.mode === 'rename' ? 'Rename' : 'Create'"
-      placeholder="Name"
+      :confirm-label="nameDialog.mode === 'rename' ? t('action.rename') : t('name.create')"
+      :placeholder="t('name.placeholder')"
       @submit="onNameSubmit"
       @close="onNameDialogClose"
     />
@@ -559,6 +605,23 @@ defineExpose({ refresh, goTo, nodes, displayNodes, selectedId, view, searchCurso
   background-color: var(--vaulter-surface, transparent);
   border-radius: var(--vaulter-radius, 0);
   box-shadow: inset 0 0 0 1px var(--vaulter-border, transparent);
+}
+.vaulter-drive__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.vaulter-drive__search {
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+.vaulter-drive__search-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--vaulter-muted, inherit);
 }
 .vaulter-drive__error { color: var(--vaulter-danger, inherit); }
 .vaulter-drive__empty { color: var(--vaulter-muted, inherit); }

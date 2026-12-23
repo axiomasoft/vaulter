@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useVaulterI18n, type VaulterMessageKey } from '../i18n'
 import { humanByteSize, nodeIconKind, type NodeIconKind } from './drive/nodeDisplay'
 import { useSelection, type VaulterPreviewSlot, type VaulterSelectionChange, type VaulterSelectionProps } from './drive/selection'
 import type { Node, NodeId } from '../api/types'
@@ -45,9 +46,17 @@ const props = withDefaults(
     selectedId: null,
     actions: () => ['rename', 'move', 'trash', 'download', 'share'],
     loading: false,
-    label: 'Files',
+    label: undefined,
   },
 )
+
+const { t } = useVaulterI18n()
+
+const resolvedLabel = computed(() => props.label ?? t('list.label'))
+
+function actionLabel(action: NodeAction): string {
+  return t(`action.${action}` as VaulterMessageKey)
+}
 
 const emit = defineEmits<{
   'select': [node: Node]
@@ -224,17 +233,17 @@ defineExpose({ focusNode })
 <template>
   <div class="vaulter-node-list" :data-view="viewMode">
     <slot v-if="loading" name="loading">
-      <p class="vaulter-node-list__loading" role="status">Loading…</p>
+      <p class="vaulter-node-list__loading" role="status">{{ t('viewer.loading') }}</p>
     </slot>
     <slot v-else-if="isEmpty" name="empty">
-      <p class="vaulter-node-list__empty">This folder is empty.</p>
+      <p class="vaulter-node-list__empty">{{ t('drive.empty') }}</p>
     </slot>
     <ul
       v-else
       ref="list"
       class="vaulter-node-list__items"
       role="listbox"
-      :aria-label="label"
+      :aria-label="resolvedLabel"
       :aria-multiselectable="multiple || undefined"
     >
       <li
@@ -282,10 +291,10 @@ defineExpose({ focusNode })
               type="button"
               class="vaulter-node-list__action"
               :class="`vaulter-node-list__action--${action}`"
-              :aria-label="`${action} ${node.name}`"
+              :aria-label="`${actionLabel(action)} ${node.name}`"
               @click.stop="onAction(action, node.id)"
             >
-              {{ action }}
+              {{ actionLabel(action) }}
             </button>
           </slot>
         </span>

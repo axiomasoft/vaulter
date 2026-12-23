@@ -43,10 +43,10 @@ const props = withDefaults(
   }>(),
   {
     open: false,
-    title: 'Name',
-    label: 'Name',
+    title: undefined,
+    label: undefined,
     initialValue: '',
-    confirmLabel: 'Save',
+    confirmLabel: undefined,
     placeholder: '',
     serverError: undefined,
   },
@@ -63,6 +63,12 @@ const emit = defineEmits<{
 const value = ref<string>(props.initialValue)
 
 const { t } = useVaulterI18n()
+
+const resolvedTitle = computed(() => props.title ?? t('name.title'))
+const resolvedLabel = computed(() => props.label ?? t('name.label'))
+const resolvedConfirmLabel = computed(() => props.confirmLabel ?? t('name.save'))
+const resolvedCancelLabel = computed(() => t('name.cancel'))
+const resolvedCloseLabel = computed(() => t('name.close'))
 
 /** The confirm gate: the trimmed value must be non-empty. */
 function trimmed(): string {
@@ -151,20 +157,20 @@ defineExpose({ value, submit })
     class="vaulter-name-dialog"
     role="dialog"
     aria-modal="true"
-    :aria-label="title"
+    :aria-label="resolvedTitle"
     @keydown="onKeydown"
   >
     <div class="vaulter-name-dialog__backdrop" @click="close" />
 
     <div class="vaulter-name-dialog__panel" role="document">
       <header class="vaulter-name-dialog__header">
-        <slot name="header" :title="title">
-          <span class="vaulter-name-dialog__title">{{ title }}</span>
+        <slot name="header" :title="resolvedTitle">
+          <span class="vaulter-name-dialog__title">{{ resolvedTitle }}</span>
         </slot>
         <button
           type="button"
           class="vaulter-name-dialog__close"
-          aria-label="Close"
+          :aria-label="resolvedCloseLabel"
           @click="close"
         >
           ×
@@ -176,7 +182,7 @@ defineExpose({ value, submit })
         v-model="value"
         class="vaulter-name-dialog__input"
         type="text"
-        :aria-label="label"
+        :aria-label="resolvedLabel"
         :placeholder="placeholder"
         :aria-invalid="validationError() !== null || serverMessage !== null"
         @keydown.enter.prevent="submit"
@@ -205,10 +211,10 @@ defineExpose({ value, submit })
             :disabled="!canSubmit()"
             @click="submit"
           >
-            {{ confirmLabel }}
+            {{ resolvedConfirmLabel }}
           </button>
           <button type="button" class="vaulter-name-dialog__cancel" @click="close">
-            Cancel
+            {{ resolvedCancelLabel }}
           </button>
         </slot>
       </footer>
