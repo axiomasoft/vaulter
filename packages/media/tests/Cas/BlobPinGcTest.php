@@ -156,3 +156,22 @@ it('re-reads the pins under the lock in the sweep of a pending row', function ()
         ->and($pending->fresh()->status)->toBe(BlobStatus::Pending);
     Storage::disk('local')->assertExists($pending->storage_key);
 });
+
+it('checks and preserves derivative intent pins independently of other owners', function (): void {
+    $blob = pinGcBlob('derivative source');
+    $pinStore = app(\Vaulter\Media\Cas\BlobPinStore::class);
+
+    CasTestHelpers::pin($blob, 'derivative:op-1', 'drive.derivative_intent');
+    CasTestHelpers::pin($blob, 'hold:1', 'archive.legal_hold');
+    $blob->fresh()->forceFill(['ref_count' => 0])->save();
+
+    expect($pinStore->hasPin($blob, 'drive.derivative_intent', 'derivative:op-1'))->toBeTrue()
+        ->and($pinStore->hasPin($blob, 'archive.legal_hold', 'hold:1'))->toBeTrue()
+        ->and(app(BlobGarbageCollector::class)->mark(graceHours: 1))->toBe(['tombstoned' => 0, 'skipped' => 1]);
+
+    CasTestHelpers::unpin($blob, 'derivative:op-1', 'drive.derivative_intent');
+
+    expect($pinStore->hasPin($blob, 'drive.derivative_intent', 'derivative:op-1'))->toBeFalse()
+        ->and($pinStore->hasPin($blob, 'archive.legal_hold', 'hold:1'))->toBeTrue()
+        ->and(app(BlobGarbageCollector::class)->mark(graceHours: 1))->toBe(['tombstoned' => 0, 'skipped' => 1]);
+});

@@ -65,6 +65,12 @@ final readonly class ContentAvailabilityGuard implements DownloadGuard
         $this->assertClean($actualRevision);
     }
 
+    /** Re-verify source availability before a derivative worker reads or publishes output. */
+    public function assertDerivativeAllowed(DriveContext $context, Node $node, FileRevision $revision): void
+    {
+        $this->assertAvailable($context, $node, $revision);
+    }
+
     public function assertAvailableForShare(ShareContext $context, Node $node, FileRevision $revision): void
     {
         [$actualNode, $actualRevision, $drive] = $this->selection($node, $revision);
