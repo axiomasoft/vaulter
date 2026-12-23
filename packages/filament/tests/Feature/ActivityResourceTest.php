@@ -115,3 +115,22 @@ it('renders the activity table, filters by verb and opens the details modal', fu
         ->mountTableAction('view', $created['id'])
         ->assertTableActionDataSet(['verb' => DriveEventType::FolderCreated->label(), 'drive_id' => (string) $drive->getKey()]);
 });
+
+it('hides drive B activity metadata from admin A', function (): void {
+    $adminA = DriveBuilder::user(1);
+    $adminB = DriveBuilder::user(2);
+
+    $driveA = DriveBuilder::storage();
+    $driveB = DriveBuilder::storage();
+    DriveBuilder::grant($driveA->rootNode()->firstOrFail(), $adminA);
+    DriveBuilder::grant($driveB->rootNode()->firstOrFail(), $adminB);
+
+    DriveBuilder::folder($driveA, 'Space A Folder');
+    DriveBuilder::folder($driveB, 'Space B Secret');
+
+    $this->actingAs($adminA);
+    $driveIdsForA = array_values(array_unique(array_column(PanelActivity::rows(), 'drive_id')));
+
+    expect($driveIdsForA)->toContain((string) $driveA->getKey())
+        ->and($driveIdsForA)->not->toContain((string) $driveB->getKey());
+});

@@ -38,3 +38,21 @@ it('keeps paginating when the page size arrives as a string from the select', fu
 
     expect($table->instance()->getTableRecords())->toHaveCount(5);
 });
+
+it('hides drive B nodes from admin A', function (): void {
+    app(DataStore::class)->register();
+    $adminA = DriveBuilder::user(1);
+    $adminB = DriveBuilder::user(2);
+    $driveA = DriveBuilder::storage();
+    $driveB = DriveBuilder::storage();
+    $nodeA = DriveBuilder::folder($driveA, 'Visible A');
+    $nodeB = DriveBuilder::folder($driveB, 'Private B');
+
+    DriveBuilder::grant($driveA->rootNode()->firstOrFail(), $adminA);
+    DriveBuilder::grant($driveB->rootNode()->firstOrFail(), $adminB);
+
+    $this->actingAs($adminA);
+    Livewire::test(ListNodes::class)
+        ->assertCanSeeTableRecords([(string) $nodeA->getKey()])
+        ->assertCanNotSeeTableRecords([(string) $nodeB->getKey()]);
+});

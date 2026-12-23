@@ -92,6 +92,9 @@ final class ActivityResource extends Resource
             ->filters([
                 SelectFilter::make('verb')
                     ->options(self::verbOptions()),
+                SelectFilter::make('drive_id')
+                    ->label('Storage')
+                    ->options(self::driveOptions()),
             ])
             ->recordActions([self::viewAction()])
             ->defaultSort('created_at', 'desc');
@@ -133,9 +136,11 @@ final class ActivityResource extends Resource
     private static function records(?string $search, array $filters, ?string $sortColumn, ?string $sortDirection, int $page, int|string $recordsPerPage): Paginator
     {
         $verb = PanelRecords::filterValue($filters, 'verb');
+        $driveId = PanelRecords::filterValue($filters, 'drive_id');
         $rows = array_values(array_filter(
             PanelActivity::rows(),
-            static fn (array $row): bool => $verb === null || $row['verb'] === $verb,
+            static fn (array $row): bool => ($verb === null || $row['verb'] === $verb)
+                && ($driveId === null || (string) $row['drive_id'] === $driveId),
         ));
 
         return PanelRecords::paginate($rows, $sortColumn === 'verb' ? 'verb_label' : $sortColumn, $sortDirection, $page, $recordsPerPage, 'created_at');
@@ -204,6 +209,23 @@ final class ActivityResource extends Resource
         }
 
         return $pairs;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function driveOptions(): array
+    {
+        $options = [];
+
+        foreach (PanelActivity::rows() as $row) {
+            $driveId = (string) ($row['drive_id'] ?? '');
+            if ($driveId !== '') {
+                $options[$driveId] = $driveId;
+            }
+        }
+
+        return $options;
     }
 
     /**

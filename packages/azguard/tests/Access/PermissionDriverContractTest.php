@@ -85,3 +85,17 @@ it('yields the shared-fixture truth for the moved driver in pass-through', funct
     expect($bridgeDecisions)->toBe($databaseDecisions)
         ->and($bridgeDecisions)->toBe(sharedFixtureTruth());
 });
+
+it('does not elevate rights when permission mappings are missing', function (): void {
+    HostGuard::clear();
+    config()->set('vaulter-azguard.permissions', ['view' => 'documents.view']);
+
+    $resolver = bindDriver(app(AzGuardPermissionDriver::class));
+    $actor = AccessTestHelpers::user();
+    $storage = AccessTestHelpers::storage();
+    $folder = AccessTestHelpers::folder($storage, null, 'restricted');
+
+    expect($resolver->can($actor, Ability::View, $folder))->toBeFalse()
+        ->and($resolver->can($actor, Ability::Edit, $folder))->toBeFalse()
+        ->and($resolver->can($actor, Ability::Manage, $folder))->toBeFalse();
+});

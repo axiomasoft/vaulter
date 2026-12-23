@@ -101,3 +101,30 @@ it('carries a time-boxed expiry onto the stored grant', function (): void {
 
     expect($grant->expires_at->equalTo($expires))->toBeTrue();
 });
+
+it('revoking a role on one node preserves access on another node and vice versa', function (): void {
+    $storage = AccessTestHelpers::storage();
+    $nodeA = AccessTestHelpers::folder($storage, null, 'node-a');
+    $nodeB = AccessTestHelpers::folder($storage, null, 'node-b');
+    $actor = AccessTestHelpers::user();
+    $subject = Subject::ofModel($actor);
+
+    $grantAction = app(GrantNodeAccessAction::class);
+    $revokeAction = app(RevokeNodeAccessAction::class);
+    $resolver = app(AccessResolver::class);
+    $context = DriveContext::system($storage, 'fixture');
+
+    $grantA = $grantAction->execute($context, new GrantNodeAccessInput(node: $nodeA, grant: new GrantInput(subject: $subject, role: RoleRegistry::WRITER, scope: GrantScope::Item)));
+    expect($resolver->can($actor, Ability::Edit, $nodeA))->toBeTrue()
+        ->and($resolver->can($actor, Ability::View, $nodeB))->toBeFalse();
+
+    $grantB = $grantAction->execute($context, new GrantNodeAccessInput(node: $nodeB, grant: new GrantInput(subject: $subject, role: RoleRegistry::READER, scope: GrantScope::Item)));
+    expect($resolver->can($actor, Ability::View, $nodeB))->toBeTrue();
+
+    $revokeAction->execute($context, new RevokeGrantInput(node: $nodeA, grant: $grantA));
+    expect($resolver->can($actor, Ability::Edit, $nodeA))->toBeFalse()
+        ->and($resolver->can($actor, Ability::View, $nodeB))->toBeTrue();
+
+    $revokeAction->execute($context, new RevokeGrantInput(node: $nodeB, grant: $grantB));
+    expect($resolver->can($actor, Ability::View, $nodeB))->toBeFalse();
+});
