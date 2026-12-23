@@ -42,6 +42,7 @@ exports[`public exports > matches the export snapshot 1`] = `
   "useComments",
   "useConflictResolution",
   "useDocument",
+  "useDocumentDock",
   "useDocumentPanels",
   "useDrive",
   "useGrants",

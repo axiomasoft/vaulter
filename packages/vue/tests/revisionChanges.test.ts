@@ -61,3 +61,22 @@ it('keeps only one overlay open on a narrow host and frees the page margin', asy
   await nextTick()
   expect(layout.panel.value).toBeUndefined()
 })
+
+it('cancels the hover timeout and keeps the selected range on transfer', async () => {
+  const { effectScope, nextTick } = await import('vue')
+  const { useDocumentDock } = await import('../src/composables/useDocumentPanels')
+  const scope = effectScope()
+  const actions: string[] = []
+  const dock = scope.run(() => useDocumentDock({
+    enabled: () => true, hasDraft: () => false, pending: () => false,
+    focus: () => actions.push('focus'), capture: () => actions.push('capture'),
+  }))!
+  dock.enter()
+  dock.leave()
+  dock.activate()
+  await nextTick()
+  dock.transfer()
+  expect(actions).toEqual(['capture', 'focus'])
+  expect(dock.expanded.value).toBe(false)
+  scope.stop()
+})

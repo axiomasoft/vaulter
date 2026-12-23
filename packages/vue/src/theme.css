@@ -55,9 +55,6 @@
   overflow: clip;
   isolation: isolate;
 }
-.vaulter-document-canvas {
-  transition: margin-inline var(--vaulter-motion);
-}
 .vaulter-document-lane {
   margin-inline-end: var(--vaulter-margin-space, 0px);
   transition: margin-inline-end var(--vaulter-motion);
@@ -152,3 +149,19 @@
   .vaulter-document-side, .vaulter-document-margin, .vaulter-document-dock { display: none !important; }
   .vaulter-document-lane { display: block; margin: 0; }
 }
+
+/* Keep both panels clear of the page on laptop-sized hosts. */
+@container vaulter-desk (min-width: 1400px) and (max-width: 1509px) {
+  .vaulter-document-canvas[data-start][data-end] {
+    margin-inline: 190px 300px;
+    padding-inline: 16px;
+  }
+  .vaulter-document-desk:has([data-start][data-end]) > [data-side="start"] { width: 190px; }
+  .vaulter-document-desk:has([data-start][data-end]) > [data-side="end"] { width: 300px; }
+}
+.vaulter-document-side {
+  transition: width var(--vaulter-motion);
+}
+.vaulter-document-canvas { transition: margin-inline var(--vaulter-motion), padding-inline var(--vaulter-motion); }
+.vaulter-document-dock { grid-template-columns: minmax(0, 1fr); }
+.vaulter-document-dock > .vaulter-fade-enter-active { overflow: clip; }

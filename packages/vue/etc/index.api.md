@@ -1019,6 +1019,26 @@ export type DocumentContent = Omit<Schemas['DocumentContent'], 'etag'> & {
     etag: string | null;
 };
 
+// @public (undocumented)
+export interface DocumentDock {
+    // (undocumented)
+    activate: () => void;
+    // (undocumented)
+    collapse: () => void;
+    // (undocumented)
+    enter: () => void;
+    // (undocumented)
+    expanded: Readonly<Ref<boolean>>;
+    // (undocumented)
+    focused: Ref<boolean>;
+    // (undocumented)
+    leave: () => void;
+    // (undocumented)
+    transfer: () => void;
+    // (undocumented)
+    triggerFocused: Ref<boolean>;
+}
+
 // @public
 export interface DocumentExport {
     // (undocumented)
@@ -5647,6 +5667,15 @@ export type UseConflictResolutionReturn = ReturnType<typeof useConflictResolutio
 
 // @public
 export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options?: UseDocumentOptions): UseDocumentReturn;
+
+// @public
+export function useDocumentDock(options: {
+    enabled: () => boolean;
+    hasDraft: () => boolean;
+    pending: () => boolean;
+    capture: () => void;
+    focus: () => void;
+}): DocumentDock;
 
 // @public (undocumented)
 export interface UseDocumentOptions {
