@@ -18,7 +18,7 @@ interface MergeOwner
      *
      * @template T
      *
-     * @param  Closure(): T  $callback
+     * @param  Closure(): T $callback
      * @return T
      */
     public function execute(string $documentId, Closure $callback): mixed;

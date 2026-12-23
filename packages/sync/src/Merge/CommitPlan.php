@@ -10,7 +10,7 @@ namespace Vaulter\Sync\Merge;
 final readonly class CommitPlan
 {
     /**
-     * @param  list<array{conflict_id: string, choice: string, content_digest?: string|null}>  $decisions
+     * @param list<array{conflict_id: string, choice: string, content_digest?: string|null}> $decisions
      */
     public function __construct(
         public string $planId,

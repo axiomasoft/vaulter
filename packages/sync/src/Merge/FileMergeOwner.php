@@ -15,9 +15,9 @@ final class FileMergeOwner
     public const PROFILE = 'file-tree@1';
 
     /**
-     * @param  array{id: string, name: string, parent: string, blob: string, deleted: bool}  $base
-     * @param  array{id: string, name: string, parent: string, blob: string, deleted: bool}  $local
-     * @param  array<string, mixed>  $remote
+     * @param array{id: string, name: string, parent: string, blob: string, deleted: bool} $base
+     * @param array{id: string, name: string, parent: string, blob: string, deleted: bool} $local
+     * @param array<string, mixed>                                                         $remote
      * @return array{
      *     decision: string,
      *     reason?: string,
@@ -126,8 +126,8 @@ final class FileMergeOwner
     }
 
     /**
-     * @param  array<string, mixed>  $a
-     * @param  array<string, mixed>  $b
+     * @param array<string, mixed> $a
+     * @param array<string, mixed> $b
      */
     private function coreEquals(array $a, array $b): bool
     {

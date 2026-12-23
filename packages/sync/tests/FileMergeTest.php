@@ -13,7 +13,7 @@ it('matches all MG08.json contract cases deterministically without mutating inpu
     $cases = json_decode((string) $raw, true, 512, JSON_THROW_ON_ERROR);
     expect($cases)->toHaveCount(20);
 
-    $owner = new FileMergeOwner();
+    $owner = new FileMergeOwner;
 
     foreach ($cases as $case) {
         $baseBefore = $case['base'];

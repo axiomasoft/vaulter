@@ -11,10 +11,10 @@ namespace Vaulter\Documents\Merge;
 interface ReviewMergeGuard
 {
     /**
-     * @param  array<string, mixed>  $base
-     * @param  array<string, mixed>  $local
-     * @param  array<string, mixed>  $remote
-     * @param  array<string, mixed>  $candidate
+     * @param  array<string, mixed>                                                     $base
+     * @param  array<string, mixed>                                                     $local
+     * @param  array<string, mixed>                                                     $remote
+     * @param  array<string, mixed>                                                     $candidate
      * @return array{ok: bool, reason?: string, conflicts?: list<array<string, mixed>>}
      */
     public function evaluate(array $base, array $local, array $remote, array $candidate): array;

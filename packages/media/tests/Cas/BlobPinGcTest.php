@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Storage;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Media\Cas\BlobGarbageCollector;
+use Vaulter\Media\Cas\BlobPinStore;
 use Vaulter\Media\Cas\BlobReconciler;
 use Vaulter\Media\Contracts\Cas\BlobPins;
 use Vaulter\Media\Contracts\Cas\BlobStore;
@@ -159,7 +160,7 @@ it('re-reads the pins under the lock in the sweep of a pending row', function ()
 
 it('checks and preserves derivative intent pins independently of other owners', function (): void {
     $blob = pinGcBlob('derivative source');
-    $pinStore = app(\Vaulter\Media\Cas\BlobPinStore::class);
+    $pinStore = app(BlobPinStore::class);
 
     CasTestHelpers::pin($blob, 'derivative:op-1', 'drive.derivative_intent');
     CasTestHelpers::pin($blob, 'hold:1', 'archive.legal_hold');

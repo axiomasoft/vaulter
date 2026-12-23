@@ -85,16 +85,22 @@ final readonly class ScanAdmission
             throw new ContentQuarantinedException;
         }
 
+        $revisionId = $revision->getKey();
+        if ((!is_string($revisionId) && !is_int($revisionId)) || $revisionId === '') {
+            throw new LogicException('Derivative admission requires a persisted source revision.');
+        }
+        $actor = $context->actor->ref();
+
         return $derivatives->admit(
             operationId: $operationId,
             tenantId: $context->drive->tenant_id === null ? null : (string) $context->drive->tenant_id,
             driveId: (string) $context->driveId(),
             nodeId: (string) $revision->file()->firstOrFail()->node_id,
-            sourceRevisionId: (string) $revision->getKey(),
+            sourceRevisionId: (string) $revisionId,
             sourceBlobId: (string) $revision->blob_id,
             derivativeKind: $derivativeKind,
-            actorType: $context->actor->ref()->type,
-            actorId: $context->actor->ref()->id === null ? null : (string) $context->actor->ref()->id,
+            actorType: $actor->type ?? throw new LogicException('Derivative admission requires an identified actor.'),
+            actorId: $actor->id === null ? null : (string) $actor->id,
             reservedBytes: $reservedBytes,
         );
     }

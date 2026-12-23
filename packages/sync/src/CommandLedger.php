@@ -50,7 +50,7 @@ final class CommandLedger
      *     base_remote_revision?: string|null,
      *     upload_handle?: string|null,
      * } $command
-     * @param  Closure(): string  $effect Returns the resulting owner revision.
+     * @param  Closure(): string    $effect Returns the resulting owner revision.
      * @return array<string, mixed>
      */
     public function submit(array $command, Closure $effect): array
@@ -89,7 +89,6 @@ final class CommandLedger
             if ($claimed === 0 && $existing === null) {
                 throw new RuntimeException('Sync receipt could not be reserved.');
             }
-
 
             if ($existing !== null) {
                 $existingStatus = is_string($existing->status ?? null) ? $existing->status : OperationStatus::Unknown->value;

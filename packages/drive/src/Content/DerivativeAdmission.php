@@ -91,7 +91,7 @@ final readonly class DerivativeAdmission
         ): array {
             $existing = $this->query()->where('operation_id', $operationId)->lockForUpdate()->first();
             if ($existing !== null) {
-                return (array) $existing;
+                return self::attributes($existing);
             }
 
             $referenceKey = self::referenceKeyFor($operationId);
@@ -117,7 +117,7 @@ final readonly class DerivativeAdmission
                 'updated_at' => $now,
             ]);
 
-            return (array) $this->query()->where('operation_id', $operationId)->first();
+            return $this->find($operationId) ?? throw new RuntimeException('Missing derivative intent after write.');
         });
     }
 
@@ -147,10 +147,10 @@ final readonly class DerivativeAdmission
             $scanStatus,
         ): array {
             $row = $this->lockIntent($operationId);
-            $status = (string) $row->status;
+            $status = self::field($row, 'status');
 
             if (in_array($status, self::TERMINAL_STATUSES, true)) {
-                return (array) $row;
+                return $row;
             }
 
             $now = Carbon::now();
@@ -163,7 +163,7 @@ final readonly class DerivativeAdmission
                 'updated_at' => $now,
             ]);
 
-            return (array) $this->query()->where('operation_id', $operationId)->first();
+            return $this->find($operationId) ?? throw new RuntimeException('Missing derivative intent after write.');
         });
     }
 
@@ -199,15 +199,15 @@ final readonly class DerivativeAdmission
             $failureReason,
         ): array {
             $row = $this->lockIntent($operationId);
-            if (in_array((string) $row->status, self::TERMINAL_STATUSES, true)) {
-                return (array) $row;
+            if (in_array(self::field($row, 'status'), self::TERMINAL_STATUSES, true)) {
+                return $row;
             }
 
             $now = Carbon::now();
             $targetStatus = self::STATUS_COMMITTED;
             $reason = $failureReason;
 
-            if ((string) $row->source_revision_id !== $expectedSourceRevisionId || $currentHeadRevisionId !== $expectedSourceRevisionId) {
+            if (self::field($row, 'source_revision_id') !== $expectedSourceRevisionId || $currentHeadRevisionId !== $expectedSourceRevisionId) {
                 $targetStatus = self::STATUS_STALE;
                 $reason ??= 'source_head_changed';
             } elseif (!$authorized) {
@@ -233,12 +233,12 @@ final readonly class DerivativeAdmission
             ]);
 
             $this->pins->unpin(
-                (string) $row->source_blob_id,
-                (string) $row->pin_owner_type,
-                (string) $row->pin_reference_key,
+                self::field($row, 'source_blob_id'),
+                self::field($row, 'pin_owner_type'),
+                self::field($row, 'pin_reference_key'),
             );
 
-            return (array) $this->query()->where('operation_id', $operationId)->first();
+            return $this->find($operationId) ?? throw new RuntimeException('Missing derivative intent after write.');
         });
     }
 
@@ -253,8 +253,8 @@ final readonly class DerivativeAdmission
 
         return $this->database->transaction(function () use ($operationId, $reason): array {
             $row = $this->lockIntent($operationId);
-            if (in_array((string) $row->status, self::TERMINAL_STATUSES, true)) {
-                return (array) $row;
+            if (in_array(self::field($row, 'status'), self::TERMINAL_STATUSES, true)) {
+                return $row;
             }
 
             $now = Carbon::now();
@@ -268,12 +268,12 @@ final readonly class DerivativeAdmission
             ]);
 
             $this->pins->unpin(
-                (string) $row->source_blob_id,
-                (string) $row->pin_owner_type,
-                (string) $row->pin_reference_key,
+                self::field($row, 'source_blob_id'),
+                self::field($row, 'pin_owner_type'),
+                self::field($row, 'pin_reference_key'),
             );
 
-            return (array) $this->query()->where('operation_id', $operationId)->first();
+            return $this->find($operationId) ?? throw new RuntimeException('Missing derivative intent after write.');
         });
     }
 
@@ -282,7 +282,7 @@ final readonly class DerivativeAdmission
     {
         $row = $this->query()->where('operation_id', $operationId)->first();
 
-        return $row === null ? null : (array) $row;
+        return $row === null ? null : self::attributes($row);
     }
 
     /**
@@ -300,14 +300,40 @@ final readonly class DerivativeAdmission
         return 'derivative:'.$operationId;
     }
 
-    private function lockIntent(string $operationId): object
+    /** @return array<string, mixed> */
+    private static function attributes(object $row): array
+    {
+        $attributes = [];
+        foreach (get_object_vars($row) as $name => $value) {
+            if (!is_string($name)) {
+                throw new RuntimeException('Invalid derivative intent column.');
+            }
+            $attributes[$name] = $value;
+        }
+
+        return $attributes;
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function field(array $row, string $key): string
+    {
+        $value = $row[$key] ?? null;
+        if (!is_string($value) || $value === '') {
+            throw new RuntimeException("Invalid derivative intent field [{$key}].");
+        }
+
+        return $value;
+    }
+
+    /** @return array<string, mixed> */
+    private function lockIntent(string $operationId): array
     {
         $row = $this->query()->where('operation_id', $operationId)->lockForUpdate()->first();
         if ($row === null) {
             throw new RuntimeException("Derivative intent not found for operation_id [{$operationId}].");
         }
 
-        return $row;
+        return self::attributes($row);
     }
 
     private function assertOperationId(string $operationId): void

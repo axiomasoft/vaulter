@@ -6,8 +6,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Vaulter\Sync\CommandLedger;
 use Vaulter\Sync\Http\SyncHost;
-use Vaulter\Sync\Merge\MergeOwner;
 use Vaulter\Sync\Merge\CommitPlan;
+use Vaulter\Sync\Merge\MergeOwner;
 
 uses(RefreshDatabase::class);
 
@@ -45,10 +45,26 @@ it('requires a host, prevents scope spoofing and commits exactly one real owner 
 
     $owner = new class implements MergeOwner
     {
-        public function execute(string $documentId, Closure $callback): mixed { return $callback(); }
-        public function canCommit(string $tenant, string $actor, string $documentId): bool { return $tenant === 'a'; }
-        public function currentMode(string $documentId): string { return 'snapshot'; }
-        public function currentRemoteRevision(string $documentId): string { return 'R2'; }
+        public function execute(string $documentId, Closure $callback): mixed
+        {
+            return $callback();
+        }
+
+        public function canCommit(string $tenant, string $actor, string $documentId): bool
+        {
+            return $tenant === 'a';
+        }
+
+        public function currentMode(string $documentId): string
+        {
+            return 'snapshot';
+        }
+
+        public function currentRemoteRevision(string $documentId): string
+        {
+            return 'R2';
+        }
+
         public function recordMergedRevision(string $documentId, CommitPlan $plan, string $mergedRevisionId): void
         {
             throw new LogicException('Stale revisions cannot be written.');

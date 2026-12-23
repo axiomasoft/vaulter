@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Office\OfficePublicationModule;
 use App\Office\OfficePublications;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -233,7 +234,7 @@ it('prevents a second edition after reviewer role change and retry with a differ
 
     expect(fn () => $this->editions->publish(
         $this->drive, $this->note->id, $secondRevision, $this->vault->id, $this->expires,
-    ))->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
+    ))->toThrow(AuthorizationException::class);
 
     expect($this->drive->nodes()->children($this->vault)->items)->toHaveCount(1);
     $this->getJson('/editions/'.$id)->assertOk()->assertSee('Published A')->assertDontSee('Revision C');

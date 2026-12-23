@@ -150,7 +150,7 @@ function verifyPublicationUniqueness(object $db, string $releaseId): int
     $count = $db->table('office_receipts')->where('event_id', '!=', '')->count();
     ensureDrill($count >= 1, 'Expected at least one recorded publication/review receipt.');
     $duplicates = $db->selectOne(
-        'SELECT count(*) AS total FROM (SELECT event_id FROM office_receipts GROUP BY event_id HAVING count(*) > 1) d'
+        'SELECT count(*) AS total FROM (SELECT event_id FROM office_receipts GROUP BY event_id HAVING count(*) > 1) d',
     );
     ensureDrill((int) ($duplicates->total ?? 0) === 0, 'Duplicate publication receipts detected.');
 

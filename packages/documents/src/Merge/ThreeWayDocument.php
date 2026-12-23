@@ -11,9 +11,9 @@ namespace Vaulter\Documents\Merge;
 final class ThreeWayDocument
 {
     /**
-     * @param  array<string, mixed>|null  $base
-     * @param  array<string, mixed>  $local
-     * @param  array<string, mixed>  $remote
+     * @param  array<string, mixed>|null $base
+     * @param  array<string, mixed>      $local
+     * @param  array<string, mixed>      $remote
      * @return array<string, mixed>
      */
     public function merge(?array $base, array $local, array $remote): array
@@ -151,10 +151,12 @@ final class ThreeWayDocument
                 if ($added !== null) {
                     $mergedMap[$id] = $added;
                 }
+
                 continue;
             }
             if ($lb === null && $rb === null) {
                 $deletedBlocks[$id] = true;
+
                 continue;
             }
             if ($lb === null && $rb !== null) {
@@ -162,6 +164,7 @@ final class ThreeWayDocument
                     return $this->conflict('delete_edit', $id);
                 }
                 $deletedBlocks[$id] = true;
+
                 continue;
             }
             if ($lb !== null && $rb === null) {
@@ -169,6 +172,7 @@ final class ThreeWayDocument
                     return $this->conflict('delete_edit', $id);
                 }
                 $deletedBlocks[$id] = true;
+
                 continue;
             }
 
@@ -256,6 +260,7 @@ final class ThreeWayDocument
             [$anchorId, $blockId, $start, $end] = $anchor;
             if (isset($deletedBlocks[$blockId])) {
                 $detached[] = $anchorId;
+
                 continue;
             }
             $lEdits = $localEditsByBlock[$blockId] ?? [];
@@ -342,7 +347,7 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array<string, mixed>>  $losses
+     * @param  list<array<string, mixed>> $losses
      * @return array<string, mixed>
      */
     private function blocked(string $reason, array $losses = []): array
@@ -351,7 +356,7 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array<string, mixed>>  $losses
+     * @param  list<array<string, mixed>> $losses
      * @return array<string, mixed>
      */
     private function copy(string $reason, array $losses = []): array
@@ -360,7 +365,7 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array<string, mixed>>  $blocks
+     * @param  list<array<string, mixed>>                                                                            $blocks
      * @return array{map: array<string, array<string, mixed>>, order: list<string>, duplicate: bool, unmapped: bool}
      */
     private function indexBlocks(array $blocks): array
@@ -373,10 +378,12 @@ final class ThreeWayDocument
             $id = $b['id'] ?? null;
             if (!is_string($id) || $id === '') {
                 $unmapped = true;
+
                 continue;
             }
             if (isset($map[$id])) {
                 $duplicate = true;
+
                 continue;
             }
             $map[$id] = $b;
@@ -387,8 +394,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array<string, mixed>>  $a
-     * @param  list<array<string, mixed>>  $b
+     * @param list<array<string, mixed>> $a
+     * @param list<array<string, mixed>> $b
      */
     private function blocksEqual(array $a, array $b): bool
     {
@@ -412,8 +419,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array{0: int, 1: int, 2: string}>  $a
-     * @param  list<array{0: int, 1: int, 2: string}>  $b
+     * @param list<array{0: int, 1: int, 2: string}> $a
+     * @param list<array{0: int, 1: int, 2: string}> $b
      */
     private function marksEqual(array $a, array $b): bool
     {
@@ -429,9 +436,9 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array{0: int, 1: int, 2: string}>  $baseMarks
-     * @param  list<array{0: int, 1: int, 2: string}>  $localMarks
-     * @param  list<array{0: int, 1: int, 2: string}>  $remoteMarks
+     * @param  list<array{0: int, 1: int, 2: string}> $baseMarks
+     * @param  list<array{0: int, 1: int, 2: string}> $localMarks
+     * @param  list<array{0: int, 1: int, 2: string}> $remoteMarks
      * @return list<array{0: int, 1: int, 2: string}>
      */
     private function mergeMarks(array $baseMarks, array $localMarks, array $remoteMarks): array
@@ -573,8 +580,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  array{start: int, end: int, inserted: list<int>}  $local
-     * @param  array{start: int, end: int, inserted: list<int>}  $remote
+     * @param array{start: int, end: int, inserted: list<int>} $local
+     * @param array{start: int, end: int, inserted: list<int>} $remote
      */
     private function editsConflict(array $local, array $remote): ?string
     {
@@ -620,8 +627,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<string>  $baseOrder
-     * @param  list<string>  $targetOrder
+     * @param  list<string>             $baseOrder
+     * @param  list<string>             $targetOrder
      * @return array<int, list<string>>
      */
     private function gapInserts(array $baseOrder, array $targetOrder): array
@@ -641,8 +648,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<string>  $baseOrder
-     * @param  list<string>  $targetOrder
+     * @param list<string> $baseOrder
+     * @param list<string> $targetOrder
      */
     private function relativeOrderChanged(array $baseOrder, array $targetOrder): bool
     {

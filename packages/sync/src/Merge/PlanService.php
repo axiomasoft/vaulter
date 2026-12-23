@@ -108,7 +108,7 @@ final class PlanService
      * Commit a preview plan conditionally via the owner callback.
      * Checks access and prior receipt BEFORE checking expected remote revision R.
      *
-     * @param  (Closure(string): void)|null  $afterCommit  Non-retryable side effect run outside the owner callback.
+     * @param  (Closure(string): void)|null $afterCommit Non-retryable side effect run outside the owner callback.
      * @return array<string, mixed>
      */
     public function commit(CommitPlan $plan, MergeOwner $owner, ?Closure $afterCommit = null): array

@@ -6,11 +6,11 @@ namespace Vaulter\Sync;
 
 use Illuminate\Support\ServiceProvider;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Documents\Merge\CommitSnapshotMerge;
 use Vaulter\Sync\Branches\BranchRepository;
 use Vaulter\Sync\Branches\BranchRetention;
 use Vaulter\Sync\Merge\FileMergeOwner;
 use Vaulter\Sync\Merge\PlanService;
-use Vaulter\Documents\Merge\CommitSnapshotMerge;
 
 final class SyncServiceProvider extends ServiceProvider
 {
@@ -46,7 +46,7 @@ final class SyncServiceProvider extends ServiceProvider
             return new PlanService($database, $ledger);
         });
 
-        $this->app->singleton(FileMergeOwner::class, static fn (): FileMergeOwner => new FileMergeOwner());
+        $this->app->singleton(FileMergeOwner::class, static fn (): FileMergeOwner => new FileMergeOwner);
 
         $this->app->bindIf(CommitSnapshotMerge::class);
     }

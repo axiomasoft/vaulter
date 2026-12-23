@@ -27,11 +27,11 @@ final class CommitSnapshotMerge
     /**
      * Executes the merge commit inside {@see AtomicDocumentMutation::run()} when configured.
      *
-     * @param  array<string, mixed>|null  $base
-     * @param  array<string, mixed>  $local
-     * @param  array<string, mixed>  $remote
-     * @param  array<string, mixed>  $options
-     * @param  callable(array<string, mixed>, ?LockedDocumentMutation): array<string, mixed>  $commitCallback
+     * @param  array<string, mixed>|null                                                     $base
+     * @param  array<string, mixed>                                                          $local
+     * @param  array<string, mixed>                                                          $remote
+     * @param  array<string, mixed>                                                          $options
+     * @param  callable(array<string, mixed>, ?LockedDocumentMutation): array<string, mixed> $commitCallback
      * @return array<string, mixed>
      */
     public function commitLocked(
@@ -70,11 +70,11 @@ final class CommitSnapshotMerge
     }
 
     /**
-     * @param  array<string, mixed>|null  $base
-     * @param  array<string, mixed>  $local
-     * @param  array<string, mixed>  $remote
-     * @param  array<string, mixed>  $context  Expected: operationId, expectedRemoteRevision, currentRemoteRevision, canEdit, workspaceId, ...
-     * @param  callable(array<string, mixed>): array<string, mixed>  $commitCallback
+     * @param  array<string, mixed>|null                            $base
+     * @param  array<string, mixed>                                 $local
+     * @param  array<string, mixed>                                 $remote
+     * @param  array<string, mixed>                                 $context        Expected: operationId, expectedRemoteRevision, currentRemoteRevision, canEdit, workspaceId, ...
+     * @param  callable(array<string, mixed>): array<string, mixed> $commitCallback
      * @return array<string, mixed>
      */
     public function commit(
@@ -144,7 +144,7 @@ final class CommitSnapshotMerge
     }
 
     /**
-     * @param  array<string, mixed>  $context
+     * @param  array<string, mixed>      $context
      * @return array<string, mixed>|null
      */
     private function findReceipt(string $operationId, array $context): ?array
@@ -159,8 +159,8 @@ final class CommitSnapshotMerge
     }
 
     /**
-     * @param  array<string, mixed>  $receipt
-     * @param  array<string, mixed>  $context
+     * @param array<string, mixed> $receipt
+     * @param array<string, mixed> $context
      */
     private function storeReceipt(string $operationId, array $receipt, array $context): void
     {
