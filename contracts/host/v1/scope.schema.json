@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vaulter.dev/contracts/host/v1/scope.schema.json",
+  "title": "Vaulter Host Trust Scope (v1)",
+  "description": "Explicit host trust scope isolating installation, principal, workspace, and fencing epoch. All identifiers are opaque strings preserving leading zeros.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "installationId",
+    "principalId",
+    "workspaceId",
+    "epoch"
+  ],
+  "properties": {
+    "installationId": {
+      "$ref": "#/$defs/opaqueId",
+      "description": "Unique identifier of the host installation or local device."
+    },
+    "principalId": {
+      "$ref": "#/$defs/opaqueId",
+      "description": "Identifier of the authenticated user or guest share principal."
+    },
+    "workspaceId": {
+      "$ref": "#/$defs/opaqueId",
+      "description": "Identifier of the active tenant or workspace. A workspace may contain multiple drives."
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonically increasing fencing epoch. Incremented on principal, workspace, or root change; stale responses from a lower epoch MUST be discarded."
+    },
+    "connectionId": {
+      "$ref": "#/$defs/opaqueId",
+      "description": "Optional host connection identifier included in cache keys."
+    },
+    "driveId": {
+      "$ref": "#/$defs/opaqueId",
+      "description": "Optional drive identifier within the workspace, included in cache keys."
+    },
+    "policyVersion": {
+      "$ref": "#/$defs/opaqueId",
+      "description": "Optional policy version included in cache keys so permission changes invalidate cached views."
+    }
+  },
+  "$defs": {
+    "opaqueId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Non-empty opaque string identifier. Numeric keys must be passed as strings without stripping leading zeros."
+    },
+    "resourceKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "resourceId"
+      ],
+      "properties": {
+        "workspaceId": {
+          "$ref": "#/$defs/opaqueId"
+        },
+        "resourceId": {
+          "$ref": "#/$defs/opaqueId",
+          "description": "Opaque resource identifier resolved server-side to drive, node, and type."
+        }
+      }
+    },
+    "unavailableReason": {
+      "type": "string",
+      "enum": [
+        "module_missing",
+        "offline",
+        "denied",
+        "incompatible",
+        "read_only",
+        "busy"
+      ],
+      "description": "Canonical reason when a capability is unavailable in the current scope."
+    }
+  }
+}

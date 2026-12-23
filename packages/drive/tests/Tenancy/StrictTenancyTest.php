@@ -260,3 +260,11 @@ it('rejects mismatched descendant ancestor breadcrumb and ACL tree stamps', func
         ->and($read->breadcrumb($leaf))->toHaveCount(4)
         ->and($read->ancestorChains([$leaf->id]))->toHaveCount(1);
 });
+
+it('refuses empty string tenant before reading or writing drive metadata', function (): void {
+    $drive = AccessTestHelpers::storage();
+    $resolver = app(TenantResolver::class);
+    $resolver->tenant = '';
+
+    expect(fn () => Vaulter::drive($drive))->toThrow(TenancyMisconfiguredException::class);
+});

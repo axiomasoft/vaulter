@@ -34,40 +34,42 @@ final class RestoreTenantContext
     public function handle(object $job, Closure $next): mixed
     {
         return app(TenancyBypass::class)->suspend(function () use ($job, $next): mixed {
+            $previousActor = $this->actor;
             try {
-                app(TenancyBoundary::class)->assertJobDrive($this->driveId, $this->tenantId);
-                if ($this->actorRef !== null) {
-                    $ref = $this->actorRef;
-                    if ($ref->type === ActorRef::SYSTEM_TYPE) {
-                        $this->actor = Actor::system($ref->reason ?? '');
-                    } else {
-                        $configuration = app(Repository::class);
-                        $guard = $configuration->get('auth.defaults.guard');
-                        $providerName = is_string($guard) ? $configuration->get('auth.guards.'.$guard.'.provider') : null;
-                        $user = is_string($providerName) ? Auth::createUserProvider($providerName)?->retrieveById($ref->id) : null;
-                        if (!$user instanceof Authorizable) {
-                            throw NodeNotFoundException::forId('actor');
+                try {
+                    app(TenancyBoundary::class)->assertJobDrive($this->driveId, $this->tenantId);
+                    if ($this->actorRef !== null) {
+                        $ref = $this->actorRef;
+                        if ($ref->type === ActorRef::SYSTEM_TYPE) {
+                            $this->actor = Actor::system($ref->reason ?? '');
+                        } else {
+                            $configuration = app(Repository::class);
+                            $guard = $configuration->get('auth.defaults.guard');
+                            $providerName = is_string($guard) ? $configuration->get('auth.guards.'.$guard.'.provider') : null;
+                            $user = is_string($providerName) ? Auth::createUserProvider($providerName)?->retrieveById($ref->id) : null;
+                            if (!$user instanceof Authorizable) {
+                                throw NodeNotFoundException::forId('actor');
+                            }
+                            $identifier = $user->getAuthIdentifier();
+                            if ((!is_int($identifier) && !is_string($identifier)) || Actor::user($user)->ref()->type !== $ref->type
+                                || (string) $identifier !== (string) $ref->id) {
+                                throw NodeNotFoundException::forId('actor');
+                            }
+                            $this->actor = Actor::user($user);
                         }
-                        $identifier = $user->getAuthIdentifier();
-                        if ((!is_int($identifier) && !is_string($identifier)) || Actor::user($user)->ref()->type !== $ref->type
-                            || (string) $identifier !== (string) $ref->id) {
-                            throw NodeNotFoundException::forId('actor');
-                        }
-                        $this->actor = Actor::user($user);
                     }
-                }
-            } catch (NodeNotFoundException|TenancyMisconfiguredException $exception) {
-                if (method_exists($job, 'fail')) {
-                    $job->fail($exception);
+                } catch (NodeNotFoundException|TenancyMisconfiguredException $exception) {
+                    if (method_exists($job, 'fail')) {
+                        $job->fail($exception);
 
-                    return null;
+                        return null;
+                    }
+                    throw $exception;
                 }
-                throw $exception;
-            }
-            try {
+
                 return $next($job);
             } finally {
-                $this->actor = null;
+                $this->actor = $previousActor;
             }
         });
     }
