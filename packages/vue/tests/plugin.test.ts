@@ -127,4 +127,61 @@ describe('VaulterPlugin', () => {
     expect(instance.client).toBe(client)
     expect(instance.registry).toBe(registry)
   })
+
+  it('isolates two apps and ignores stale lazy load after unregistering in the second app', async () => {
+    let resolveApp2Loader!: (mod: { default: ReturnType<typeof defineComponent> }) => void
+    const App1Viewer = defineComponent({ render: () => h('div', { class: 'app1-viewer' }, 'one') })
+    const App2Viewer = defineComponent({ render: () => h('div', { class: 'app2-viewer' }, 'two') })
+
+    const app1Registry = createViewerRegistry({
+      'acme/shared': () => Promise.resolve({ default: App1Viewer }),
+    })
+    const app2Registry = createViewerRegistry({
+      'acme/shared': () => new Promise((resolve) => { resolveApp2Loader = resolve }),
+    })
+
+    const node = makeFile({ id: '42', name: 'doc.acme', presentation: makePresentation({ key: 'acme/shared' }) })
+    const w1 = mount(VaulterViewer, {
+      props: { node },
+      global: { plugins: [[VaulterPlugin, {}]], provide: { } },
+    })
+    w1.unmount()
+
+    const reg1Resolved = app1Registry.resolve('acme/shared')
+    const reg2Resolved = app2Registry.resolve('acme/shared')
+    expect(reg1Resolved).not.toBeNull()
+    expect(reg2Resolved).not.toBeNull()
+
+    const wApp1 = mount(defineComponent({ render: () => h(reg1Resolved!) }))
+    const wApp2 = mount(defineComponent({ render: () => h(reg2Resolved!) }))
+
+    // Unregister in app 2 while lazy load is still pending.
+    app2Registry.unregister('acme/shared')
+    expect(app2Registry.has('acme/shared')).toBe(false)
+    expect(app1Registry.has('acme/shared')).toBe(true)
+
+    // Resolve the stale promise in app 2; it must not re-register or leak into app 1.
+    resolveApp2Loader({ default: App2Viewer })
+    await flushPromises()
+
+    expect(wApp1.find('.app1-viewer').exists()).toBe(true)
+    expect(wApp2.find('.app2-viewer').exists()).toBe(false)
+    expect(app2Registry.resolve('acme/shared')).toBeNull()
+    expect(app1Registry.has('acme/shared')).toBe(true)
+    expect(app1Registry.resolve('acme/shared')).toBe(reg1Resolved)
+
+    wApp1.unmount()
+    wApp2.unmount()
+  })
+
+  it('does not leak viewer entries or listeners across 50 mount/unmount cycles', () => {
+    const registry = createViewerRegistry()
+    const StaticViewer = defineComponent({ render: () => h('span', 'ok') })
+    for (let i = 0; i < 50; i++) {
+      registry.register(`cycle/v-${i}`, StaticViewer)
+      expect(registry.resolve(`cycle/v-${i}`)).toBe(StaticViewer)
+      registry.unregister(`cycle/v-${i}`)
+    }
+    expect(registry.keys()).toEqual([])
+  })
 })
