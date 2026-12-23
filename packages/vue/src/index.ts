@@ -56,6 +56,19 @@ export { useDocument } from './composables/useDocument'
 export type { DocumentLoadOptions, DocumentSaveState, SaveAndCloseResult, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
 export { useRevisions } from './composables/useRevisions'
 export type { UseRevisionsReturn } from './composables/useRevisions'
+export { buildReusableHints, useConflictResolution } from './composables/useConflictResolution'
+export type {
+  ConflictChoice,
+  ConflictCommitRequest,
+  ConflictCommitResult,
+  ConflictCommitStatus,
+  ConflictFragment,
+  ConflictResolutionEntry,
+  ConflictResolutionPorts,
+  MergePlanSnapshot,
+  UseConflictResolutionOptions,
+  UseConflictResolutionReturn,
+} from './composables/useConflictResolution'
 
 // Collaboration seam
 export { VaulterCollaborationKey } from './collaboration-adapter'
@@ -73,6 +86,7 @@ export type {
 // Components
 export { default as VaulterBreadcrumb } from './components/VaulterBreadcrumb.vue'
 export { default as VaulterCommentsPanel } from './components/VaulterCommentsPanel.vue'
+export { default as VaulterConflictResolver } from './components/VaulterConflictResolver.vue'
 export { default as VaulterDocumentNode } from './components/VaulterDocumentNode.vue'
 export { default as VaulterDrive } from './components/VaulterDrive.vue'
 export { default as VaulterFolderPicker } from './components/VaulterFolderPicker.vue'

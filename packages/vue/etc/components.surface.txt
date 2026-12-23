@@ -10,6 +10,17 @@ VaulterCommentsPanel prop autoLoad?: boolean | undefined
 VaulterCommentsPanel prop nodeId: string
 VaulterCommentsPanel prop onAdded?: ((comment: { id: string; node_id: string; parent_id: string | null; author: { type: string | null; id: string | null; }; body: string; anchor: Record<string, unknown> | null; resolved_at: string | null; resolved_by: string | null; version: number; etag: string; created_at: string | null; }) => any) | undefined
 VaulterCommentsPanel prop onResolved?: ((comment: { id: string; node_id: string; parent_id: string | null; author: { type: string | null; id: string | null; }; body: string; anchor: Record<string, unknown> | null; resolved_at: string | null; resolved_by: string | null; version: number; etag: string; created_at: string | null; }) => any) | undefined
+VaulterConflictResolver emit (event: "close"): void
+VaulterConflictResolver emit (event: "committed", resultRevision: string | null): void
+VaulterConflictResolver emit (event: "revoked"): void
+VaulterConflictResolver prop canExport?: boolean | undefined
+VaulterConflictResolver prop initialResolutions?: readonly ConflictResolutionEntry[] | undefined
+VaulterConflictResolver prop onClose?: (() => any) | undefined
+VaulterConflictResolver prop onCommitted?: ((resultRevision: string | null) => any) | undefined
+VaulterConflictResolver prop onRevoked?: (() => any) | undefined
+VaulterConflictResolver prop plan: MergePlanSnapshot
+VaulterConflictResolver prop ports: ConflictResolutionPorts
+VaulterConflictResolver prop showBase?: boolean | undefined
 VaulterDocumentNode emit (event: "collaborating", readonly: boolean): void
 VaulterDocumentNode emit (event: "collaboration-failed", error: unknown): void
 VaulterDocumentNode emit (event: "conflict", error: VaulterApiError): void

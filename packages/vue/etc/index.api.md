@@ -42,6 +42,56 @@ export interface BlockIdOptions {
 export type BuiltinViewerKey = (typeof VIEWER_KEYS)[keyof typeof VIEWER_KEYS];
 
 // @public
+export function buildReusableHints(previousPlan: MergePlanSnapshot, previousResolutions: readonly ConflictResolutionEntry[], nextPlan: MergePlanSnapshot): Record<string, ConflictResolutionEntry>;
+
+// @public
+export type ConflictChoice = 'local' | 'remote' | 'manual';
+
+// @public
+export type ConflictCommitStatus = 'idle' | 'submitting' | 'checking' | 'committed' | 'stale' | 'revoked' | 'unknown';
+
+// @public
+export interface ConflictFragment {
+    author?: string;
+    baseValue?: string;
+    choices: ConflictChoice[];
+    hint?: ConflictResolutionEntry;
+    id: string;
+    label?: string;
+    localValue: string;
+    location: string;
+    reason: string;
+    remoteValue: string;
+}
+
+// @public
+export interface ConflictResolutionEntry {
+    choice: ConflictChoice;
+    id: string;
+    text?: string;
+}
+
+// @public
+export interface MergePlanSnapshot {
+    baseRevision: string;
+    conflicts: readonly ConflictFragment[];
+    expectedRemote: string;
+    expiresAt?: string;
+    localRevision: string;
+    losses?: readonly string[];
+    planDigest: string;
+    planId: string;
+    profile?: string;
+    review?: readonly string[];
+}
+
+// @public
+export function useConflictResolution(options: UseConflictResolutionOptions): UseConflictResolutionReturn;
+
+// @public
+export const VaulterConflictResolver: DefineComponent<any, any, any>;
+
+// @public
 export function builtinViewers(): Record<BuiltinViewerKey, ViewerEntry>;
 
 // @public (undocumented)

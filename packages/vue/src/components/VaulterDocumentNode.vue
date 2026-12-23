@@ -459,7 +459,18 @@ defineExpose({
     <slot v-if="sessionFailed" name="session-failed" :error="sessionError" :reload="loadAll" />
 
     <p v-if="conflict && saveState === 'conflict'" class="vaulter-document-node__conflict" role="alert">
-      <slot name="conflict" :error="conflict" :head="head" :content="content" :save="saveAll" :reload="loadAll" :message="message">
+      <slot
+        name="conflict"
+        :error="conflict"
+        :head="head"
+        :base="base"
+        :content="content"
+        :save="saveAll"
+        :reload="loadAll"
+        :message="message"
+        :can-download-draft="canDownloadDraft"
+        :download-draft="downloadDraft"
+      >
         {{ message }}
       </slot>
     </p>

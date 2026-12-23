@@ -73,6 +73,27 @@ export type VaulterMessageKey =
   | 'format.choice.signatureMismatch'
   | 'format.choice.unsupportedVersion'
   | 'format.choice.downloadSafe'
+  | 'conflict.title'
+  | 'conflict.unresolved'
+  | 'conflict.base'
+  | 'conflict.local'
+  | 'conflict.remote'
+  | 'conflict.showBase'
+  | 'conflict.hideBase'
+  | 'conflict.prev'
+  | 'conflict.next'
+  | 'conflict.choice.local'
+  | 'conflict.choice.remote'
+  | 'conflict.choice.manual'
+  | 'conflict.manualInput'
+  | 'conflict.hintReused'
+  | 'conflict.staleRemote'
+  | 'conflict.checking'
+  | 'conflict.checkStatus'
+  | 'conflict.revoked'
+  | 'conflict.defer'
+  | 'conflict.saveCopy'
+  | 'conflict.apply'
 
 export type VaulterMessages = Partial<Record<VaulterMessageKey, string>>
 
@@ -149,6 +170,27 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'format.choice.signatureMismatch': 'The file signature does not match the registered format.',
     'format.choice.unsupportedVersion': 'This format version is not supported by the current application.',
     'format.choice.downloadSafe': 'Download safely',
+    'conflict.title': 'Resolve conflicts',
+    'conflict.unresolved': 'Unresolved: {count}',
+    'conflict.base': 'Base (B)',
+    'conflict.local': 'Local (L)',
+    'conflict.remote': 'Server (R)',
+    'conflict.showBase': 'Show base',
+    'conflict.hideBase': 'Hide base',
+    'conflict.prev': 'Previous',
+    'conflict.next': 'Next',
+    'conflict.choice.local': 'Keep local',
+    'conflict.choice.remote': 'Keep server',
+    'conflict.choice.manual': 'Manual value',
+    'conflict.manualInput': 'Manual value',
+    'conflict.hintReused': 'Previous choice suggested because inputs match. Please confirm.',
+    'conflict.staleRemote': 'Server version changed. Your local copy is kept separately.',
+    'conflict.checking': 'Checking save status.',
+    'conflict.checkStatus': 'Check status',
+    'conflict.revoked': 'Access revoked. Both versions were cleared.',
+    'conflict.defer': 'Decide later',
+    'conflict.saveCopy': 'Save copy',
+    'conflict.apply': 'Apply resolution',
   },
   ru: {
     'document.viewing': 'Просмотр документа',
@@ -222,6 +264,27 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'format.choice.signatureMismatch': 'Сигнатура файла не совпадает с зарегистрированным форматом.',
     'format.choice.unsupportedVersion': 'Эта версия формата не поддерживается текущим приложением.',
     'format.choice.downloadSafe': 'Безопасно скачать',
+    'conflict.title': 'Разрешение конфликтов',
+    'conflict.unresolved': 'Нерешённых вопросов: {count}',
+    'conflict.base': 'Исходная (B)',
+    'conflict.local': 'На устройстве (L)',
+    'conflict.remote': 'На сервере (R)',
+    'conflict.showBase': 'Показать исходную',
+    'conflict.hideBase': 'Скрыть исходную',
+    'conflict.prev': 'Предыдущий',
+    'conflict.next': 'Следующий',
+    'conflict.choice.local': 'Оставить свою версию',
+    'conflict.choice.remote': 'Взять версию сервера',
+    'conflict.choice.manual': 'Ввести вручную',
+    'conflict.manualInput': 'Значение вручную',
+    'conflict.hintReused': 'Подсказка сохранена, так как входы совпали. Подтвердите выбор.',
+    'conflict.staleRemote': 'Версия на сервере изменилась. Ваша копия сохранена отдельно.',
+    'conflict.checking': 'Проверяем сохранение.',
+    'conflict.checkStatus': 'Проверить статус',
+    'conflict.revoked': 'Доступ отозван. Обе версии скрыты и очищены.',
+    'conflict.defer': 'Решить позже',
+    'conflict.saveCopy': 'Сохранить копию',
+    'conflict.apply': 'Применить решение',
   },
 }
 
