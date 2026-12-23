@@ -15,8 +15,15 @@ export type { ResumableUpload, ResumableUploadOptions } from './api/uploads/shar
 export type { components, operations, paths } from './api/schema'
 
 // Plugin
-export { VaulterPlugin, provideVaulterClient, provideViewerRegistry } from './plugin'
-export type { VaulterPluginOptions } from './plugin'
+export {
+  VaulterPlugin,
+  provideVaulterClient,
+  provideViewerRegistry,
+  useVaulterHostContext,
+  vaulterHostContextKey,
+  vaulterHostKey,
+} from './plugin'
+export type { VaulterHostContext, VaulterPluginOptions } from './plugin'
 export { createVaulterI18n, useVaulterI18n } from './i18n'
 export type { VaulterI18n, VaulterI18nOptions, VaulterMessageKey, VaulterMessages } from './i18n'
 

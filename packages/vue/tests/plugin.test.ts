@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, inject } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { VaulterPlugin, provideVaulterClient, provideViewerRegistry } from '../src/plugin'
+import { VaulterPlugin, provideVaulterClient, provideViewerRegistry, useVaulterHostContext } from '../src/plugin'
 import { useVaulterClient } from '../src/composables/useVaulterClient'
 import { useViewerRegistry, createViewerRegistry } from '../src/viewers/registry'
 import { useVaulterI18n } from '../src/i18n'
@@ -183,5 +183,46 @@ describe('VaulterPlugin', () => {
       registry.unregister(`cycle/v-${i}`)
     }
     expect(registry.keys()).toEqual([])
+  })
+
+  it('isolates theme, locale, and abilities between two Vue app instances', () => {
+    const ContextProbe = defineComponent({
+      setup(_props, { expose }) {
+        expose({ ctx: useVaulterHostContext(), i18n: useVaulterI18n() })
+        return () => h('span')
+      },
+    })
+
+    const w1 = mount(ContextProbe, {
+      global: {
+        plugins: [[VaulterPlugin, {
+          instanceId: 'app-1',
+          theme: 'light',
+          i18n: { locale: 'en' },
+          abilities: ['read', 'write'],
+        }]],
+      },
+    })
+    const w2 = mount(ContextProbe, {
+      global: {
+        plugins: [[VaulterPlugin, {
+          instanceId: 'app-2',
+          theme: 'dark',
+          i18n: { locale: 'ru' },
+          abilities: ['read'],
+        }]],
+      },
+    })
+
+    const vm1 = w1.vm as unknown as { ctx: ReturnType<typeof useVaulterHostContext>; i18n: ReturnType<typeof useVaulterI18n> }
+    const vm2 = w2.vm as unknown as { ctx: ReturnType<typeof useVaulterHostContext>; i18n: ReturnType<typeof useVaulterI18n> }
+
+    expect(vm1.ctx).toEqual({ instanceId: 'app-1', theme: 'light', locale: 'en', abilities: ['read', 'write'] })
+    expect(vm2.ctx).toEqual({ instanceId: 'app-2', theme: 'dark', locale: 'ru', abilities: ['read'] })
+    expect(vm1.i18n.locale).toBe('en')
+    expect(vm2.i18n.locale).toBe('ru')
+
+    w1.unmount()
+    w2.unmount()
   })
 })
