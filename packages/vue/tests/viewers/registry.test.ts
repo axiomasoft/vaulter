@@ -103,4 +103,14 @@ describe('the registry belongs to one application', () => {
   it('throws a clear error when no registry was provided', () => {
     expect(() => mount(probe().component)).toThrow(/No viewer registry/)
   })
+
+  it('resolves vaulter/image-preview and vaulter/pdf-preview distinctly alongside custom handlers', () => {
+    const customPdf = Viewer('custom-pdf')
+    const registry = createViewerRegistry({ ...builtinViewers(), 'vaulter/pdf': customPdf })
+
+    expect(registry.resolve('vaulter/image-preview')).not.toBeNull()
+    expect(registry.resolve('vaulter/pdf-preview')).not.toBeNull()
+    expect(registry.resolve('vaulter/image-preview')).not.toBe(registry.resolve('vaulter/pdf-preview'))
+    expect(registry.resolve('vaulter/pdf')).toBe(customPdf)
+  })
 })
