@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vaulter.dev/contracts/formats/v1/limits.schema.json",
+  "title": "Vaulter Format Input Limits v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "inputBytes",
+    "parts",
+    "partBytes",
+    "expandedBytes",
+    "nesting",
+    "objects",
+    "timeMs",
+    "memoryBytes"
+  ],
+  "properties": {
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "parts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "partBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expandedBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nesting": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "objects": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timeMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "memoryBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "allowNestedContainers": {
+      "type": "boolean",
+      "default": false
+    },
+    "allowExternalLoads": {
+      "type": "boolean",
+      "default": false
+    },
+    "allowActiveContent": {
+      "type": "boolean",
+      "default": false
+    },
+    "allowXmlExternalEntities": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../../contracts/formats/v1/limits.schema.json",
+  "profile": "ooxml-default",
+  "inputBytes": 33554432,
+  "parts": 4096,
+  "partBytes": 33554432,
+  "expandedBytes": 134217728,
+  "nesting": 0,
+  "objects": 100000,
+  "timeMs": 30000,
+  "memoryBytes": 268435456,
+  "allowNestedContainers": false,
+  "allowExternalLoads": false,
+  "allowActiveContent": false,
+  "allowXmlExternalEntities": false
+}
