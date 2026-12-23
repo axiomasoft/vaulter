@@ -36,23 +36,103 @@ const hasKey = (node: Node): boolean => typeof node.sync_key === 'string' && nod
 export const isValidSyncCache = (cache: SyncCache): boolean =>
   [...Object.values(cache.nodes), ...Object.values(cache.trash ?? {})].every(hasKey)
 
+interface SyncIndex {
+  byKey: Map<string, string>
+  children: Map<string | null, Set<string>>
+}
+
+function addIndexEntry(index: SyncIndex, node: Node): void {
+  if (typeof node.sync_key === 'string' && node.sync_key !== '') {
+    index.byKey.set(node.sync_key, node.id)
+  }
+  const parentId = node.parent_id ?? null
+  let bucket = index.children.get(parentId)
+  if (bucket === undefined) {
+    bucket = new Set()
+    index.children.set(parentId, bucket)
+  }
+  bucket.add(node.id)
+}
+
+function removeIndexEntry(index: SyncIndex, node: Node): void {
+  if (typeof node.sync_key === 'string' && index.byKey.get(node.sync_key) === node.id) {
+    index.byKey.delete(node.sync_key)
+  }
+  const parentId = node.parent_id ?? null
+  const bucket = index.children.get(parentId)
+  if (bucket !== undefined) {
+    bucket.delete(node.id)
+    if (bucket.size === 0) index.children.delete(parentId)
+  }
+}
+
+function buildIndex(nodes: Record<string, Node>): SyncIndex {
+  const index: SyncIndex = { byKey: new Map(), children: new Map() }
+  for (const node of Object.values(nodes)) {
+    addIndexEntry(index, node)
+  }
+  return index
+}
+
 /**
- * Drop `id` and every node below it. A pinned node below it is not trusted any more, but it is not
- * proven gone either — the reader may see it through a grant of its own — so it is queued for revalidation.
+ * Drop `id` and every node below it iteratively, with cycle protection.
+ * A pinned node below it is not trusted any more, but it is not proven gone either —
+ * the reader may see it through a grant of its own — so it is queued for revalidation.
  */
-function forget(nodes: Record<string, Node>, id: string, pinned: ReadonlySet<string>, revalidate: Set<string>, top = true): void {
-  delete nodes[id]
-  if (!top && pinned.has(id)) revalidate.add(id)
-  for (const [childId, child] of Object.entries(nodes)) {
-    if (child.parent_id === id) forget(nodes, childId, pinned, revalidate, false)
+function forget(
+  nodes: Record<string, Node>,
+  index: SyncIndex,
+  id: string,
+  pinned: ReadonlySet<string>,
+  revalidate: Set<string>,
+  includeRoot = true,
+): void {
+  const visited = new Set<string>()
+  const stack: string[] = []
+
+  if (includeRoot) {
+    stack.push(id)
+  } else {
+    const direct = index.children.get(id)
+    if (direct !== undefined) {
+      for (const childId of direct) stack.push(childId)
+      index.children.delete(id)
+    }
+  }
+
+  while (stack.length > 0) {
+    const currentId = stack.pop()!
+    if (visited.has(currentId)) continue
+    visited.add(currentId)
+
+    const current = nodes[currentId]
+    if (current !== undefined) {
+      removeIndexEntry(index, current)
+      delete nodes[currentId]
+    }
+    if (currentId !== id && pinned.has(currentId)) {
+      revalidate.add(currentId)
+    }
+
+    const direct = index.children.get(currentId)
+    if (direct !== undefined) {
+      for (const childId of direct) {
+        if (!visited.has(childId)) stack.push(childId)
+      }
+      index.children.delete(currentId)
+    }
   }
 }
 
 /** Drop every node below `id` (not `id` itself); a pinned one is queued for revalidation, as in `forget`. */
-function forgetBelow(nodes: Record<string, Node>, id: string, pinned: ReadonlySet<string>, revalidate: Set<string>): void {
-  for (const [childId, child] of Object.entries(nodes)) {
-    if (child.parent_id === id) forget(nodes, childId, pinned, revalidate, false)
-  }
+function forgetBelow(
+  nodes: Record<string, Node>,
+  index: SyncIndex,
+  id: string,
+  pinned: ReadonlySet<string>,
+  revalidate: Set<string>,
+): void {
+  forget(nodes, index, id, pinned, revalidate, false)
 }
 
 /**
@@ -67,6 +147,7 @@ function forgetBelow(nodes: Record<string, Node>, id: string, pinned: ReadonlySe
  */
 export function applyChangePage(cache: SyncCache, page: ChangePage): SyncCache {
   const nodes: Record<string, Node> = { ...cache.nodes }
+  const index = buildIndex(nodes)
   const pinned = new Set(cache.pinned)
   const revalidate = new Set(cache.revalidate)
   const reconcile = new Set(cache.reconcile ?? [])
@@ -75,12 +156,15 @@ export function applyChangePage(cache: SyncCache, page: ChangePage): SyncCache {
   }
   for (const change of page.data) {
     if (isRemove(change)) {
-      const known = Object.entries(nodes).find(([, node]) => node.sync_key === change.sync_key)
-      if (known !== undefined) {
-        forget(nodes, known[0], pinned, revalidate)
+      if (typeof change.sync_key !== 'string' || change.sync_key === '') {
+        throw new Error('[Vaulter] A remove change without a sync_key cannot be applied; list the drive again.')
+      }
+      const targetId = index.byKey.get(change.sync_key)
+      if (targetId !== undefined) {
+        forget(nodes, index, targetId, pinned, revalidate)
         // The node itself left this reader's view: its pin stays but there is nothing to revalidate.
-        revalidate.delete(known[0])
-        reconcile.delete(known[0])
+        revalidate.delete(targetId)
+        reconcile.delete(targetId)
       }
       continue
     }
@@ -88,10 +172,23 @@ export function applyChangePage(cache: SyncCache, page: ChangePage): SyncCache {
     if (!hasKey(upsert.node)) {
       throw new Error('[Vaulter] A change without a sync_key cannot be applied; list the drive again.')
     }
+    if (upsert.node_id !== undefined && upsert.node_id !== upsert.node.id) {
+      throw new Error('[Vaulter] A change node_id does not match node.id.')
+    }
+    if (upsert.sync_key !== undefined && upsert.sync_key !== upsert.node.sync_key) {
+      throw new Error('[Vaulter] A change sync_key does not match node.sync_key.')
+    }
+    const keyOwner = index.byKey.get(upsert.node.sync_key)
+    if (keyOwner !== undefined && keyOwner !== upsert.node.id) {
+      throw new Error('[Vaulter] Duplicate sync_key in change page.')
+    }
+    const prev = nodes[upsert.node.id]
+    if (prev !== undefined) removeIndexEntry(index, prev)
     nodes[upsert.node.id] = upsert.node
+    addIndexEntry(index, upsert.node)
     revalidate.delete(upsert.node.id)
     if (upsert.subtree) {
-      forgetBelow(nodes, upsert.node.id, pinned, revalidate)
+      forgetBelow(nodes, index, upsert.node.id, pinned, revalidate)
       reconcile.add(upsert.node.id)
     }
   }
@@ -118,23 +215,28 @@ export function resolveSubtreeReconciliation(cache: SyncCache, rootId: string, l
     throw new Error('[Vaulter] A subtree listing without sync_key cannot be trusted; list the folder again.')
   }
   const nodes: Record<string, Node> = { ...cache.nodes }
+  const index = buildIndex(nodes)
   const pinned = new Set(cache.pinned)
   const revalidate = new Set(cache.revalidate)
   const proven = Object.values(nodes).filter(node => pinned.has(node.id) && node.id !== rootId && !revalidate.has(node.id))
   if (listing === null) {
-    forget(nodes, rootId, pinned, revalidate)
+    forget(nodes, index, rootId, pinned, revalidate)
     revalidate.delete(rootId)
   } else {
-    forgetBelow(nodes, rootId, pinned, revalidate)
+    forgetBelow(nodes, index, rootId, pinned, revalidate)
     for (const node of proven) {
       if (nodes[node.id] === undefined && isBelow(cache.nodes, node.id, rootId)) {
         nodes[node.id] = node
+        addIndexEntry(index, node)
         revalidate.delete(node.id)
       }
     }
     for (const node of listing) {
       if (node.id === rootId) continue
+      const prev = nodes[node.id]
+      if (prev !== undefined) removeIndexEntry(index, prev)
       nodes[node.id] = node
+      addIndexEntry(index, node)
       revalidate.delete(node.id)
     }
   }
@@ -166,13 +268,14 @@ const isBelow = (nodes: Record<string, Node>, id: string, ancestor: string): boo
  */
 export function bootstrapSyncCache(previous: SyncCache, startCursor: string, listing: Node[]): SyncCache {
   if (!listing.every(hasKey)) throw new Error('[Vaulter] A listing without sync_key cannot seed the cache; update the server.')
+  const listedIds = new Set(listing.map(node => node.id))
   return {
     ...emptySyncCache(),
     cursor: startCursor,
     nodes: Object.fromEntries(listing.map(node => [node.id, node])),
     pinned: previous.pinned,
     // A pin outside the listing has to prove itself on its own.
-    revalidate: previous.pinned.filter(id => !listing.some(node => node.id === id)),
+    revalidate: previous.pinned.filter(id => !listedIds.has(id)),
   }
 }
 
@@ -196,8 +299,14 @@ export const unpinNode = (cache: SyncCache, id: string): SyncCache => ({
  * (404) means the reader no longer sees it and the pin is released.
  */
 export function resolveRevalidation(cache: SyncCache, id: string, current: Node | null): SyncCache {
+  if (!cache.revalidate.includes(id)) {
+    throw new Error(`[Vaulter] Revalidation for "${id}" is not pending.`)
+  }
   if (current === null) return unpinNode({ ...cache, nodes: Object.fromEntries(Object.entries(cache.nodes).filter(([key]) => key !== id)) }, id)
   if (!hasKey(current)) throw new Error('[Vaulter] A node without a sync_key cannot be trusted; update the server.')
+  if (current.id !== id) {
+    throw new Error(`[Vaulter] Revalidation response id mismatch: expected "${id}", got "${current.id}".`)
+  }
   return { ...cache, nodes: { ...cache.nodes, [current.id]: current }, revalidate: cache.revalidate.filter(p => p !== id) }
 }
 
