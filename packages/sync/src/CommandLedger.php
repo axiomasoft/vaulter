@@ -28,6 +28,7 @@ final class CommandLedger
         'file.commit',
         'node.rename',
         'node.move',
+        'merge.commit',
     ];
 
     public function __construct(

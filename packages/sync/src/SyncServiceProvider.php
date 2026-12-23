@@ -8,6 +8,7 @@ use Illuminate\Support\ServiceProvider;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Sync\Branches\BranchRepository;
 use Vaulter\Sync\Branches\BranchRetention;
+use Vaulter\Sync\Merge\PlanService;
 
 final class SyncServiceProvider extends ServiceProvider
 {
@@ -32,6 +33,15 @@ final class SyncServiceProvider extends ServiceProvider
             $branches = $app->make(BranchRepository::class);
 
             return new BranchRetention($branches);
+        });
+
+        $this->app->singleton(PlanService::class, static function ($app): PlanService {
+            /** @var VaulterDatabase $database */
+            $database = $app->make(VaulterDatabase::class);
+            /** @var CommandLedger $ledger */
+            $ledger = $app->make(CommandLedger::class);
+
+            return new PlanService($database, $ledger);
         });
     }
 

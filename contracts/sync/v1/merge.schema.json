@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vaulter.local/contracts/sync/v1/merge.schema.json",
+  "title": "Sync Merge Plan",
+  "description": "Immutable merge preview plan for two-phase preview/commit with conditional owner CAS on expected_remote_revision_id.",
+  "type": "object",
+  "required": [
+    "plan_id",
+    "tenant",
+    "actor",
+    "client_binding",
+    "document_id",
+    "base_revision_id",
+    "local_revision_id",
+    "expected_remote_revision_id",
+    "digest",
+    "rules_version",
+    "mode",
+    "conflict_ids",
+    "state",
+    "created_at",
+    "expires_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "client_binding": {
+      "type": "string",
+      "minLength": 1
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_revision_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "local_revision_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_remote_revision_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "rules_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["snapshot", "live"]
+    },
+    "conflict_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "state": {
+      "type": "string",
+      "enum": ["previewed", "committed", "expired", "aborted"]
+    },
+    "merged_revision_id": {
+      "type": ["string", "null"]
+    },
+    "operation_id": {
+      "type": ["string", "null"]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "committed_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    }
+  }
+}
