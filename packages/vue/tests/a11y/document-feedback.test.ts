@@ -60,11 +60,9 @@ describe('document feedback', () => {
   it.each([
     ['transport failure', new Error('dropped-after-commit')],
     ['revocation', new VaulterApiError({ status: 403, code: 'permission_denied' })],
-  ] as const)('announces the current failure during an explicit retry after 412 (%s)', async (_, failure) => {
+  ] as const)('keeps the conflict alert and blocks retry PUT after 412 (%s)', async () => {
     vi.useFakeTimers()
-    let reject!: (reason: unknown) => void
-    const retry = new Promise((_, fail) => { reject = fail })
-    const update = vi.fn().mockRejectedValueOnce(stale()).mockReturnValueOnce(retry)
+    const update = vi.fn().mockRejectedValueOnce(stale())
     const content = vi.fn().mockResolvedValueOnce(head('original')).mockResolvedValueOnce(head('other', '"2"'))
     const wrapper = mount(VaulterDocumentNode, {
       props: { node: makeDocument(), debounceMs: 100 },
@@ -76,28 +74,19 @@ describe('document feedback', () => {
     await vi.advanceTimersByTimeAsync(100)
     expect(wrapper.get('[role=alert]').text()).toContain('Someone saved')
     expect(wrapper.text()).toContain('Download my version')
-    const pending = wrapper.vm.save()
+    await wrapper.vm.save()
     await flushPromises()
-    expect(wrapper.get('[role=status]').text()).toBe('Waiting for confirmation')
-    expect(wrapper.find('[role=alert]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Download my version')
-    reject(failure)
-    await expect(pending).rejects.toBe(failure)
-    await flushPromises()
-    expect(wrapper.vm.saveState).toBe('error')
-    expect(wrapper.vm.head).toBeNull()
-    expect(wrapper.vm.conflict).toBeNull()
+    expect(wrapper.vm.saveState).toBe('conflict')
+    expect(wrapper.vm.conflict).not.toBeNull()
     expect(wrapper.vm.content).toEqual({ text: 'edited' })
     expect(wrapper.vm.dirty).toBe(true)
     expect(wrapper.get('[role=status]').text()).toBe('')
     expect(wrapper.findAll('[role=alert]')).toHaveLength(1)
-    expect(wrapper.get('[role=alert]').text()).toContain('Save not confirmed')
-    expect(wrapper.text()).not.toContain('Download my version')
+    expect(wrapper.text()).toContain('Download my version')
     expect(wrapper.emitted('saved')).toBeUndefined()
     await wrapper.get('button').trigger('click')
     await vi.advanceTimersByTimeAsync(100)
-    expect(update).toHaveBeenCalledTimes(2)
-    expect(wrapper.vm.error).toBe(failure)
+    expect(update).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
@@ -205,7 +194,7 @@ describe('document feedback', () => {
     expect(vm.head.value).toBeNull()
     expect(vm.content.value).toEqual({ text: 'mine' })
     expect(vm.saveState.value).toBe('conflict')
-    await expect(vm.save()).rejects.toThrow('ETag')
+    await expect(vm.save()).rejects.toMatchObject({ status: 412 })
     expect(update).toHaveBeenCalledOnce()
   })
 
@@ -219,7 +208,7 @@ describe('document feedback', () => {
     vm.setContent({ text: 'mine' })
     await expect(vm.save()).rejects.toMatchObject({ status: 412 })
     expect(vm.head.value?.content).toEqual({ text: 'other' })
-    await expect(vm.load()).rejects.toBe(denied)
+    await expect(vm.load({ forceDiscard: true })).rejects.toBe(denied)
     expect(vm.saveState.value).toBe('error')
     expect(vm.head.value).toBeNull()
     expect(vm.conflict.value).toBeNull()

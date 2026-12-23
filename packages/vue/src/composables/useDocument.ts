@@ -11,10 +11,17 @@ export interface UseDocumentOptions {
   debounceMs?: number
 }
 
+export interface DocumentLoadOptions {
+  /** Explicitly discard local edits and an active conflict to reload the server head. */
+  forceDiscard?: boolean
+}
+
 export interface UseDocumentReturn {
   /** The working content (what the editor shows); starts as the loaded head. */
   content: ShallowRef<DocumentBody | null>
-  /** The last content the server confirmed, with the ETag the next save sends in `If-Match`. */
+  /** The base snapshot (with its ETag) the current local edits started from. */
+  base: ShallowRef<DocumentContent | null>
+  /** The latest observable server head content (updated on load, save, and conflict refresh). */
   head: ShallowRef<DocumentContent | null>
   loading: Ref<boolean>
   saving: Ref<boolean>
@@ -26,18 +33,19 @@ export interface UseDocumentReturn {
   /** Unified save-lifecycle state for status indicators. */
   saveState: ComputedRef<DocumentSaveState>
   /**
-   * Set when a save answered 412. `content` keeps the local edits. Compare with
-   * the refreshed `head` before an explicit overwrite. A failed refresh or
-   * unconfirmed overwrite invalidates `head`. A successful `load()` replaces the draft.
+   * Set when a save answered 412. `content` keeps the local edits (L) and `base`
+   * keeps the original snapshot (B). `head` holds the refreshed server version (R).
+   * In conflict state, `save()`, `flush()`, and `load()` (without `forceDiscard`)
+   * refuse to overwrite or discard L.
    */
   conflict: ShallowRef<VaulterApiError | null>
-  /** Load the current-head content and capture its ETag. */
-  load: () => Promise<DocumentContent>
+  /** Load the current-head content and capture its ETag. Refuses to discard an open conflict unless `forceDiscard: true`. */
+  load: (options?: DocumentLoadOptions) => Promise<DocumentContent>
   /** Set the working content and schedule a debounced autosave. */
   setContent: (content: DocumentBody) => void
-  /** Force-flush a pending autosave immediately (null when none is pending). */
+  /** Force-flush a pending autosave immediately (null when none is pending or in conflict). */
   flush: () => Promise<DocumentContent | null>
-  /** Save now. Only a call made after a conflict is reported can overwrite that version. */
+  /** Save now. Refuses to perform another PUT while a conflict is active. */
   save: () => Promise<DocumentContent>
   exportAs: (format: string, options?: { revision?: string }) => Promise<DocumentExport>
 }
@@ -62,6 +70,7 @@ export function useDocumentSession(
   const debounceMs = options.debounceMs ?? 800
 
   const content = shallowRef<DocumentBody | null>(null)
+  const base = shallowRef<DocumentContent | null>(null)
   const head = shallowRef<DocumentContent | null>(null)
   const loading = ref(false)
   const saving = ref(false)
@@ -103,8 +112,10 @@ export function useDocumentSession(
     () => toValue(nodeId),
     () => {
       generation += 1
+      conflictGeneration += 1
       clearTimer()
       content.value = null
+      base.value = null
       head.value = null
       loading.value = false
       saving.value = false
@@ -134,24 +145,29 @@ export function useDocumentSession(
     return run
   }
 
-  function load(): Promise<DocumentContent> {
-    return enqueue(fetchHead)
+  function load(loadOptions?: DocumentLoadOptions): Promise<DocumentContent> {
+    return enqueue(() => fetchHead(loadOptions))
   }
 
-  async function fetchHead(): Promise<DocumentContent> {
+  async function fetchHead(loadOptions?: DocumentLoadOptions): Promise<DocumentContent> {
     const myGen = generation
     const currentId = toValue(nodeId)
+    if (conflict.value !== null && !loadOptions?.forceDiscard) {
+      throw conflict.value
+    }
     loading.value = true
     error.value = null
-    // A requested reload supersedes the comparison even if the read is denied.
+    // An explicit forceDiscard reload supersedes the conflict comparison even if the read is denied.
     if (conflict.value !== null) {
       conflict.value = null
       head.value = null
+      base.value = null
     }
     try {
       const loaded = await client.documents.content(currentId)
       if (myGen === generation) {
         head.value = loaded
+        base.value = loaded
         content.value = loaded.content
         editVersion.value = 0
         savedEditVersion.value = null
@@ -218,7 +234,7 @@ export function useDocumentSession(
     }
     // A queued save may use a preceding success's tag, but never a tag read after
     // a 412 the caller had not seen. Preserve the comparison and the working draft.
-    if (knownConflict !== conflictGeneration) {
+    if (knownConflict !== conflictGeneration || conflict.value !== null) {
       throw conflict.value ?? new Error('[Vaulter] A conflict superseded this save.')
     }
     const currentId = toValue(nodeId)
@@ -227,10 +243,7 @@ export function useDocumentSession(
       throw new Error('[Vaulter] Nothing to save — content has not been loaded or set.')
     }
 
-    // An explicit overwrite starts a new attempt. Its outcome supersedes the old 412.
-    const retrying = conflict.value !== null
-    conflict.value = null
-    const etag = head.value?.etag ?? null
+    const etag = base.value?.etag ?? head.value?.etag ?? null
     if (etag === null) {
       const missingTag = new Error(
         '[Vaulter] The document ETag is unknown: the server response did not expose it. '
@@ -249,6 +262,7 @@ export function useDocumentSession(
       const saved = await client.documents.update(currentId, content.value, { etag })
       if (myGen === generation) {
         head.value = saved
+        base.value = saved
         lastSavedAt.value = new Date().toISOString()
         savedEditVersion.value = Math.max(savedEditVersion.value ?? 0, versionAtStart)
       }
@@ -277,11 +291,6 @@ export function useDocumentSession(
             conflictGeneration += 1
             conflict.value = caught
           }
-        } else if (retrying) {
-          // A lost response can mean the server committed. A denial can mean access changed.
-          // Neither permits continuing to compare against the pre-retry head.
-          clearTimer()
-          head.value = null
         }
         if (myGen === generation) {
           error.value = caught
@@ -301,6 +310,7 @@ export function useDocumentSession(
 
   return {
     content,
+    base,
     head,
     loading,
     saving,

@@ -3,7 +3,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef
 import { VaulterApiError } from '../api/errors'
 import type { DocumentBody, Node } from '../api/types'
 import { VaulterCollaborationKey, type CollaborationHandle } from '../collaboration-adapter'
-import { useDocumentSession, type DocumentSaveState } from '../composables/useDocument'
+import { useDocumentSession, type DocumentLoadOptions, type DocumentSaveState } from '../composables/useDocument'
 import { useVaulterClient } from '../composables/useVaulterClient'
 import { useVaulterI18n } from '../i18n'
 
@@ -114,6 +114,7 @@ const isReadonly = computed<boolean>(() =>
 
 const {
   content,
+  base,
   head,
   loading,
   saving,
@@ -252,13 +253,16 @@ async function persist(): Promise<void> {
 }
 
 async function saveAll(): Promise<void> {
-  if (isReadonly.value || collaborative.value) {
+  if (isReadonly.value || collaborative.value || conflict.value !== null) {
     return
   }
   await saveRest()
 }
 
-async function loadAll(): Promise<void> {
+async function loadAll(options?: DocumentLoadOptions): Promise<void> {
+  if (conflict.value !== null && !options?.forceDiscard) {
+    return
+  }
   const mine = ++loadGeneration
   opening.value = true
   emittedOutdated = false
@@ -304,7 +308,7 @@ async function loadAll(): Promise<void> {
   }
 
   try {
-    await loadContent()
+    await loadContent(options)
   } finally {
     if (mine === loadGeneration) opening.value = false
   }
@@ -363,6 +367,7 @@ defineExpose({
   flush: persist,
   save: saveAll,
   content,
+  base,
   head,
   dirty,
   saveState,

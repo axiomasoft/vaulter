@@ -435,15 +435,15 @@ describe('useDocument', () => {
     await expect(vm.save()).rejects.toBe(error)
 
     expect(vm.conflict.value).toBe(error)
-    // The local edit survives; the head now carries the server's version and tag.
+    // The local edit survives; base keeps the original snapshot; head carries the server's version and tag.
     expect(vm.content.value).toEqual({ type: 'doc', v: 'mine' })
+    expect(vm.base.value?.etag).toBe('"20.1.1"')
     expect(vm.head.value?.etag).toBe('"20.1.2"')
 
-    // Saving again overwrites with the fresh tag; taking the server's version is load().
-    update.mockResolvedValueOnce(content({ type: 'doc', v: 'mine' }, '"20.1.3"'))
-    await vm.save()
-    expect(update).toHaveBeenLastCalledWith('20', { type: 'doc', v: 'mine' }, { etag: '"20.1.2"' })
-    expect(vm.conflict.value).toBeNull()
+    // H06: saving again refuses to overwrite; taking the server's version requires load({ forceDiscard: true }).
+    await expect(vm.save()).rejects.toBe(error)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(vm.conflict.value).toBe(error)
   })
 
   it('a missing precondition (428) is not a conflict', async () => {
@@ -553,10 +553,10 @@ describe('useDocument — overlapping saves', () => {
     expect(vm.saveState.value).toBe('conflict')
     expect(vm.lastSavedAt.value).toBeNull()
 
-    // Only a new action after the comparison is available authorizes this overwrite.
-    await vm.save()
-    expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' })
-    expect(vm.conflict.value).toBeNull()
+    // H06: even a new save() call refuses to overwrite while the conflict is active.
+    await expect(vm.save()).rejects.toBe(stale)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(vm.conflict.value).toBe(stale)
   })
 
   it('blocks saves requested during a conflict refresh and disarms edits made while waiting', async () => {
@@ -599,8 +599,8 @@ describe('useDocument — overlapping saves', () => {
     vm.setContent({ v: 'mine' })
     await expect(vm.save()).rejects.toBe(stale)
     await Promise.allSettled([vm.save(), vm.save()])
-    expect(update).toHaveBeenCalledTimes(2)
-    expect(vm.head.value?.content).toEqual({ v: 'newer' })
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(vm.head.value?.content).toEqual({ v: 'other' })
     expect(vm.conflict.value).toBe(stale)
   })
 

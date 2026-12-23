@@ -942,6 +942,11 @@ export interface DocumentExport {
 }
 
 // @public (undocumented)
+export interface DocumentLoadOptions {
+    forceDiscard?: boolean;
+}
+
+// @public (undocumented)
 export type DocumentRevision = Schemas['DocumentRevision'];
 
 // @public (undocumented)
@@ -5455,6 +5460,7 @@ export interface UseDocumentOptions {
 
 // @public (undocumented)
 export interface UseDocumentReturn {
+    base: ShallowRef<DocumentContent | null>;
     conflict: ShallowRef<VaulterApiError | null>;
     content: ShallowRef<DocumentBody | null>;
     dirty: ComputedRef<boolean>;
@@ -5467,7 +5473,7 @@ export interface UseDocumentReturn {
     flush: () => Promise<DocumentContent | null>;
     head: ShallowRef<DocumentContent | null>;
     lastSavedAt: Ref<string | null>;
-    load: () => Promise<DocumentContent>;
+    load: (options?: DocumentLoadOptions) => Promise<DocumentContent>;
     // (undocumented)
     loading: Ref<boolean>;
     save: () => Promise<DocumentContent>;

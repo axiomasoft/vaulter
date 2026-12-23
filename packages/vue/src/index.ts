@@ -46,7 +46,7 @@ export type { UseActivityReturn } from './composables/useActivity'
 export { useComments } from './composables/useComments'
 export type { UseCommentsReturn } from './composables/useComments'
 export { useDocument } from './composables/useDocument'
-export type { DocumentSaveState, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
+export type { DocumentLoadOptions, DocumentSaveState, UseDocumentOptions, UseDocumentReturn } from './composables/useDocument'
 export { useRevisions } from './composables/useRevisions'
 export type { UseRevisionsReturn } from './composables/useRevisions'
 

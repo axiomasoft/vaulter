@@ -139,10 +139,10 @@ describe('useDocument — conflict and load ordering', () => {
     expect(vm.conflict.value).not.toBeNull()
     expect(vm.content.value).toEqual({ v: 'C3' })
 
-    // The user decides: an explicit save overwrites with the re-read tag.
-    await vm.save()
-    expect(update).toHaveBeenLastCalledWith('20', { v: 'C3' }, { etag: '"E2"' })
-    expect(vm.conflict.value).toBeNull()
+    // H06: while in conflict, even an explicit save refuses to overwrite with the re-read tag.
+    await expect(vm.save()).rejects.toMatchObject({ status: 412 })
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(vm.conflict.value).not.toBeNull()
   })
 
   it('does not autosave while a conflict is open, even for further edits', async () => {
