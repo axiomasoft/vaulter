@@ -1,0 +1,29 @@
+{
+  "schema": "vaulter.host.consumers/v1",
+  "pinnedPackage": "@vaulter/office-host",
+  "version": "1.0.0-h07",
+  "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "consumers": [
+    {
+      "name": "laravel",
+      "repo": "vaulter",
+      "baseCommit": "0ba97e41080dd81f4575e3eb46ea1156f244310e",
+      "transport": "http",
+      "compatibilityLabel": "pending-review"
+    },
+    {
+      "name": "flexcrm",
+      "repo": "flexcrm",
+      "baseCommit": "ef9f0e7d55262254b2aac9ce517a9e26e9fc75fc",
+      "transport": "http",
+      "compatibilityLabel": "pending-review"
+    },
+    {
+      "name": "desktop",
+      "repo": "vaulter-office",
+      "baseCommit": "b84714793aa3a9e4ae022ac285c1ea3be86faf39",
+      "transport": "ipc",
+      "compatibilityLabel": "pending-review"
+    }
+  ]
+}
