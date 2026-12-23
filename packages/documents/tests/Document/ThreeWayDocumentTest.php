@@ -55,3 +55,17 @@ it('reproduces all 40 MG03 contract cases', function (): void {
         expect($actual['losses'])->toBe($expected['losses'], $case['id']);
     }
 });
+
+it('rejects invalid snapshot data before reporting a no-op or committing', function (): void {
+    $merger = new ThreeWayDocument;
+    $snapshot = ['blocks' => [['id' => 'a', 'text' => 'A']]];
+    foreach ([
+        ['blocks' => 'invalid'],
+        ['blocks' => [['id' => 'a', 'marks' => [[1, '2', 'bold']]]]],
+        ['anchors' => [['note', 'a', 2, 1]]],
+        ['suggestions' => [['suggestion', 'a']]],
+    ] as $invalid) {
+        $result = $merger->merge($snapshot, $snapshot, $invalid + $snapshot);
+        expect($result['decision'])->toBe('blocked')->and($result)->not->toHaveKey('candidate');
+    }
+});

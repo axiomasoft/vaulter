@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Merge;
 
+use UnexpectedValueException;
 use Vaulter\Documents\Contracts\AtomicDocumentMutation;
 use Vaulter\Documents\Contracts\LockedDocumentMutation;
 use Vaulter\Drive\Operations\DriveContext;
@@ -119,8 +120,12 @@ final class CommitSnapshotMerge
         }
 
         $result = $this->merger->merge($base, $local, $remote);
-        if (($result['decision'] ?? null) !== 'merge') {
+        if ($result['decision'] !== 'merge') {
             return $result;
+        }
+
+        if (!isset($result['candidate'])) {
+            throw new UnexpectedValueException('A merge decision requires a candidate.');
         }
 
         if ($this->reviewGuard !== null && $base !== null) {
@@ -152,7 +157,21 @@ final class CommitSnapshotMerge
         if (isset($context['receiptLookup']) && is_callable($context['receiptLookup'])) {
             $found = ($context['receiptLookup'])($operationId);
 
-            return is_array($found) ? $found : null;
+            if ($found === null) {
+                return null;
+            }
+            if (!is_array($found)) {
+                throw new UnexpectedValueException('Invalid snapshot receipt.');
+            }
+            $receipt = [];
+            foreach ($found as $key => $value) {
+                if (!is_string($key)) {
+                    throw new UnexpectedValueException('Invalid snapshot receipt key.');
+                }
+                $receipt[$key] = $value;
+            }
+
+            return $receipt;
         }
 
         return $this->receipts[$operationId] ?? null;

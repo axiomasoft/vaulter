@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace Vaulter\Documents\Merge;
 
 /**
+ * @phpstan-type Block array{id?: mixed, text?: string, marks?: list<array{int,int,string}>, breaks?: list<mixed>, ...}
+ * @phpstan-type Anchor array{string,string,int,int}
+ *
  * Pure three-way merge for structured block documents (PHP counterpart of `@vaulter/vue` threeWay.ts).
  * Operates strictly in UTF-16 code unit coordinates to match TipTap / ProseMirror / JS.
  */
 final class ThreeWayDocument
 {
     /**
-     * @param  array<string, mixed>|null $base
-     * @param  array<string, mixed>      $local
-     * @param  array<string, mixed>      $remote
-     * @return array<string, mixed>
+     * @param  array<string, mixed>|null                                      $base
+     * @param  array<string, mixed>                                           $local
+     * @param  array<string, mixed>                                           $remote
+     * @return array{decision: string, candidate?: array<string, mixed>, ...}
      */
     public function merge(?array $base, array $local, array $remote): array
     {
@@ -30,13 +33,13 @@ final class ThreeWayDocument
         if (($remote['pending'] ?? false) === true) {
             return $this->blocked('pending_checkpoint');
         }
-        if (isset($remote['schemaVersion']) && (int) $remote['schemaVersion'] > 2) {
+        if (isset($remote['schemaVersion']) && (!is_int($remote['schemaVersion']) || $remote['schemaVersion'] > 2)) {
             return $this->copy('unsupported_schema');
         }
         if ($base === null) {
             return $this->copy('base_unavailable');
         }
-        if (isset($remote['generation']) && (int) $remote['generation'] !== (int) ($base['generation'] ?? 1)) {
+        if (isset($remote['generation']) && (!is_int($remote['generation']) || $remote['generation'] !== ($base['generation'] ?? 1))) {
             return $this->conflict('generation_changed');
         }
 
@@ -90,9 +93,19 @@ final class ThreeWayDocument
             return $this->conflict('container_changed');
         }
 
-        $bIdx = $this->indexBlocks($base['blocks'] ?? []);
-        $lIdx = $this->indexBlocks($local['blocks'] ?? []);
-        $rIdx = $this->indexBlocks($remote['blocks'] ?? []);
+        $baseBlocks = $base['blocks'] ?? [];
+        $localBlocks = $local['blocks'] ?? [];
+        $remoteBlocks = $remote['blocks'] ?? [];
+        $anchors = $remote['anchors'] ?? [];
+        $suggestions = $remote['suggestions'] ?? [];
+        if (!$this->validBlocks($baseBlocks) || !$this->validBlocks($localBlocks) || !$this->validBlocks($remoteBlocks)
+            || !$this->validRanges($anchors) || !$this->validRanges($suggestions)) {
+            return $this->blocked('invalid_snapshot');
+        }
+
+        $bIdx = $this->indexBlocks($baseBlocks);
+        $lIdx = $this->indexBlocks($localBlocks);
+        $rIdx = $this->indexBlocks($remoteBlocks);
 
         if ($bIdx['duplicate'] || $lIdx['duplicate'] || $rIdx['duplicate']) {
             return $this->blocked('duplicate_id');
@@ -101,8 +114,8 @@ final class ThreeWayDocument
             return $this->copy('unmapped_identity');
         }
 
-        $localChanged = !$this->blocksEqual($base['blocks'] ?? [], $local['blocks'] ?? []);
-        if (!$localChanged || $this->blocksEqual($local['blocks'] ?? [], $remote['blocks'] ?? [])) {
+        $localChanged = !$this->blocksEqual($baseBlocks, $localBlocks);
+        if (!$localChanged || $this->blocksEqual($localBlocks, $remoteBlocks)) {
             return [
                 'decision' => 'noop',
                 'reason' => 'already_current',
@@ -111,11 +124,11 @@ final class ThreeWayDocument
             ];
         }
 
-        foreach ([$base, $local, $remote] as $snap) {
-            foreach ($snap['blocks'] ?? [] as $block) {
-                $text = (string) ($block['text'] ?? '');
+        foreach ([$baseBlocks, $localBlocks, $remoteBlocks] as $blocks) {
+            foreach ($blocks as $block) {
+                $text = $block['text'] ?? '';
                 foreach ($block['marks'] ?? [] as $mark) {
-                    if (!$this->isValidUtf16Range($text, $mark[0] ?? -1, $mark[1] ?? -1)) {
+                    if (!$this->isValidUtf16Range($text, $mark[0], $mark[1])) {
                         return $this->blocked('invalid_utf16');
                     }
                 }
@@ -159,7 +172,7 @@ final class ThreeWayDocument
 
                 continue;
             }
-            if ($lb === null && $rb !== null) {
+            if ($lb === null) {
                 if (($rb['text'] ?? '') !== ($bb['text'] ?? '') || !$this->marksEqual($rb['marks'] ?? [], $bb['marks'] ?? [])) {
                     return $this->conflict('delete_edit', $id);
                 }
@@ -167,7 +180,7 @@ final class ThreeWayDocument
 
                 continue;
             }
-            if ($lb !== null && $rb === null) {
+            if ($rb === null) {
                 if (($lb['text'] ?? '') !== ($bb['text'] ?? '') || !$this->marksEqual($lb['marks'] ?? [], $bb['marks'] ?? [])) {
                     return $this->conflict('delete_edit', $id);
                 }
@@ -176,8 +189,8 @@ final class ThreeWayDocument
                 continue;
             }
 
-            $lDiff = $this->computeTextEdit((string) ($bb['text'] ?? ''), (string) ($lb['text'] ?? ''));
-            $rDiff = $this->computeTextEdit((string) ($bb['text'] ?? ''), (string) ($rb['text'] ?? ''));
+            $lDiff = $this->computeTextEdit($bb['text'] ?? '', $lb['text'] ?? '');
+            $rDiff = $this->computeTextEdit($bb['text'] ?? '', $rb['text'] ?? '');
 
             if (($lDiff['ambiguous'] && $rDiff['changed']) || ($rDiff['ambiguous'] && $lDiff['changed'])) {
                 return $this->conflict('ambiguous_alignment', $id);
@@ -191,20 +204,20 @@ final class ThreeWayDocument
 
             if ($lMarksChanged && $rDiff['edit'] !== null) {
                 foreach ($lMarks as $m) {
-                    if ($this->rangeOverlapsEdit((int) $m[0], (int) $m[1], $rDiff['edit'])) {
+                    if ($this->rangeOverlapsEdit($m[0], $m[1], $rDiff['edit'])) {
                         return $this->conflict('mark_text_overlap', $id);
                     }
                 }
             }
             if ($rMarksChanged && $lDiff['edit'] !== null) {
                 foreach ($rMarks as $m) {
-                    if ($this->rangeOverlapsEdit((int) $m[0], (int) $m[1], $lDiff['edit'])) {
+                    if ($this->rangeOverlapsEdit($m[0], $m[1], $lDiff['edit'])) {
                         return $this->conflict('mark_text_overlap', $id);
                     }
                 }
             }
 
-            $mergedText = (string) ($bb['text'] ?? '');
+            $mergedText = $bb['text'] ?? '';
             $blockLocalEdits = [];
             if ($lDiff['edit'] !== null && $rDiff['edit'] !== null) {
                 $code = $this->editsConflict($lDiff['edit'], $rDiff['edit']);
@@ -214,10 +227,10 @@ final class ThreeWayDocument
                 $mergedText = $this->applyTextEdits($mergedText, [$lDiff['edit'], $rDiff['edit']]);
                 $blockLocalEdits[] = $lDiff['edit'];
             } elseif ($lDiff['edit'] !== null) {
-                $mergedText = (string) ($lb['text'] ?? '');
+                $mergedText = $lb['text'] ?? '';
                 $blockLocalEdits[] = $lDiff['edit'];
             } elseif ($rDiff['edit'] !== null) {
-                $mergedText = (string) ($rb['text'] ?? '');
+                $mergedText = $rb['text'] ?? '';
             }
 
             if ($blockLocalEdits !== []) {
@@ -229,34 +242,34 @@ final class ThreeWayDocument
                 $out['marks'] = $this->mergeMarks($bMarks, $lMarks, $rMarks);
             }
             if (array_key_exists('breaks', $bb) || array_key_exists('breaks', $lb) || array_key_exists('breaks', $rb)) {
-                $out['breaks'] = array_values($lb['breaks'] ?? $rb['breaks'] ?? $bb['breaks'] ?? []);
+                $out['breaks'] = $lb['breaks'] ?? $rb['breaks'] ?? $bb['breaks'] ?? [];
             }
             $mergedMap[$id] = $out;
         }
 
         $suggestionsOut = [];
-        foreach ($remote['suggestions'] ?? [] as $sug) {
+        foreach ($suggestions as $sug) {
             [$sugId, $blockId, $start, $end] = $sug;
             $lEdits = $localEditsByBlock[$blockId] ?? [];
             foreach ($lEdits as $edit) {
-                if ($this->rangeOverlapsEdit((int) $start, (int) $end, $edit)) {
-                    return $this->conflict('review_overlap', (string) $blockId);
+                if ($this->rangeOverlapsEdit($start, $end, $edit)) {
+                    return $this->conflict('review_overlap', $blockId);
                 }
             }
             if (isset($deletedBlocks[$blockId])) {
-                return $this->conflict('review_overlap', (string) $blockId);
+                return $this->conflict('review_overlap', $blockId);
             }
             $suggestionsOut[] = [
                 $sugId,
                 $blockId,
-                $this->shiftOffset((int) $start, $lEdits),
-                $this->shiftOffset((int) $end, $lEdits),
+                $this->shiftOffset($start, $lEdits),
+                $this->shiftOffset($end, $lEdits),
             ];
         }
 
         $anchorsOut = [];
         $detached = [];
-        foreach ($remote['anchors'] ?? [] as $anchor) {
+        foreach ($anchors as $anchor) {
             [$anchorId, $blockId, $start, $end] = $anchor;
             if (isset($deletedBlocks[$blockId])) {
                 $detached[] = $anchorId;
@@ -267,8 +280,8 @@ final class ThreeWayDocument
             $anchorsOut[] = [
                 $anchorId,
                 $blockId,
-                $this->shiftOffset((int) $start, $lEdits),
-                $this->shiftOffset((int) $end, $lEdits),
+                $this->shiftOffset($start, $lEdits),
+                $this->shiftOffset($end, $lEdits),
             ];
         }
 
@@ -330,7 +343,7 @@ final class ThreeWayDocument
         return $result;
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{decision: 'conflict', reason: string, conflicts: list<array<string, mixed>>, losses: list<array<string, mixed>>} */
     private function conflict(string $code, ?string $blockId = null): array
     {
         $item = ['code' => $code];
@@ -347,8 +360,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array<string, mixed>> $losses
-     * @return array<string, mixed>
+     * @param  list<array<string, mixed>>                                                                                            $losses
+     * @return array{decision: 'blocked', reason: string, conflicts: list<array<string, mixed>>, losses: list<array<string, mixed>>}
      */
     private function blocked(string $reason, array $losses = []): array
     {
@@ -356,17 +369,56 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param  list<array<string, mixed>> $losses
-     * @return array<string, mixed>
+     * @param  list<array<string, mixed>>                                                                                         $losses
+     * @return array{decision: 'copy', reason: string, conflicts: list<array<string, mixed>>, losses: list<array<string, mixed>>}
      */
     private function copy(string $reason, array $losses = []): array
     {
         return ['decision' => 'copy', 'reason' => $reason, 'conflicts' => [], 'losses' => $losses];
     }
 
+    /** @phpstan-assert-if-true list<Block> $blocks */
+    private function validBlocks(mixed $blocks): bool
+    {
+        if (!is_array($blocks) || !array_is_list($blocks)) {
+            return false;
+        }
+        foreach ($blocks as $block) {
+            if (!is_array($block) || !is_string($block['text'] ?? '')) {
+                return false;
+            }
+            $breaks = $block['breaks'] ?? [];
+            $marks = $block['marks'] ?? [];
+            if (!is_array($breaks) || !array_is_list($breaks) || !is_array($marks) || !array_is_list($marks)) {
+                return false;
+            }
+            foreach ($marks as $mark) {
+                if (!is_array($mark) || !array_is_list($mark) || count($mark) !== 3
+                    || !is_int($mark[0]) || !is_int($mark[1]) || !is_string($mark[2])) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /** @phpstan-assert-if-true list<Anchor> $ranges */
+    private function validRanges(mixed $ranges): bool
+    {
+        if (!is_array($ranges) || !array_is_list($ranges)) {
+            return false;
+        }
+
+        return array_all($ranges, static fn (mixed $range): bool => is_array($range)
+            && array_is_list($range) && count($range) === 4
+            && is_string($range[0]) && is_string($range[1]) && is_int($range[2]) && is_int($range[3])
+            && $range[2] >= 0 && $range[3] >= $range[2]);
+    }
+
     /**
-     * @param  list<array<string, mixed>>                                                                            $blocks
-     * @return array{map: array<string, array<string, mixed>>, order: list<string>, duplicate: bool, unmapped: bool}
+     * @param  list<Block>                                                                            $blocks
+     * @return array{map: array<string, Block>, order: list<string>, duplicate: bool, unmapped: bool}
      */
     private function indexBlocks(array $blocks): array
     {
@@ -394,8 +446,8 @@ final class ThreeWayDocument
     }
 
     /**
-     * @param list<array<string, mixed>> $a
-     * @param list<array<string, mixed>> $b
+     * @param list<Block> $a
+     * @param list<Block> $b
      */
     private function blocksEqual(array $a, array $b): bool
     {
@@ -453,14 +505,14 @@ final class ThreeWayDocument
             $k = "{$m[0]}:{$m[1]}:{$m[2]}";
             if (!isset($seen[$k])) {
                 $seen[$k] = true;
-                $result[] = [(int) $m[0], (int) $m[1], (string) $m[2]];
+                $result[] = [$m[0], $m[1], $m[2]];
             }
         }
         foreach ($remoteMarks as $m) {
             $k = "{$m[0]}:{$m[1]}:{$m[2]}";
             if (!isset($baseSet[$k]) && !isset($seen[$k])) {
                 $seen[$k] = true;
-                $result[] = [(int) $m[0], (int) $m[1], (string) $m[2]];
+                $result[] = [$m[0], $m[1], $m[2]];
             }
         }
 
@@ -501,11 +553,8 @@ final class ThreeWayDocument
         if ($start < 0 || $end < $start || $end > $len) {
             return false;
         }
-        if ($this->isSurrogateSplit($units, $start) || $this->isSurrogateSplit($units, $end)) {
-            return false;
-        }
 
-        return true;
+        return !$this->isSurrogateSplit($units, $start) && !$this->isSurrogateSplit($units, $end);
     }
 
     /** @param  list<int>  $units */
@@ -565,7 +614,7 @@ final class ThreeWayDocument
     /** @param  list<array{start: int, end: int, inserted: list<int>}>  $edits */
     private function applyTextEdits(string $base, array $edits): string
     {
-        usort($edits, static fn (array $a, array $b): int => $a['start'] <=> $b['start'] ?: $a['end'] <=> $b['end']);
+        usort($edits, static fn (array $a, array $b): int => [$a['start'], $a['end']] <=> [$b['start'], $b['end']]);
         $b = $this->toUtf16Units($base);
         $out = [];
         $cursor = 0;
