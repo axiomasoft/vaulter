@@ -5953,6 +5953,8 @@ export default VaulterPlugin;
 export interface VaulterPluginOptions extends VaulterClientOptions {
     client?: VaulterClient;
     collaboration?: CollaborationAdapter;
+    // Warning: (ae-forgotten-export) The symbol "HostAdapter" needs to be exported by the entry point index.d.ts
+    host?: HostAdapter;
     i18n?: VaulterI18nOptions;
     viewers?: Record<string, ViewerEntry>;
 }

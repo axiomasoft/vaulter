@@ -1,0 +1,97 @@
+{
+  "v": 1,
+  "workspaceId": "w_demo",
+  "epoch": 7,
+  "resourceId": "r_42",
+  "initial": {
+    "revision": "\"etag-1\"",
+    "etag": "\"etag-1\"",
+    "abilities": ["read", "write"],
+    "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "v1" }] }] }
+  },
+  "steps": [
+    {
+      "name": "save_ok",
+      "command": {
+        "v": 1,
+        "workspaceId": "w_demo",
+        "epoch": 7,
+        "resourceId": "r_42",
+        "operationId": "bb481150-8196-4015-a534-4dd064325370",
+        "baseRevision": "\"etag-1\"",
+        "kind": "document.replaceSnapshot",
+        "payload": {
+          "schemaVersion": 2,
+          "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "v2" }] }] }
+        }
+      },
+      "expect": {
+        "status": "committed",
+        "durability": "local",
+        "writeAttempts": 1
+      }
+    },
+    {
+      "name": "retry_same_operation",
+      "command": {
+        "v": 1,
+        "workspaceId": "w_demo",
+        "epoch": 7,
+        "resourceId": "r_42",
+        "operationId": "bb481150-8196-4015-a534-4dd064325370",
+        "baseRevision": "\"etag-1\"",
+        "kind": "document.replaceSnapshot",
+        "payload": {
+          "schemaVersion": 2,
+          "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "v2" }] }] }
+        }
+      },
+      "expect": {
+        "status": "committed",
+        "writeAttempts": 1
+      }
+    },
+    {
+      "name": "stale_conflict",
+      "command": {
+        "v": 1,
+        "workspaceId": "w_demo",
+        "epoch": 7,
+        "resourceId": "r_42",
+        "operationId": "22222222-8196-4015-a534-4dd064325370",
+        "baseRevision": "\"etag-1\"",
+        "kind": "document.replaceSnapshot",
+        "payload": {
+          "schemaVersion": 2,
+          "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "stale" }] }] }
+        }
+      },
+      "expect": {
+        "status": "conflict",
+        "errorCode": "stale_write",
+        "writeAttempts": 2
+      }
+    },
+    {
+      "name": "wrong_workspace_rejected",
+      "command": {
+        "v": 1,
+        "workspaceId": "w_other",
+        "epoch": 7,
+        "resourceId": "r_42",
+        "operationId": "33333333-8196-4015-a534-4dd064325370",
+        "baseRevision": "\"etag-1\"",
+        "kind": "document.replaceSnapshot",
+        "payload": {
+          "schemaVersion": 2,
+          "content": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "cross" }] }] }
+        }
+      },
+      "expect": {
+        "status": "rejected",
+        "errorCode": "workspace_mismatch",
+        "writeAttempts": 2
+      }
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-import type { App } from 'vue'
+import type { App, InjectionKey } from 'vue'
 import { createVaulterClient, type VaulterClient, type VaulterClientOptions } from './api/client'
 import { VaulterCollaborationKey, type CollaborationAdapter } from './collaboration-adapter'
 import { vaulterClientKey } from './composables/useVaulterClient'
+import type { HostAdapter } from '@vaulter/host'
 import { createVaulterI18n, vaulterI18nKey, type VaulterI18nOptions } from './i18n'
 import { builtinViewers } from './viewers/builtin'
 import { createViewerRegistry, viewerRegistryKey, type ViewerEntry, type ViewerRegistry } from './viewers/registry'
@@ -19,9 +20,13 @@ import VaulterUnsupportedNode from './components/VaulterUnsupportedNode.vue'
 import VaulterUploader from './components/VaulterUploader.vue'
 import VaulterViewer from './viewers/VaulterViewer.vue'
 
+export const vaulterHostKey: InjectionKey<HostAdapter> = Symbol('vaulter-host')
+
 export interface VaulterPluginOptions extends VaulterClientOptions {
   /** Provide a pre-built client instead of constructing one from the options. */
   client?: VaulterClient
+  /** Optional host adapter for migrated port operations. Legacy client continues to work without it. */
+  host?: HostAdapter
   /**
    * Viewers by `presentation.viewer.key`, merged over the built-in ones: a host adds its own
    * (`'acme/diagram': () => import('./DiagramViewer.vue')`) or replaces any built-in key.
@@ -49,6 +54,9 @@ export function provideViewerRegistry(app: App, registry: ViewerRegistry): void 
 export const VaulterPlugin = {
   install(app: App, options: VaulterPluginOptions = {}): void {
     app.provide(vaulterClientKey, options.client ?? createVaulterClient(options))
+    if (options.host) {
+      app.provide(vaulterHostKey, options.host)
+    }
     // One registry per app: viewers registered on one application never leak into another.
     app.provide(viewerRegistryKey, createViewerRegistry({ ...builtinViewers(), ...options.viewers }))
     app.provide(vaulterI18nKey, createVaulterI18n(options.i18n))

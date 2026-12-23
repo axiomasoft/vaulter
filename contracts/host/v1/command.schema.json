@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vaulter.dev/contracts/host/v1/command.schema.json",
+  "title": "Vaulter Host Command v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "workspaceId",
+    "epoch",
+    "resourceId",
+    "operationId",
+    "baseRevision",
+    "kind",
+    "payload"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "workspaceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "resourceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseRevision": {
+      "type": ["string", "null"]
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["document.replaceSnapshot", "document.createSnapshot"]
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "payloadRef": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "content": {}
+      }
+    }
+  }
+}

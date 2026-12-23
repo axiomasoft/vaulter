@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Vaulter monorepo — Vue components and VitePress documentation.",
   "workspaces": [
+    "packages/host",
     "packages/vue"
   ],
   "engines": {

@@ -65,6 +65,7 @@
     "@tiptap/pm": "^3.34.0"
   },
   "dependencies": {
+    "@vaulter/host": "0.1.0",
     "@tiptap/extension-link": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "@tiptap/vue-3": "^3.34.0"

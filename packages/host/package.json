@@ -1,0 +1,23 @@
+{
+  "name": "@vaulter/host",
+  "version": "0.1.0",
+  "description": "Host port contracts, closed command registry, validators, and reference memory adapter for Vaulter.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "types": "./src/index.ts",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
