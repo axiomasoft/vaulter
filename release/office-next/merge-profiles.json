@@ -1,0 +1,93 @@
+{
+  "schema": "office-next.merge-profiles.v1",
+  "protocol": "specs/merge/protocol.md",
+  "updatedFor": "MG10",
+  "invariants": {
+    "immutableInputs": ["B", "L", "R"],
+    "clockWinnerSelection": false,
+    "preserveL2AcrossLReceipt": true,
+    "ownerConditionalCommit": "If-Match expectedRemote"
+  },
+  "profiles": [
+    {
+      "id": "rich-text@2",
+      "schemaVersion": 2,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office", "flexcrm"],
+      "autoApply": true,
+      "fallback": "copy",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#rich-text-2"
+    },
+    {
+      "id": "workbook@2",
+      "schemaVersion": 2,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office", "flexcrm"],
+      "autoApply": true,
+      "fallback": "copy",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#workbook-2"
+    },
+    {
+      "id": "xlsx@1",
+      "schemaVersion": 1,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office"],
+      "autoApply": false,
+      "fallback": "copy",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#xlsx-1"
+    },
+    {
+      "id": "live@2",
+      "schemaVersion": 2,
+      "mode": "live",
+      "hosts": ["vaulter-office", "flexcrm"],
+      "autoApply": false,
+      "fallback": "copy",
+      "requiresHub": true,
+      "evidence": "evidence/MG10/report.md#live-2"
+    },
+    {
+      "id": "html-source@1",
+      "schemaVersion": 1,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office"],
+      "autoApply": false,
+      "fallback": "copy",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#html-source-1"
+    },
+    {
+      "id": "markdown-source@1",
+      "schemaVersion": 1,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office", "flexcrm"],
+      "autoApply": true,
+      "fallback": "copy",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#markdown-source-1"
+    },
+    {
+      "id": "pdf-layer@1",
+      "schemaVersion": 1,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office"],
+      "autoApply": false,
+      "fallback": "copy",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#pdf-layer-1"
+    },
+    {
+      "id": "file-tree@1",
+      "schemaVersion": 1,
+      "mode": "snapshot",
+      "hosts": ["vaulter-office", "flexcrm"],
+      "autoApply": false,
+      "fallback": "blocked",
+      "requiresHub": false,
+      "evidence": "evidence/MG10/report.md#file-tree-1"
+    }
+  ]
+}
