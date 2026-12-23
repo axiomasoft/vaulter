@@ -27,7 +27,7 @@ export const emptySyncCache = (): SyncCache => ({ cursor: null, pendingCursor: n
 
 const isRemove = (change: Change): change is ChangeRemove => change.operation === 'remove'
 
-const hasKey = (node: Node): boolean => typeof node.sync_key === 'string' && node.sync_key !== ''
+const hasKey = (node: Node): node is Node & { sync_key: string } => typeof node.sync_key === 'string' && node.sync_key !== ''
 
 /**
  * A cache holding a node without a string `sync_key` (live or in the trash view) was built before keyed

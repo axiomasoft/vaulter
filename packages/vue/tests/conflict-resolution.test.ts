@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   buildReusableHints,
   useConflictResolution,
+  type ConflictCommitRequest,
   type ConflictCommitResult,
   type ConflictResolutionPorts,
   type MergePlanSnapshot,
@@ -75,7 +76,7 @@ describe('useConflictResolution (MG09)', () => {
   it('prevents duplicate commit on double click and keeps one operationId', async () => {
     let resolveCommit!: (value: ConflictCommitResult) => void
     const commitPlan = vi.fn(
-      () =>
+      (_input: ConflictCommitRequest) =>
         new Promise<ConflictCommitResult>((resolve) => {
           resolveCommit = resolve
         }),
@@ -127,7 +128,7 @@ describe('useConflictResolution (MG09)', () => {
       plan: prevPlan,
       ports: makePorts({
         commitPlan: vi.fn(async () => ({
-          status: 'stale',
+          status: 'stale' as const,
           nextPlan,
           message: 'Remote changed',
         })),
@@ -175,7 +176,7 @@ describe('useConflictResolution (MG09)', () => {
     const resolver = useConflictResolution({
       plan: makePlan({ conflicts: [makePlan().conflicts[0]!] }),
       ports: makePorts({
-        commitPlan: vi.fn(async () => ({ status: 'revoked' })),
+        commitPlan: vi.fn(async () => ({ status: 'revoked' as const })),
       }),
       canExport: true,
       onRevoked,

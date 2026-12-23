@@ -4,14 +4,14 @@
 
 ```ts
 
-import type { App } from 'vue';
+import { App } from 'vue';
 import { Component } from 'vue';
 import { ComponentOptionsMixin } from 'vue';
 import { ComponentProvideOptions } from 'vue';
 import { ComputedRef } from 'vue';
 import { DefineComponent } from 'vue';
 import { Extension } from '@tiptap/core';
-import type { InjectionKey } from 'vue';
+import { InjectionKey } from 'vue';
 import { MaybeRefOrGetter } from 'vue';
 import { PublicProps } from 'vue';
 import { Reactive } from 'vue';
@@ -38,58 +38,11 @@ export interface BlockIdOptions {
     types: string[];
 }
 
-// @public (undocumented)
-export type BuiltinViewerKey = (typeof VIEWER_KEYS)[keyof typeof VIEWER_KEYS];
-
 // @public
 export function buildReusableHints(previousPlan: MergePlanSnapshot, previousResolutions: readonly ConflictResolutionEntry[], nextPlan: MergePlanSnapshot): Record<string, ConflictResolutionEntry>;
 
-// @public
-export type ConflictChoice = 'local' | 'remote' | 'manual';
-
-// @public
-export type ConflictCommitStatus = 'idle' | 'submitting' | 'checking' | 'committed' | 'stale' | 'revoked' | 'unknown';
-
-// @public
-export interface ConflictFragment {
-    author?: string;
-    baseValue?: string;
-    choices: ConflictChoice[];
-    hint?: ConflictResolutionEntry;
-    id: string;
-    label?: string;
-    localValue: string;
-    location: string;
-    reason: string;
-    remoteValue: string;
-}
-
-// @public
-export interface ConflictResolutionEntry {
-    choice: ConflictChoice;
-    id: string;
-    text?: string;
-}
-
-// @public
-export interface MergePlanSnapshot {
-    baseRevision: string;
-    conflicts: readonly ConflictFragment[];
-    expectedRemote: string;
-    expiresAt?: string;
-    localRevision: string;
-    losses?: readonly string[];
-    planDigest: string;
-    planId: string;
-    profile?: string;
-    review?: readonly string[];
-}
-
-// @public
-export function useConflictResolution(options: UseConflictResolutionOptions): UseConflictResolutionReturn;
-
-// @public
-export const VaulterConflictResolver: DefineComponent<any, any, any>;
+// @public (undocumented)
+export type BuiltinViewerKey = (typeof VIEWER_KEYS)[keyof typeof VIEWER_KEYS];
 
 // @public
 export function builtinViewers(): Record<BuiltinViewerKey, ViewerEntry>;
@@ -896,6 +849,88 @@ export interface components {
 }
 
 // @public (undocumented)
+export type ConflictChoice = 'local' | 'remote' | 'manual';
+
+// @public (undocumented)
+export interface ConflictCommitRequest {
+    // (undocumented)
+    expectedRemote: string;
+    // (undocumented)
+    operationId: string;
+    // (undocumented)
+    planDigest: string;
+    // (undocumented)
+    planId: string;
+    // (undocumented)
+    resolutions: ConflictResolutionEntry[];
+}
+
+// @public (undocumented)
+export interface ConflictCommitResult {
+    // (undocumented)
+    message?: string;
+    // (undocumented)
+    nextPlan?: MergePlanSnapshot;
+    // (undocumented)
+    resultRevision?: string;
+    // (undocumented)
+    status: 'committed' | 'stale' | 'revoked' | 'unknown';
+}
+
+// @public (undocumented)
+export type ConflictCommitStatus = 'idle' | 'submitting' | 'checking' | 'committed' | 'stale' | 'revoked' | 'unknown';
+
+// @public (undocumented)
+export interface ConflictFragment {
+    // (undocumented)
+    author?: string;
+    // (undocumented)
+    baseValue?: string;
+    // (undocumented)
+    choices: ConflictChoice[];
+    // (undocumented)
+    hint?: ConflictResolutionEntry;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    label?: string;
+    // (undocumented)
+    localValue: string;
+    // (undocumented)
+    location: string;
+    // (undocumented)
+    reason: string;
+    // (undocumented)
+    remoteValue: string;
+}
+
+// @public (undocumented)
+export interface ConflictResolutionEntry {
+    // (undocumented)
+    choice: ConflictChoice;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    text?: string;
+}
+
+// @public (undocumented)
+export interface ConflictResolutionPorts {
+    // (undocumented)
+    checkOperation(operationId: string): Promise<ConflictCommitResult>;
+    // (undocumented)
+    commitPlan(input: ConflictCommitRequest): Promise<ConflictCommitResult>;
+    // (undocumented)
+    deferPlan(input: {
+        planId: string;
+        planDigest: string;
+        resolutions: ConflictResolutionEntry[];
+    }): Promise<void>;
+    // (undocumented)
+    saveCopy?(): Promise<void>;
+}
+
+// @public (undocumented)
 export interface CreateCommentInput {
     // (undocumented)
     anchor?: Record<string, unknown> | null;
@@ -1057,6 +1092,30 @@ export interface ListNodesQuery extends CursorQuery {
 
 // @public
 export const MAX_NAME_LENGTH = 255;
+
+// @public (undocumented)
+export interface MergePlanSnapshot {
+    // (undocumented)
+    baseRevision: string;
+    // (undocumented)
+    conflicts: readonly ConflictFragment[];
+    // (undocumented)
+    expectedRemote: string;
+    // (undocumented)
+    expiresAt?: string;
+    // (undocumented)
+    localRevision: string;
+    // (undocumented)
+    losses?: readonly string[];
+    // (undocumented)
+    planDigest: string;
+    // (undocumented)
+    planId: string;
+    // (undocumented)
+    profile?: string;
+    // (undocumented)
+    review?: readonly string[];
+}
 
 // @public (undocumented)
 export type MintedShare = Schemas['MintedShare'];
@@ -5399,6 +5458,17 @@ export interface ResumableUploadOptions {
 }
 
 // @public (undocumented)
+export type SaveAndCloseResult = {
+    ok: true;
+    attempts: number;
+} | {
+    ok: false;
+    reason: 'conflict' | 'dirty' | 'error';
+    attempts: number;
+    error?: unknown;
+};
+
+// @public (undocumented)
 export type ScanStatus = Schemas['ScanStatus'];
 
 // @public (undocumented)
@@ -5500,6 +5570,51 @@ export interface UseCommentsReturn {
     resolve: (commentId: string, options?: Partial<IfMatch>) => Promise<Comment_2>;
 }
 
+// @public (undocumented)
+export function useConflictResolution(options: UseConflictResolutionOptions): {
+    snapshot: ShallowRef<MergePlanSnapshot | null, MergePlanSnapshot | null>;
+    conflicts: ComputedRef<readonly ConflictFragment[]>;
+    losses: ComputedRef<readonly string[]>;
+    resolutions: Ref<Record<string, ConflictResolutionEntry>, Record<string, ConflictResolutionEntry>>;
+    hints: Ref<Record<string, ConflictResolutionEntry>, Record<string, ConflictResolutionEntry>>;
+    status: Ref<ConflictCommitStatus, ConflictCommitStatus>;
+    statusMessage: Ref<string, string>;
+    operationId: Ref<string | null, string | null>;
+    resultRevision: Ref<string | null, string | null>;
+    hasNewerLocalEdit: Ref<boolean, boolean>;
+    activeIndex: Ref<number, number>;
+    unresolvedCount: ComputedRef<number>;
+    canApply: ComputedRef<boolean>;
+    canExport: Ref<boolean, boolean>;
+    selectChoice: (id: string, choice: ConflictChoice, text?: string) => void;
+    focusConflict: (index: number) => void;
+    nextConflict: () => void;
+    prevConflict: () => void;
+    submit: () => Promise<void>;
+    checkPendingStatus: () => Promise<void>;
+    defer: () => Promise<void>;
+    saveCopy: () => Promise<void>;
+    markNewerLocalEdit: () => void;
+    clearRevoked: () => void;
+};
+
+// @public (undocumented)
+export interface UseConflictResolutionOptions {
+    // (undocumented)
+    canExport?: boolean;
+    // (undocumented)
+    initialResolutions?: readonly ConflictResolutionEntry[];
+    // (undocumented)
+    onRevoked?: () => void;
+    // (undocumented)
+    plan: MergePlanSnapshot;
+    // (undocumented)
+    ports: ConflictResolutionPorts;
+}
+
+// @public (undocumented)
+export type UseConflictResolutionReturn = ReturnType<typeof useConflictResolution>;
+
 // @public
 export function useDocument(nodeId: MaybeRefOrGetter<NodeId>, options?: UseDocumentOptions): UseDocumentReturn;
 
@@ -5511,9 +5626,16 @@ export interface UseDocumentOptions {
 // @public (undocumented)
 export interface UseDocumentReturn {
     base: ShallowRef<DocumentContent | null>;
+    captureMergeAttempt: () => {
+        base: DocumentContent | null;
+        local: DocumentBody | null;
+        remote: DocumentContent | null;
+        editVersion: number;
+    };
     conflict: ShallowRef<VaulterApiError | null>;
     content: ShallowRef<DocumentBody | null>;
     dirty: ComputedRef<boolean>;
+    editVersion: Ref<number>;
     // (undocumented)
     error: Ref<unknown>;
     // (undocumented)
@@ -5527,6 +5649,9 @@ export interface UseDocumentReturn {
     // (undocumented)
     loading: Ref<boolean>;
     save: () => Promise<DocumentContent>;
+    saveAndClose: (options?: {
+        maxRetries?: number;
+    }) => Promise<SaveAndCloseResult>;
     saveState: ComputedRef<DocumentSaveState>;
     // (undocumented)
     saving: Ref<boolean>;
@@ -5695,6 +5820,9 @@ export interface UseUploadReturn {
 
 // @public
 export function useVaulterClient(): VaulterClient;
+
+// @public
+export function useVaulterHostContext(): VaulterHostContext | null;
 
 // @public
 export function useVaulterI18n(): VaulterI18n;
@@ -5927,6 +6055,23 @@ export const VaulterCollaborationKey: InjectionKey<CollaborationAdapter>;
 // @public (undocumented)
 export const VaulterCommentsPanel: __VLS_WithSlots_4<typeof __VLS_component_4, __VLS_Slots_4>;
 
+// Warning: (ae-forgotten-export) The symbol "__VLS_Props_5" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const VaulterConflictResolver: DefineComponent<__VLS_Props_5, {}, {}, {}, {}, ComponentOptionsMixin, ComponentOptionsMixin, {
+close: () => any;
+revoked: () => any;
+committed: (resultRevision: string | null) => any;
+}, string, PublicProps, Readonly<__VLS_Props_5> & Readonly<{
+onClose?: (() => any) | undefined;
+onRevoked?: (() => any) | undefined;
+onCommitted?: ((resultRevision: string | null) => any) | undefined;
+}>, {
+initialResolutions: readonly ConflictResolutionEntry[];
+canExport: boolean;
+showBase: boolean;
+}, {}, {}, {}, string, ComponentProvideOptions, false, {}, any>;
+
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_2" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_2" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_Slots_2" needs to be exported by the entry point index.d.ts
@@ -5959,6 +6104,26 @@ export const VaulterFolderPicker: __VLS_WithSlots_6<typeof __VLS_component_6, __
 export const VaulterGrantsPanel: __VLS_WithSlots_7<typeof __VLS_component_7, __VLS_Slots_7>;
 
 // @public (undocumented)
+export interface VaulterHostContext {
+    // (undocumented)
+    abilities: readonly string[];
+    // (undocumented)
+    instanceId: string;
+    // (undocumented)
+    locale: string;
+    // (undocumented)
+    theme: string;
+}
+
+// @public (undocumented)
+export const vaulterHostContextKey: InjectionKey<VaulterHostContext>;
+
+// Warning: (ae-forgotten-export) The symbol "HostAdapter" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const vaulterHostKey: InjectionKey<HostAdapter>;
+
+// @public (undocumented)
 export interface VaulterI18n {
     // (undocumented)
     locale: string;
@@ -5973,7 +6138,7 @@ export interface VaulterI18nOptions {
 }
 
 // @public
-export type VaulterMessageKey = 'document.viewing' | 'document.readonly' | 'document.dirty' | 'document.saving' | 'document.saved' | 'document.conflict' | 'document.refreshFailed' | 'document.loadFailed' | 'document.saveFailed' | 'document.sessionFailed' | 'document.downloadDraft' | 'document.noEditor' | 'viewer.unsupported.title' | 'viewer.unsupported.typeUnavailable' | 'viewer.unsupported.noViewer' | 'viewer.download' | 'viewer.loading' | 'viewer.previewFailed' | 'viewer.downloadNotAllowed' | 'name.empty' | 'name.path_alias' | 'name.separator' | 'name.control_char' | 'name.reserved_char' | 'name.trailing_dot_or_space' | 'name.leading_or_trailing_space' | 'name.reserved_name' | 'name.too_long' | 'name.title' | 'name.label' | 'name.placeholder' | 'name.save' | 'name.create' | 'name.cancel' | 'name.close' | 'breadcrumb.label' | 'breadcrumb.root' | 'breadcrumb.showHidden' | 'list.label' | 'action.rename' | 'action.move' | 'action.copy' | 'action.trash' | 'action.restore' | 'action.purge' | 'action.download' | 'action.share' | 'drive.newFolder' | 'drive.upload' | 'drive.viewMode' | 'drive.viewList' | 'drive.viewGrid' | 'drive.searchPlaceholder' | 'drive.searchLabel' | 'drive.clearSearch' | 'drive.searchResults' | 'drive.noMatches' | 'drive.empty' | 'drive.loadMore' | 'drive.confirmTrash' | 'drive.confirmPurge' | 'drive.conflict' | 'drive.genericError' | 'format.menu.new' | 'format.menu.openWith' | 'format.menu.import' | 'format.choice.required' | 'format.choice.ambiguous' | 'format.choice.signatureMismatch' | 'format.choice.unsupportedVersion' | 'format.choice.downloadSafe';
+export type VaulterMessageKey = 'document.viewing' | 'document.readonly' | 'document.dirty' | 'document.saving' | 'document.saved' | 'document.conflict' | 'document.refreshFailed' | 'document.loadFailed' | 'document.saveFailed' | 'document.sessionFailed' | 'document.downloadDraft' | 'document.noEditor' | 'viewer.unsupported.title' | 'viewer.unsupported.typeUnavailable' | 'viewer.unsupported.noViewer' | 'viewer.download' | 'viewer.loading' | 'viewer.previewFailed' | 'viewer.downloadNotAllowed' | 'name.empty' | 'name.path_alias' | 'name.separator' | 'name.control_char' | 'name.reserved_char' | 'name.trailing_dot_or_space' | 'name.leading_or_trailing_space' | 'name.reserved_name' | 'name.too_long' | 'name.title' | 'name.label' | 'name.placeholder' | 'name.save' | 'name.create' | 'name.cancel' | 'name.close' | 'breadcrumb.label' | 'breadcrumb.root' | 'breadcrumb.showHidden' | 'list.label' | 'action.rename' | 'action.move' | 'action.copy' | 'action.trash' | 'action.restore' | 'action.purge' | 'action.download' | 'action.share' | 'drive.newFolder' | 'drive.upload' | 'drive.viewMode' | 'drive.viewList' | 'drive.viewGrid' | 'drive.searchPlaceholder' | 'drive.searchLabel' | 'drive.clearSearch' | 'drive.searchResults' | 'drive.noMatches' | 'drive.empty' | 'drive.loadMore' | 'drive.confirmTrash' | 'drive.confirmPurge' | 'drive.conflict' | 'drive.genericError' | 'format.menu.new' | 'format.menu.openWith' | 'format.menu.import' | 'format.choice.required' | 'format.choice.ambiguous' | 'format.choice.signatureMismatch' | 'format.choice.unsupportedVersion' | 'format.choice.downloadSafe' | 'conflict.title' | 'conflict.unresolved' | 'conflict.base' | 'conflict.local' | 'conflict.remote' | 'conflict.showBase' | 'conflict.hideBase' | 'conflict.prev' | 'conflict.next' | 'conflict.choice.local' | 'conflict.choice.remote' | 'conflict.choice.manual' | 'conflict.manualInput' | 'conflict.hintReused' | 'conflict.staleRemote' | 'conflict.checking' | 'conflict.checkStatus' | 'conflict.revoked' | 'conflict.defer' | 'conflict.saveCopy' | 'conflict.apply';
 
 // @public (undocumented)
 export type VaulterMessages = Partial<Record<VaulterMessageKey, string>>;
@@ -6001,11 +6166,13 @@ export default VaulterPlugin;
 
 // @public (undocumented)
 export interface VaulterPluginOptions extends VaulterClientOptions {
+    abilities?: string[];
     client?: VaulterClient;
     collaboration?: CollaborationAdapter;
-    // Warning: (ae-forgotten-export) The symbol "HostAdapter" needs to be exported by the entry point index.d.ts
     host?: HostAdapter;
     i18n?: VaulterI18nOptions;
+    instanceId?: string;
+    theme?: string;
     viewers?: Record<string, ViewerEntry>;
 }
 
@@ -6059,10 +6226,10 @@ export const VaulterSharedWithMe: __VLS_WithSlots_10<typeof __VLS_component_10, 
 // @public (undocumented)
 export const VaulterSharePanel: __VLS_WithSlots_11<typeof __VLS_component_11, __VLS_Slots_11>;
 
-// Warning: (ae-forgotten-export) The symbol "__VLS_Props_12" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "__VLS_Props_13" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const VaulterUnsupportedNode: DefineComponent<__VLS_Props_12, {}, {}, {}, {}, ComponentOptionsMixin, ComponentOptionsMixin, {
+export const VaulterUnsupportedNode: DefineComponent<__VLS_Props_13, {}, {}, {}, {}, ComponentOptionsMixin, ComponentOptionsMixin, {
 download: (node: {
 id: string;
 drive_id: string;
@@ -6138,7 +6305,7 @@ collab_epoch: number;
 revision_id: string | null;
 } | null;
 }) => any;
-}, string, PublicProps, Readonly<__VLS_Props_12> & Readonly<{
+}, string, PublicProps, Readonly<__VLS_Props_13> & Readonly<{
 onDownload?: ((node: {
 id: string;
 drive_id: string;

@@ -14,7 +14,7 @@ interface ContractCase {
 const candidatePaths = [
   process.env.MG03_CONTRACT_PATH,
   resolve(__dirname, '../../../plan/office-next/examples/contracts/MG03.json'),
-  '/home/vostrikov/projects/packages/vaulter/plan/office-next/examples/contracts/MG03.json',
+  resolve(__dirname, '../../../contracts/merge/MG03.json'),
 ].filter((p): p is string => Boolean(p))
 const contractPath = candidatePaths.find(p => existsSync(p)) ?? candidatePaths[candidatePaths.length - 1]!
 const cases: ContractCase[] = JSON.parse(readFileSync(contractPath, 'utf8'))

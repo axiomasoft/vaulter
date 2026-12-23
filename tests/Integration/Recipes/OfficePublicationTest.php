@@ -233,7 +233,7 @@ it('prevents a second edition after reviewer role change and retry with a differ
 
     expect(fn () => $this->editions->publish(
         $this->drive, $this->note->id, $secondRevision, $this->vault->id, $this->expires,
-    ))->toThrow(Throwable::class);
+    ))->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
 
     expect($this->drive->nodes()->children($this->vault)->items)->toHaveCount(1);
     $this->getJson('/editions/'.$id)->assertOk()->assertSee('Published A')->assertDontSee('Revision C');

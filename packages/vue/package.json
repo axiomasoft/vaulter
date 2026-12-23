@@ -50,7 +50,7 @@
     }
   },
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "vue-tsc --noEmit && vite build && esbuild dist/vaulter-vue.js --format=esm --minify --allow-overwrite --outfile=dist/vaulter-vue.js && tsc -p ../host/tsconfig.json --noEmit false --emitDeclarationOnly --outDir dist/host-contract",
     "budget:check": "node -e \"const fs=require('node:fs'),zlib=require('node:zlib');const p='dist/vaulter-vue.js';if(!fs.existsSync(p)){console.error('missing '+p);process.exit(1);}const b=fs.readFileSync(p),gz=zlib.gzipSync(b,{level:9});const raw=b.length,g=gz.length,maxRaw=139264,maxGzip=35840;console.log('@vaulter/vue dist/vaulter-vue.js: raw='+raw+'B (limit '+maxRaw+'B), gzip='+g+'B (limit '+maxGzip+'B)');if(raw>maxRaw||g>maxGzip){console.error('bundle budget exceeded');process.exit(1);}\"",
     "dev": "vite build --watch",
     "typecheck": "vue-tsc --noEmit",
@@ -61,11 +61,10 @@
     "api:surface:update": "node ../../scripts/release/npm-surface.mjs vue --update"
   },
   "peerDependencies": {
-    "vue": "^3.5.42",
-    "@tiptap/pm": "^3.34.0"
+    "@tiptap/pm": "^3.34.0",
+    "vue": "^3.5.42"
   },
   "dependencies": {
-    "@vaulter/host": "0.1.0",
     "@tiptap/extension-link": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "@tiptap/vue-3": "^3.34.0"
@@ -73,8 +72,10 @@
   "devDependencies": {
     "@testing-library/vue": "8.1.0",
     "@tiptap/pm": "^3.34.0",
+    "@vaulter/host": "0.1.0",
     "@vitejs/plugin-vue": "^5.2.0",
     "@vue/test-utils": "^2.4.6",
+    "esbuild": "^0.25.12",
     "happy-dom": "^20.10.6",
     "openapi-typescript": "7.13.0",
     "typescript": "^5.6.0",

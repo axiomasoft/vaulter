@@ -14,6 +14,11 @@ export default defineConfig({
       include: ['src'],
       exclude: ['tests', 'src/env.d.ts'],
       copyDtsFiles: true,
+      // The private workspace is bundled by Vite. Ship its declarations alongside the bundle.
+      beforeWriteFile(filePath, content) {
+        const prefix = filePath.endsWith('/host/http.d.ts') ? '../' : './'
+        return { content: content.replaceAll('@vaulter/host', prefix + 'host-contract/index') }
+      },
     }),
     {
       name: 'vaulter-theme',

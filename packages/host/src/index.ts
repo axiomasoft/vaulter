@@ -343,7 +343,8 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
   let revisionCounter = 100
 
   for (const doc of options.documents ?? []) {
-    docs.set(doc.resourceId, { ...doc })
+    if (doc.workspaceId !== options.workspaceId) throw new Error('workspace_mismatch')
+    docs.set(doc.resourceId, structuredClone(doc))
   }
 
   function emit(event: HostEvent): void {
@@ -369,7 +370,7 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
           epoch,
           capabilities: {
             documents: true,
-            drafts: true,
+            drafts: false,
             events: true,
             jobs: false,
           },
@@ -391,18 +392,22 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
         if (!doc) {
           throw new Error('not_found')
         }
-        const isHistory = request.revision !== undefined && request.revision !== doc.revision
+        if (!doc.abilities.includes('read')) throw new Error('access_revoked')
+        if (request.revision !== undefined && request.revision !== doc.revision) {
+          throw new Error('revision_unavailable')
+        }
+        const isHistory = request.revision !== undefined
         return {
           workspaceId: doc.workspaceId,
           resourceId: doc.resourceId,
           kind: 'document',
-          revision: isHistory ? request.revision! : doc.revision,
+          revision: doc.revision,
           etag: doc.etag,
-          writeMode: isHistory ? 'readonly' : 'snapshot',
+          writeMode: isHistory || !doc.abilities.includes('write') ? 'readonly' : 'snapshot',
           abilities: isHistory ? ['read'] : [...doc.abilities],
           handle: `mem_${doc.resourceId}`,
-          length: JSON.stringify(doc.content ?? null).length,
-          content: doc.content,
+          length: new TextEncoder().encode(JSON.stringify(doc.content ?? null)).byteLength,
+          content: structuredClone(doc.content),
         }
       },
     },
@@ -429,6 +434,15 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
             error: { code: 'workspace_mismatch', retryable: false },
           }
         }
+        const target = docs.get(command.resourceId)
+        const denied = command.epoch !== epoch ? 'session.epoch_changed'
+          : target && !target.abilities.includes('write') ? 'access_revoked' : null
+        if (denied) {
+          return {
+            v: HOST_PROTOCOL_VERSION, workspaceId: command.workspaceId, resourceId: command.resourceId,
+            operationId: command.operationId, status: 'rejected', error: { code: denied, retryable: false },
+          }
+        }
         const fingerprint = stablePayloadFingerprint({
           kind: command.kind,
           resourceId: command.resourceId,
@@ -447,10 +461,16 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
               error: { code: 'idempotency_payload_mismatch', retryable: false },
             }
           }
-          return previous.receipt
+          return structuredClone(previous.receipt)
         }
 
         if (command.kind === 'document.createSnapshot') {
+          if (target) {
+            return {
+              v: HOST_PROTOCOL_VERSION, workspaceId: command.workspaceId, resourceId: command.resourceId,
+              operationId: command.operationId, status: 'conflict', error: { code: 'already_exists', retryable: false },
+            }
+          }
           writeCount += 1
           revisionCounter += 1
           const nextRev = `rev_${revisionCounter}`
@@ -461,7 +481,7 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
             revision: nextRev,
             etag: nextEtag,
             abilities: ['read', 'write'],
-            content: command.payload.content ?? null,
+            content: structuredClone(command.payload.content ?? null),
           })
           const receipt: HostCommandReceipt = {
             v: HOST_PROTOCOL_VERSION,
@@ -473,9 +493,9 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
             etag: nextEtag,
             durability: 'local',
             domain: 'snapshot',
-            content: command.payload.content ?? null,
+            content: structuredClone(command.payload.content ?? null),
           }
-          receipts.set(command.operationId, { fingerprint, receipt })
+          receipts.set(command.operationId, { fingerprint, receipt: structuredClone(receipt) })
           emit({
             type: 'document.updated',
             workspaceId: command.workspaceId,
@@ -528,7 +548,7 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
         const nextEtag = `"etag-${revisionCounter}"`
         doc.revision = nextRev
         doc.etag = nextEtag
-        doc.content = command.payload.content ?? doc.content
+        doc.content = structuredClone(command.payload.content ?? doc.content)
         const receipt: HostCommandReceipt = {
           v: HOST_PROTOCOL_VERSION,
           workspaceId: command.workspaceId,
@@ -539,9 +559,9 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
           etag: nextEtag,
           durability: 'local',
           domain: 'snapshot',
-          content: doc.content,
+          content: structuredClone(doc.content),
         }
-        receipts.set(command.operationId, { fingerprint, receipt })
+        receipts.set(command.operationId, { fingerprint, receipt: structuredClone(receipt) })
         emit({
           type: 'document.updated',
           workspaceId: command.workspaceId,
@@ -573,19 +593,20 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
             status: 'unknown',
           }
         }
-        return previous.receipt
+        return structuredClone(previous.receipt)
       },
     },
     events: {
       subscribe(
         workspaceId: string,
-        _epoch: number,
+        eventEpoch: number,
         filter: HostEventFilter,
         listener: (event: HostEvent) => void,
       ): HostSubscription {
         if (!assertScopeMatch(options.workspaceId, workspaceId)) {
           throw new Error('workspace_mismatch')
         }
+        if (eventEpoch !== epoch) throw new Error('session.epoch_changed')
         const entry = { filter, listener }
         listeners.add(entry)
         return {
@@ -607,7 +628,7 @@ export function createMemoryHost(options: MemoryHostOptions): MemoryHostControll
       }
       doc.revision = nextRevision
       doc.etag = nextEtag
-      doc.content = content
+      doc.content = structuredClone(content)
     },
   }
 }

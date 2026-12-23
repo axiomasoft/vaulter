@@ -8,7 +8,7 @@ it('reproduces all 40 MG03 contract cases', function (): void {
     $candidates = [
         getenv('MG03_CONTRACT_PATH') ?: null,
         dirname(__DIR__, 4).'/plan/office-next/examples/contracts/MG03.json',
-        '/home/vostrikov/projects/packages/vaulter/plan/office-next/examples/contracts/MG03.json',
+        dirname(__DIR__, 4).'/contracts/merge/MG03.json',
     ];
     $path = null;
     foreach ($candidates as $candidate) {

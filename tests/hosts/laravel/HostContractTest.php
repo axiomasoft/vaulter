@@ -8,7 +8,7 @@ final class HostContractTest extends TestCase
 {
     public function test_minimal_consumer_fixtures_are_valid_and_exclude_forbidden_modules(): void
     {
-        $path = dirname(__DIR__, 2).'/consumer/fixtures.json';
+        $path = dirname(__DIR__).'/consumer/fixtures.json';
         $this->assertFileExists($path);
 
         $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
@@ -23,7 +23,7 @@ final class HostContractTest extends TestCase
 
     public function test_command_presence_does_not_grant_write_ability(): void
     {
-        $path = dirname(__DIR__, 2).'/consumer/fixtures.json';
+        $path = dirname(__DIR__).'/consumer/fixtures.json';
         $data = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
 
         $denyVector = null;
