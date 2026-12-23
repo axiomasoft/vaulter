@@ -168,7 +168,7 @@ class Lab:
                                            name: digest(work / name) for name in ("db.dump", "case.json", "installation.json")
                                        }))
 
-    def restore(self, point_dir, expected, work, host, offline):
+    def restore(self, point_dir, expected, work, host, offline, invalidated_generation=None):
         start = time.monotonic()
         if digest(point_dir / "point.json") != expected:
             raise ValueError("recovery manifest differs from the independently recorded digest")
@@ -223,14 +223,20 @@ class Lab:
             live = {tuple(row) for row in current[category]}
             later[category] = sorted(live - known, key=json.dumps)
             missing[category] = sorted(known - live, key=json.dumps)
+        total_seconds = round(time.monotonic() - start, 3)
+        captured_dt = datetime.fromisoformat(point["captured"])
+        rpo_seconds = round(max(0.0, (datetime.now(timezone.utc) - captured_dt).total_seconds()), 3)
         save(work / "recovery.json", dict(database=db, snapshot=expected, captured=point["captured"],
                                          outbox_through=point["boundary"]["outbox"], rooms=point["boundary"]["rooms"],
                                          confirmed=counts, after_point=None if offline else later,
                                          absent_on_source=None if offline else missing,
                                          source_outbox_now=None if offline else current["outbox"],
                                          objects=len(point["objects"]), replay=replay,
+                                         invalidated_device_generation=invalidated_generation,
+                                         rpo_seconds=rpo_seconds,
+                                         rto_seconds=total_seconds,
                                          restore_seconds=round(restored_at - start, 3),
-                                         total_seconds=round(time.monotonic() - start, 3)))
+                                         total_seconds=total_seconds))
 
 
 def main():
@@ -243,6 +249,8 @@ def main():
         capture.add_argument("--" + option, type=Path, required=True)
     restore = commands.add_parser("restore")
     restore.add_argument("--offline", action="store_true", help="source lost, later operations unknown")
+    restore.add_argument("--invalidated-generation", type=int, default=None,
+                         help="previous device generation invalidated during recovery")
     restore.add_argument("--point", type=Path, required=True)
     restore.add_argument("--sha256", required=True)
     restore.add_argument("--host", type=Path, required=True)
@@ -254,7 +262,8 @@ def main():
         lab.capture(work, args.media.resolve(strict=True), args.case, args.installation)
         print(digest(work / "point.json"))
     else:
-        lab.restore(args.point.resolve(strict=True), args.sha256, work, args.host.resolve(strict=True), args.offline)
+        lab.restore(args.point.resolve(strict=True), args.sha256, work, args.host.resolve(strict=True), args.offline,
+                    args.invalidated_generation)
 
 
 if __name__ == "__main__":
