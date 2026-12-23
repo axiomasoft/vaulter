@@ -153,8 +153,10 @@ final class FileHandlerRegistry implements FileHandlerRegistryContract
         // circuits the extension fallback — it is reached only via the null-object.
         $matched = $this->matchByMime($handlers, $file->canonicalMime());
 
-        // Step 2 — extension-fallback when no specific mime handler matched.
-        if ($matched === []) {
+        // Step 2 — extension-fallback only when no specific mime handler matched
+        // and MIME is unknown (null). A known mismatching MIME (e.g. text/html or
+        // image/svg+xml on report.pdf) must not fall back to extension routing.
+        if ($matched === [] && $file->canonicalMime() === null) {
             $matched = $this->matchByExtension($handlers, $file->normalizedExtension());
         }
 
