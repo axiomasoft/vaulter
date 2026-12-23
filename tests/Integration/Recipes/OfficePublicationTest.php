@@ -220,3 +220,21 @@ it('stages only the issued report and reauthorizes the audience and workbook aft
         expect($stream)->toBeNull();
     }
 })->with(['none', 'digest', 'source', 'download', 'audience', 'unavailable']);
+
+it('prevents a second edition after reviewer role change and retry with a different revision', function (): void {
+    $id = ($this->publish)();
+    expect(($this->publish)())->toBe($id);
+
+    $this->docs->update($this->note, GrantedDocuments::tiptap('Revision C'), 1);
+    $secondRevision = $this->docs->snapshot($this->note, 'Draft C')->id;
+
+    // Simulate role revocation between review and release retry.
+    Gate::define('publish-edition', fn ($user) => false);
+
+    expect(fn () => $this->editions->publish(
+        $this->drive, $this->note->id, $secondRevision, $this->vault->id, $this->expires,
+    ))->toThrow(Throwable::class);
+
+    expect($this->drive->nodes()->children($this->vault)->items)->toHaveCount(1);
+    $this->getJson('/editions/'.$id)->assertOk()->assertSee('Published A')->assertDontSee('Revision C');
+});
