@@ -175,3 +175,19 @@ it('verifies delivery against a live host even outside hydrated middleware', fun
     $host->scope = null;
     expect($context->matches('007'))->toBeFalse()->and(RestoreTenantContext::current())->toBeNull();
 });
+
+it('rejects explicit empty job tenantId before invoking the handler and cleans context', function (): void {
+    $middleware = new RestoreTenantContext;
+    $called = false;
+    $emptyJob = new class
+    {
+        public string $tenantId = '';
+    };
+
+    expect(fn () => $middleware->handle($emptyJob, function () use (&$called): void {
+        $called = true;
+    }))->toThrow(InvalidArgumentException::class);
+
+    expect($called)->toBeFalse()
+        ->and(RestoreTenantContext::current())->toBeNull();
+});

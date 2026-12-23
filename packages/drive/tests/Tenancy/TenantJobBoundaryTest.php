@@ -109,3 +109,47 @@ it('rehydrates a user through Auth and evaluates changed permissions at executio
     expect(fn (): mixed => $middleware->handle(new stdClass, $next))->toThrow(NodeNotFoundException::class);
     expect($worked)->toBe(1)->and($middleware->actor())->toBeNull();
 });
+
+it('refuses empty tenantId on queued drive middleware without invoking next', function (): void {
+    config()->set('vaulter.tenancy.enabled', true);
+    config()->set('vaulter.tenancy.resolver', MutableTenantResolver::class);
+    $resolver = new MutableTenantResolver;
+    app()->instance(TenantResolver::class, $resolver);
+    $drive = AccessTestHelpers::storage();
+
+    $job = new class
+    {
+        public ?Throwable $failure = null;
+
+        public function fail(Throwable $exception): void
+        {
+            $this->failure = $exception;
+        }
+    };
+    $called = false;
+    $next = function () use (&$called): void {
+        $called = true;
+    };
+
+    $middleware = new RestoreTenantContext($drive->id, '');
+    $middleware->handle($job, $next);
+
+    expect($called)->toBeFalse()
+        ->and($job->failure)->toBeInstanceOf(NodeNotFoundException::class)
+        ->and($middleware->actor())->toBeNull();
+
+    $resolver->tenant = '';
+    $job2 = new class
+    {
+        public ?Throwable $failure = null;
+
+        public function fail(Throwable $exception): void
+        {
+            $this->failure = $exception;
+        }
+    };
+    (new RestoreTenantContext($drive->id, 'A'))->handle($job2, $next);
+
+    expect($called)->toBeFalse()
+        ->and($job2->failure)->toBeInstanceOf(TenancyMisconfiguredException::class);
+});

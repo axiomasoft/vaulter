@@ -42,7 +42,7 @@ final readonly class TenancyBoundary
     {
         $shareDrive = $this->container->make(ShareTenantContext::class)->drive();
         $current = self::normalize($shareDrive === null ? $this->container->make(TenantResolver::class)->current() : $shareDrive->tenant_id);
-        if ($current === null) {
+        if ($current === null || $current === '') {
             throw new TenancyMisconfiguredException('Strict tenancy requires a current tenant.');
         }
 
@@ -233,10 +233,10 @@ final readonly class TenancyBoundary
         $query = $class::query()->whereKey($driveId);
         if ($this->config->enabled) {
             $current = self::normalize($this->container->make(TenantResolver::class)->current());
-            if ($current === null) {
+            if ($current === null || $current === '') {
                 throw new TenancyMisconfiguredException('Strict queue execution requires a current tenant.');
             }
-            if ($tenantId === null || self::normalize($tenantId) !== $current) {
+            if ($tenantId === null || self::normalize($tenantId) === '' || self::normalize($tenantId) !== $current) {
                 throw NodeNotFoundException::forId('drive');
             }
             $this->tenantPredicate($query, $current);

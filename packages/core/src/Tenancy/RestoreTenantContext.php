@@ -227,7 +227,15 @@ final readonly class RestoreTenantContext
             return (string) $value;
         }
 
-        return is_string($value) && $value !== '' ? $value : null;
+        if (is_string($value)) {
+            if ($value === '') {
+                throw new InvalidArgumentException('Job tenant_id cannot be empty.');
+            }
+
+            return $value;
+        }
+
+        return null;
     }
 
     private function resolveContainer(): Container
