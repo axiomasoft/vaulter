@@ -42,6 +42,12 @@ final readonly class ContentDelivery
         return $this->open($node, $revision);
     }
 
+    /** Open an authorized, availability-checked source stream for a derivative converter. */
+    public function streamForDerivative(DriveContext $context, Node $node, FileRevision $revision): FileStream
+    {
+        return $this->stream($context, $node, $revision);
+    }
+
     public function streamForShare(ShareContext $context, Node $node, FileRevision $revision): FileStream
     {
         $context = app(ShareResolver::class)->refresh($context);

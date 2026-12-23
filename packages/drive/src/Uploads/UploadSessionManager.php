@@ -322,6 +322,32 @@ final readonly class UploadSessionManager
         }
     }
 
+    /**
+     * Verify that a resumed upload session still matches its tenant, drive, actor,
+     * declared size, and expected checksum before accepting more bytes or committing.
+     */
+    public function assertResumeMatches(
+        UploadSession $session,
+        DriveContext $context,
+        ?int $expectedSizeBytes = null,
+        ?string $expectedSha256 = null,
+    ): void {
+        $this->assertTenant($session);
+
+        if ((string) $session->drive_id !== (string) $context->driveId()) {
+            throw UploadConflictException::forClosedSession($session->upload_id);
+        }
+        if ($session->created_by !== null && (string) $session->created_by !== (string) $context->actor->ref()->id) {
+            throw UploadConflictException::forClosedSession($session->upload_id);
+        }
+        if ($expectedSizeBytes !== null && $session->total_size_bytes !== null && (int) $session->total_size_bytes !== $expectedSizeBytes) {
+            throw UploadConflictException::forClosedSession($session->upload_id);
+        }
+        if ($expectedSha256 !== null && $session->expected_sha256 !== null && !hash_equals((string) $session->expected_sha256, $expectedSha256)) {
+            throw UploadConflictException::forClosedSession($session->upload_id);
+        }
+    }
+
     private function assertWithinMaxBytes(?int $totalSizeBytes): void
     {
         $max = $this->driveConfig->uploads->maxFileSize;

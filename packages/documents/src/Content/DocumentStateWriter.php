@@ -252,6 +252,25 @@ final readonly class DocumentStateWriter
         }
     }
 
+    /** Ensure a derivative publish still targets the document's current head revision. */
+    public function assertCurrentRevisionMatches(Document $locked, int|string|null $expectedRevisionId): void
+    {
+        $this->assertTransaction();
+
+        if ($expectedRevisionId === null) {
+            return;
+        }
+
+        $actual = $locked->current_revision_id === null ? null : Identity::stringify($locked->current_revision_id);
+        if ($actual !== Identity::stringify($expectedRevisionId)) {
+            throw new StaleDocumentStateException(
+                expected: $locked->state_version,
+                actual: $locked->state_version,
+                nodeId: Identity::stringify($locked->node_id),
+            );
+        }
+    }
+
     private function capture(
         Document $document,
         ?string $label,

@@ -67,4 +67,35 @@ final readonly class ScanAdmission
         }
         $revision->forceFill(['scan_status' => ($pending ? ScanStatus::Pending : ($clean ? ScanStatus::Clean : ($failed ? ScanStatus::Failed : ScanStatus::NotRequired)))->value])->save();
     }
+
+    /**
+     * Admit a derivative job after verifying the revision is not quarantined.
+     *
+     * @return array<string, mixed>
+     */
+    public function admitDerivative(
+        DriveContext $context,
+        FileRevision $revision,
+        string $operationId,
+        string $derivativeKind,
+        DerivativeAdmission $derivatives,
+        int $reservedBytes = 0,
+    ): array {
+        if ($this->evidence->infected($revision)) {
+            throw new ContentQuarantinedException;
+        }
+
+        return $derivatives->admit(
+            operationId: $operationId,
+            tenantId: $context->drive->tenant_id === null ? null : (string) $context->drive->tenant_id,
+            driveId: (string) $context->driveId(),
+            nodeId: (string) $revision->file()->firstOrFail()->node_id,
+            sourceRevisionId: (string) $revision->getKey(),
+            sourceBlobId: (string) $revision->blob_id,
+            derivativeKind: $derivativeKind,
+            actorType: $context->actor->ref()->type,
+            actorId: $context->actor->ref()->id === null ? null : (string) $context->actor->ref()->id,
+            reservedBytes: $reservedBytes,
+        );
+    }
 }

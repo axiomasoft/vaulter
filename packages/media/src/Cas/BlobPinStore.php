@@ -151,6 +151,18 @@ final readonly class BlobPinStore implements BlobPins
         return $this->query()->where('blob_id', $blob instanceof Blob ? $blob->getKey() : $blob)->exists();
     }
 
+    /** Whether a specific owner and reference key currently holds a pin on the blob. */
+    public function hasPin(BlobSnapshot|Blob|int|string $blob, string $ownerType, string $referenceKey): bool
+    {
+        $blobId = $blob instanceof BlobSnapshot ? $blob->id : ($blob instanceof Blob ? $blob->getKey() : $blob);
+
+        return $this->query()
+            ->where('blob_id', $blobId)
+            ->where('owner_type', $ownerType)
+            ->where('reference_key', $referenceKey)
+            ->exists();
+    }
+
     /**
      * The number of pins of each of the given blobs that has any, keyed by the stringified blob key.
      *
