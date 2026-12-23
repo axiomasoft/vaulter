@@ -14,6 +14,7 @@ final class MergeController
 {
     public function __construct(
         private readonly PlanService $plans,
+        private readonly SyncHost $host,
         private readonly ?MergeOwner $owner = null,
     ) {}
 
@@ -29,12 +30,17 @@ final class MergeController
             'local_revision_id' => ['required', 'string', 'min:1'],
             'expected_remote_revision_id' => ['required', 'string', 'min:1'],
             'mode' => ['nullable', 'string', 'in:snapshot,live'],
-            'conflict_ids' => ['nullable', 'array'],
-            'conflict_ids.*' => ['string', 'min:1'],
         ]);
 
         /** @var array{tenant: string, actor: string, client_binding: string, document_id: string, base_revision_id: string, local_revision_id: string, expected_remote_revision_id: string, mode?: string, conflict_ids?: list<string>} $input */
+        if ($this->owner === null) {
+            return new JsonResponse(['error_code' => 'merge_owner_unavailable'], 503);
+        }
+        if (!$this->owner->canCommit($data['tenant'], $data['actor'], $data['document_id'])) {
+            return new JsonResponse(['error_code' => 'access_revoked'], 403);
+        }
         $input = $data;
+        $input['conflict_ids'] = $this->host->conflicts($data);
 
         return new JsonResponse($this->plans->preview($input), 201);
     }
@@ -58,7 +64,7 @@ final class MergeController
             'digest' => ['required', 'string', 'min:1'],
             'expected_remote_revision_id' => ['required', 'string', 'min:1'],
             'mode' => ['required', 'string', 'in:snapshot,live'],
-            'decisions' => ['required', 'array'],
+            'decisions' => ['present', 'array', 'list'],
             'decisions.*.conflict_id' => ['required', 'string', 'min:1'],
             'decisions.*.choice' => ['required', 'string', 'in:local,remote,manual'],
             'decisions.*.content_digest' => ['nullable', 'string'],
@@ -95,7 +101,8 @@ final class MergeController
         ]);
 
         $plan = $this->plans->status($planId, $data['tenant'], $data['actor'], $data['client_binding']);
-        if ($plan === null) {
+        if ($plan === null || $this->owner === null
+            || !$this->owner->canCommit($data['tenant'], $data['actor'], $plan['document_id'])) {
             return new JsonResponse([
                 'plan_id' => $planId,
                 'error_code' => 'plan_not_found',

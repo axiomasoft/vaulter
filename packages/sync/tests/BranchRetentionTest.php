@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Sync\Tests;
 
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-use PHPUnit\Framework\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Sync\Branches\BranchRepository;
@@ -14,6 +12,8 @@ use Vaulter\Sync\Branches\BranchRetention;
 
 final class BranchRetentionTest extends TestCase
 {
+    use RefreshDatabase;
+
     private BranchRepository $branches;
 
     private BranchRetention $retention;
@@ -23,27 +23,6 @@ final class BranchRetentionTest extends TestCase
         parent::setUp();
 
         $database = app(VaulterDatabase::class);
-        Schema::dropIfExists(BranchRepository::TABLE);
-        Schema::create(BranchRepository::TABLE, static function (Blueprint $table): void {
-            $table->string('branch_id')->primary();
-            $table->string('tenant');
-            $table->string('actor');
-            $table->string('client_binding');
-            $table->string('document_id');
-            $table->string('external_name')->nullable();
-            $table->string('base_revision_id');
-            $table->string('base_digest');
-            $table->string('local_revision_id')->nullable();
-            $table->string('local_operation_id')->nullable();
-            $table->string('remote_revision_id')->nullable();
-            $table->string('state');
-            $table->string('backup_epoch')->nullable();
-            $table->string('pin_reference_key')->nullable();
-            $table->string('created_at');
-            $table->string('expires_at');
-            $table->string('committed_at')->nullable();
-        });
-
         $this->branches = new BranchRepository($database);
         $this->retention = new BranchRetention($this->branches);
     }

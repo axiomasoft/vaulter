@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Vaulter\Sync\Merge\FileMergeOwner;
 
 it('matches all MG08.json contract cases deterministically without mutating inputs', function (): void {
-    $path = __DIR__.'/../../../plan/office-next/examples/contracts/MG08.json';
+    $path = __DIR__.'/../../../contracts/merge/MG08.json';
     $raw = file_get_contents($path);
     expect($raw)->not->toBeFalse();
 

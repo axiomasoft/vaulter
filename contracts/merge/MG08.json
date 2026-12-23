@@ -1,0 +1,640 @@
+[
+  {
+    "id": "MG08-01",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета 2.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "merge",
+      "candidate": {
+        "id": "f7",
+        "name": "Смета 2.bin",
+        "parent": "p1",
+        "blob": "b",
+        "deleted": false
+      },
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-02",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Новая.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p2",
+      "blob": "a",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "merge",
+      "candidate": {
+        "id": "f7",
+        "name": "Новая.bin",
+        "parent": "p2",
+        "blob": "a",
+        "deleted": false
+      },
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-03",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "c",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "copy",
+      "reason": "binary_diverged",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-04",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": true
+    },
+    "expected": {
+      "decision": "conflict",
+      "reason": "delete_edit",
+      "conflicts": [
+        {
+          "code": "delete_edit"
+        }
+      ],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-05",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": true
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "c",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "conflict",
+      "reason": "delete_edit",
+      "conflicts": [
+        {
+          "code": "delete_edit"
+        }
+      ],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-06",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": true
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": true
+    },
+    "expected": {
+      "decision": "noop",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-07",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "noop",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-08",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "A",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "B",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "conflict",
+      "reason": "rename_rename",
+      "conflicts": [
+        {
+          "code": "rename_rename"
+        }
+      ],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-09",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p2",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p3",
+      "blob": "a",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "conflict",
+      "reason": "move_move",
+      "conflicts": [
+        {
+          "code": "move_move"
+        }
+      ],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-10",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f8",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "copy",
+      "reason": "replaced_identity",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-11",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false,
+      "access": false
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "revoked",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-12",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p2",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false,
+      "targetWritable": false
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "destination_denied",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-13",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "c",
+      "deleted": false,
+      "export": false
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "copy_denied",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-14",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "а.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false,
+      "targetOccupied": true
+    },
+    "expected": {
+      "decision": "conflict",
+      "reason": "name_occupied",
+      "conflicts": [
+        {
+          "code": "name_occupied"
+        }
+      ],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-15",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "d2",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false,
+      "crossDrive": true
+    },
+    "expected": {
+      "decision": "copy",
+      "reason": "cross_drive",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-16",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false,
+      "volume": "missing"
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "unavailable",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-17",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": true,
+      "held": true
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "retention",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-18",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false,
+      "digestVerified": false
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "invalid_digest",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-19",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p2",
+      "blob": "a",
+      "deleted": false,
+      "newPolicyVerified": false
+    },
+    "expected": {
+      "decision": "blocked",
+      "reason": "revalidate",
+      "conflicts": [],
+      "losses": []
+    }
+  },
+  {
+    "id": "MG08-20",
+    "base": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "local": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "a",
+      "deleted": false
+    },
+    "remote": {
+      "id": "f7",
+      "name": "Смета.bin",
+      "parent": "p1",
+      "blob": "b",
+      "deleted": false
+    },
+    "expected": {
+      "decision": "noop",
+      "conflicts": [],
+      "losses": []
+    }
+  }
+]

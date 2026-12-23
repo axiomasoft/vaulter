@@ -61,7 +61,35 @@ final class CommandLedger
 
         return $this->database->transaction(function () use ($command, $effect): array {
             $now = Carbon::now();
-            $existing = $this->findRow($command);
+            // Reserve the full key before executing the owner mutation. A concurrent
+            // PostgreSQL insert waits for this transaction to commit or roll back.
+            $expiresAt = $now->copy()->addSeconds($this->windowSeconds);
+
+            $claimed = $this->connection()->table(self::TABLE)->insertOrIgnore([
+                'installation' => $command['installation'],
+                'tenant' => $command['tenant'],
+                'actor' => $command['actor'],
+                'client_binding' => $command['client_binding'],
+                'operation_id' => $command['operation_id'],
+                'action' => $command['action'],
+                'payload_digest' => $command['payload_digest'],
+                'base_remote_revision' => $command['base_remote_revision'] ?? null,
+                'upload_handle' => $command['upload_handle'] ?? null,
+                'status' => OperationStatus::InProgress->value,
+                'owner_revision' => null,
+                'error_code' => null,
+                'recorded_at' => $now->toIso8601String(),
+                'expires_at' => $expiresAt->toIso8601String(),
+            ]);
+
+            $key = array_intersect_key($command, array_flip([
+                'installation', 'tenant', 'actor', 'client_binding', 'operation_id',
+            ]));
+            $existing = $claimed === 0 ? $this->findRow($command) : null;
+            if ($claimed === 0 && $existing === null) {
+                throw new RuntimeException('Sync receipt could not be reserved.');
+            }
+
 
             if ($existing !== null) {
                 $existingStatus = is_string($existing->status ?? null) ? $existing->status : OperationStatus::Unknown->value;
@@ -80,7 +108,10 @@ final class CommandLedger
                     ];
                 }
 
-                if (!hash_equals($existingDigest, $command['payload_digest'])) {
+                if (!hash_equals($existingDigest, $command['payload_digest'])
+                    || $existing->action !== $command['action']
+                    || $existing->base_remote_revision !== ($command['base_remote_revision'] ?? null)
+                    || $existing->upload_handle !== ($command['upload_handle'] ?? null)) {
                     return [
                         'operation_id' => $command['operation_id'],
                         'status' => OperationStatus::Conflict->value,
@@ -116,24 +147,12 @@ final class CommandLedger
             }
 
             $ownerRevision = $effect();
-            $expiresAt = $now->copy()->addSeconds($this->windowSeconds);
-
-            $this->connection()->table(self::TABLE)->insert([
-                'installation' => $command['installation'],
-                'tenant' => $command['tenant'],
-                'actor' => $command['actor'],
-                'client_binding' => $command['client_binding'],
-                'operation_id' => $command['operation_id'],
-                'action' => $command['action'],
-                'payload_digest' => $command['payload_digest'],
-                'base_remote_revision' => $command['base_remote_revision'] ?? null,
-                'upload_handle' => $command['upload_handle'] ?? null,
-                'status' => OperationStatus::Applied->value,
+            if ($ownerRevision === '' || $this->connection()->table(self::TABLE)->where($key)->update([
                 'owner_revision' => $ownerRevision,
-                'error_code' => null,
-                'recorded_at' => $now->toIso8601String(),
-                'expires_at' => $expiresAt->toIso8601String(),
-            ]);
+                'status' => OperationStatus::Applied->value,
+            ]) !== 1) {
+                throw new RuntimeException('Sync mutation did not produce a durable receipt.');
+            }
 
             return [
                 'operation_id' => $command['operation_id'],

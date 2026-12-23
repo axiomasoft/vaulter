@@ -62,15 +62,17 @@ final class PlanService
         $conflictIds = array_values(array_unique($input['conflict_ids'] ?? []));
         sort($conflictIds);
 
-        $digest = 'sha256:'.hash('sha256', implode('|', [
+        $digest = 'sha256:'.hash('sha256', json_encode([
+            $planId,
+            $input['tenant'], $input['actor'], $input['client_binding'],
             $input['document_id'],
             $input['base_revision_id'],
             $input['local_revision_id'],
             $input['expected_remote_revision_id'],
             $rulesVersion,
             $mode,
-            implode(',', $conflictIds),
-        ]));
+            $conflictIds,
+        ], JSON_THROW_ON_ERROR));
 
         $row = [
             'plan_id' => $planId,
@@ -132,7 +134,9 @@ final class PlanService
         }
 
         $documentId = (string) $stored->document_id;
-        $payloadDigest = 'sha256:'.hash('sha256', $plan->digest.'|'.$plan->decisionsDigest());
+        $payloadDigest = 'sha256:'.hash('sha256', json_encode([
+            $plan->digest, $plan->mode, $plan->expectedRemoteRevisionId, $plan->decisionsDigest(),
+        ], JSON_THROW_ON_ERROR));
 
         $result = $owner->execute($documentId, function () use ($stored, $plan, $owner, $documentId, $payloadDigest): array {
             if (!$owner->canCommit($plan->tenant, $plan->actor, $documentId)) {
@@ -155,6 +159,9 @@ final class PlanService
                     return $this->reject('payload_digest_mismatch', 409);
                 }
 
+                if ($prior['status'] !== OperationStatus::Applied->value || $prior['owner_revision'] === null) {
+                    return $this->reject('operation_pending', 202);
+                }
                 $this->recordMetric('merge.commit.duplicate');
 
                 return [
@@ -169,6 +176,11 @@ final class PlanService
                 ];
             }
 
+            // Re-read under the owner lock. Only a matching receipt can replay a consumed plan.
+            $current = $this->findPlan($plan->planId);
+            if ($current === null || $current->state !== 'previewed') {
+                return $this->reject('plan_consumed', 410);
+            }
             $expiresAt = Carbon::parse((string) $stored->expires_at);
             if ($expiresAt->lessThanOrEqualTo(Carbon::now())) {
                 return $this->reject('plan_expired', 410);
@@ -182,7 +194,7 @@ final class PlanService
             $currentRemote = $owner->currentRemoteRevision($documentId);
             if ($currentRemote !== (string) $stored->expected_remote_revision_id
                 || $plan->expectedRemoteRevisionId !== (string) $stored->expected_remote_revision_id) {
-                return $this->reject('remote_revision_moved', 409);
+                return $this->reject('stale_remote', 412);
             }
 
             $mergedRevisionId = 'rev-m-'.substr(hash('sha256', $plan->planId.':'.$plan->operationId.':'.$payloadDigest), 0, 12);
@@ -292,6 +304,10 @@ final class PlanService
             if (isset($seen[$id])) {
                 return 'duplicate_decision';
             }
+            if (!in_array($decision['choice'], ['local', 'remote', 'manual'], true)
+                || ($decision['choice'] === 'manual' && trim($decision['content_digest'] ?? '') === '')) {
+                return 'invalid_decision';
+            }
             $seen[$id] = true;
         }
 
@@ -314,6 +330,13 @@ final class PlanService
             'http_status' => $httpStatus,
             'status' => OperationStatus::Conflict->value,
             'error_code' => $errorCode,
+            'code' => match ($errorCode) {
+                'access_denied' => 'access_revoked',
+                'foreign_plan' => 'not_found',
+                'mode_mismatch' => 'mode_changed',
+                'payload_digest_mismatch' => 'duplicate_payload',
+                default => $errorCode,
+            },
             'plan_id' => null,
             'operation_id' => null,
             'merged_revision_id' => null,

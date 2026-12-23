@@ -13,6 +13,7 @@ final class SyncCommandController
 {
     public function __construct(
         private readonly CommandLedger $ledger,
+        private readonly SyncHost $host,
     ) {}
 
     public function submit(Request $request): JsonResponse
@@ -33,9 +34,12 @@ final class SyncCommandController
         /** @var array{installation: string, tenant: string, actor: string, client_binding: string, operation_id: string, action: string, payload_digest: string, base_remote_revision?: string|null, upload_handle?: string|null} $command */
         $command = $data;
 
+        if ($command['action'] === 'merge.commit') {
+            return new JsonResponse(['error_code' => 'merge_plan_required'], 422);
+        }
         $receipt = $this->ledger->submit(
             $command,
-            static fn (): string => 'rev-'.substr(hash('sha256', $command['operation_id'].':'.$command['payload_digest']), 0, 12),
+            fn (): string => $this->host->apply($command),
         );
 
         $status = match ($receipt['status']) {

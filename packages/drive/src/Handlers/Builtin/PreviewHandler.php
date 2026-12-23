@@ -39,7 +39,7 @@ final class PreviewHandler implements FileHandler
     {
         return [
             'application/pdf',
-            'image/*',
+            'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp',
         ];
     }
 

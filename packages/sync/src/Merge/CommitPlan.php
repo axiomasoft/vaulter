@@ -32,12 +32,10 @@ final readonly class CommitPlan
             $id = $decision['conflict_id'];
             $choice = $decision['choice'];
             $contentDigest = $decision['content_digest'] ?? null;
-            $items[] = $choice === 'manual'
-                ? sprintf('%s:manual:%s', $id, (string) $contentDigest)
-                : sprintf('%s:%s', $id, $choice);
+            $items[] = json_encode([$id, $choice, $contentDigest], JSON_THROW_ON_ERROR);
         }
         sort($items);
 
-        return 'sha256:'.hash('sha256', implode('|', $items));
+        return 'sha256:'.hash('sha256', json_encode($items, JSON_THROW_ON_ERROR));
     }
 }

@@ -75,7 +75,8 @@ test('third author moving remote revision after preview rejects commit without w
     ), $owner);
 
     expect($result['ok'])->toBeFalse()
-        ->and($result['error_code'])->toBe('remote_revision_moved')
+        ->and($result['error_code'])->toBe('stale_remote')
+        ->and($result['http_status'])->toBe(412)
         ->and($owner->writes)->toBe(0);
 });
 
