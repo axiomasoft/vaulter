@@ -1035,6 +1035,22 @@ export interface DocumentLoadOptions {
 }
 
 // @public (undocumented)
+export interface DocumentPanels {
+    // (undocumented)
+    closePanel: () => void;
+    // (undocumented)
+    marginCards: Readonly<Ref<boolean>>;
+    // (undocumented)
+    narrow: Readonly<Ref<boolean>>;
+    // (undocumented)
+    outlineOpen: Ref<boolean>;
+    // (undocumented)
+    panel: Ref<string | undefined>;
+    // (undocumented)
+    togglePanel: (name: string) => void;
+}
+
+// @public (undocumented)
 export type DocumentRevision = Schemas['DocumentRevision'];
 
 // @public (undocumented)
@@ -5637,6 +5653,9 @@ export interface UseDocumentOptions {
     debounceMs?: number;
 }
 
+// @public
+export function useDocumentPanels(deskWidth: Ref<number>, canvasWidth: Ref<number>): DocumentPanels;
+
 // @public (undocumented)
 export interface UseDocumentReturn {
     base: ShallowRef<DocumentContent | null>;
@@ -5753,6 +5772,7 @@ export function useRevisions(nodeId: NodeId, client?: VaulterClient): UseRevisio
 // @public (undocumented)
 export interface UseRevisionsReturn {
     changes: (revisionId: string) => Promise<{
+        snapshot: DocumentRevisionWithContent;
         previous: DocumentRevision | null;
         changes: RevisionChange[];
     }>;

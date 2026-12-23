@@ -42,3 +42,22 @@ it('loads the preceding page before comparing and rejects a mismatched snapshot'
   wrong = true
   await expect(history.changes('two')).rejects.toThrow('Unexpected revision')
 })
+
+it('keeps only one overlay open on a narrow host and frees the page margin', async () => {
+  const { ref, nextTick } = await import('vue')
+  const { useDocumentPanels } = await import('../src/composables/useDocumentPanels')
+  const width = ref(1450)
+  const layout = useDocumentPanels(width, width)
+  expect(layout.marginCards.value).toBe(true)
+  layout.outlineOpen.value = true
+  layout.togglePanel('history')
+  await nextTick()
+  expect(layout.marginCards.value).toBe(false)
+  expect(layout.outlineOpen.value).toBe(true)
+  width.value = 390
+  await nextTick()
+  expect(layout.outlineOpen.value).toBe(false)
+  layout.outlineOpen.value = true
+  await nextTick()
+  expect(layout.panel.value).toBeUndefined()
+})

@@ -3,7 +3,7 @@ import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { compareDocumentRevisions, type RevisionChange } from '../revisionChanges'
 import { useVaulterClient } from './useVaulterClient'
 import { createListGuard } from './listGuard'
-import type { DocumentContent, DocumentRevision, IfMatch, NodeId, PageMeta } from '../api/types'
+import type { DocumentContent, DocumentRevision, DocumentRevisionWithContent, IfMatch, NodeId, PageMeta } from '../api/types'
 
 export interface UseRevisionsReturn {
   revisions: ShallowRef<DocumentRevision[]>
@@ -13,7 +13,7 @@ export interface UseRevisionsReturn {
   list: () => Promise<DocumentRevision[]>
   loadMore: () => Promise<DocumentRevision[]>
   /** Compare a listed rich text checkpoint to its preceding available checkpoint. */
-  changes: (revisionId: string) => Promise<{ previous: DocumentRevision | null, changes: RevisionChange[] }>
+  changes: (revisionId: string) => Promise<{ snapshot: DocumentRevisionWithContent, previous: DocumentRevision | null, changes: RevisionChange[] }>
   /** Snapshot the current content as a (named) revision. */
   snapshot: (options?: { label?: string | null, keepForever?: boolean }) => Promise<DocumentRevision>
   setRetention: (revisionId: string, keepForever: boolean) => Promise<DocumentRevision>
@@ -91,10 +91,10 @@ export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterC
       const result = await client.documents.revision(nodeId, row.id)
       if (result.id !== row.id || result.content_hash !== row.content_hash || result.type !== current.type)
         throw new Error('Unexpected revision')
-      return result.content
+      return result
     }
     const [before, after] = await Promise.all([previous ? read(previous) : null, read(current)])
-    return { previous, changes: compareDocumentRevisions(before, after) }
+    return { snapshot: after, previous, changes: compareDocumentRevisions(before?.content ?? null, after.content) }
   }
 
   async function snapshot(options?: { label?: string | null, keepForever?: boolean }): Promise<DocumentRevision> {
