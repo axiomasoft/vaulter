@@ -69,10 +69,12 @@ final class PreviewHandler implements FileHandler
 
     public function viewer(FileDescriptor $file): ViewerDescriptor
     {
+        $mode = $this->modeFor($file);
+
         return new ViewerDescriptor(
-            key: 'vaulter/pdf-preview',
+            key: $mode === 'image' ? 'vaulter/image-preview' : 'vaulter/pdf-preview',
             props: [
-                'mode' => $this->modeFor($file),
+                'mode' => $mode,
                 // Active content is never inlined; the client must sandbox a
                 // preview iframe. Core only ever marks pdf/image inline-safe.
                 'inline_safe' => true,
@@ -84,7 +86,11 @@ final class PreviewHandler implements FileHandler
     {
         $mime = $file->canonicalMime();
 
-        if ($mime === 'application/pdf' || $file->normalizedExtension() === 'pdf') {
+        if ($mime === 'application/pdf') {
+            return 'pdf';
+        }
+
+        if ($mime === null && $file->normalizedExtension() === 'pdf') {
             return 'pdf';
         }
 
