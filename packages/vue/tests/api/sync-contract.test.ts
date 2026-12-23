@@ -258,4 +258,56 @@ describe('subtree upsert starts root reconciliation', () => {
     expect(done.cursor).toBe('c1')
     expect(nextSyncStep(done)).toBe('feed')
   })
+
+  it('moves a node to a new parent and removes the old parent in the same page', () => {
+    const oldParent = node('old', null, 'k-old')
+    const newParent = node('new', null, 'k-new')
+    const child = node('child', 'old', 'k-child')
+    const start = seeded([oldParent, newParent, child], 'c1')
+
+    const next = applyChangePage(
+      start,
+      page([upsert(node('child', 'new', 'k-child')), remove('k-old')], 'c2'),
+    )
+
+    expect(Object.keys(next.nodes).sort()).toEqual(['child', 'new'])
+    expect(next.nodes['child']?.parent_id).toBe('new')
+    expect(next.cursor).toBe('c2')
+  })
+
+  it('rejects a page with duplicate sync_key or mismatched node_id/sync_key atomically', () => {
+    const start = seeded([node('1', null, 'k-1')], 'c1')
+
+    expect(() =>
+      applyChangePage(start, page([upsert(node('2', null, 'k-1'))], 'c2')),
+    ).toThrow('Duplicate sync_key')
+    expect(start).toEqual(seeded([node('1', null, 'k-1')], 'c1'))
+
+    expect(() =>
+      applyChangePage(
+        start,
+        page([{ operation: 'upsert', sync_key: 'k-2', node_id: 'wrong', subtree: false, node_sequence: 1, node: node('2', null, 'k-2') }], 'c2'),
+      ),
+    ).toThrow('node_id')
+    expect(start.cursor).toBe('c1')
+
+    expect(() =>
+      applyChangePage(
+        start,
+        page([{ operation: 'upsert', sync_key: 'wrong', node_id: '2', subtree: false, node_sequence: 1, node: node('2', null, 'k-2') }], 'c2'),
+      ),
+    ).toThrow('sync_key')
+    expect(start.cursor).toBe('c1')
+  })
+
+  it('rejects a revalidation response with a mismatched id or for a non-pending id without mutating cache', () => {
+    const waiting = { ...emptySyncCache(), cursor: 'c1', pinned: ['a'], revalidate: ['a'] }
+
+    expect(() => resolveRevalidation(waiting, 'a', node('b', null, 'k-b'))).toThrow('id mismatch')
+    expect(waiting.revalidate).toEqual(['a'])
+    expect(waiting.nodes).toEqual({})
+
+    expect(() => resolveRevalidation(waiting, 'other', node('other', null, 'k-other'))).toThrow('not pending')
+    expect(waiting.revalidate).toEqual(['a'])
+  })
 })

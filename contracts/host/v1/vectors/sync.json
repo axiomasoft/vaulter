@@ -1,0 +1,121 @@
+{
+  "version": "1",
+  "description": "Host v1 sync cache transition vectors for cross-language equivalence checks (TS / Rust).",
+  "vectors": [
+    {
+      "name": "move-node-and-remove-old-parent-same-page",
+      "initial": {
+        "cursor": "c1",
+        "pendingCursor": null,
+        "reconcile": [],
+        "nodes": {
+          "old": { "id": "old", "parent_id": null, "sync_key": "k-old" },
+          "new": { "id": "new", "parent_id": null, "sync_key": "k-new" },
+          "child": { "id": "child", "parent_id": "old", "sync_key": "k-child" }
+        },
+        "trash": {},
+        "pinned": [],
+        "revalidate": [],
+        "scanned": 0
+      },
+      "page": {
+        "data": [
+          {
+            "operation": "upsert",
+            "node_id": "child",
+            "sync_key": "k-child",
+            "subtree": false,
+            "node_sequence": 2,
+            "node": { "id": "child", "parent_id": "new", "sync_key": "k-child" }
+          },
+          { "operation": "remove", "sync_key": "k-old" }
+        ],
+        "meta": { "next_cursor": "c2", "has_more": false }
+      },
+      "expected": {
+        "cursor": "c2",
+        "pendingCursor": null,
+        "reconcile": [],
+        "node_ids": ["child", "new"],
+        "revalidate": [],
+        "scanned": 2
+      }
+    },
+    {
+      "name": "remove-root-queues-pinned-descendant",
+      "initial": {
+        "cursor": "c1",
+        "pendingCursor": null,
+        "reconcile": [],
+        "nodes": {
+          "1": { "id": "1", "parent_id": null, "sync_key": "k-1" },
+          "2": { "id": "2", "parent_id": "1", "sync_key": "k-2" },
+          "3": { "id": "3", "parent_id": "2", "sync_key": "k-3" }
+        },
+        "trash": {},
+        "pinned": ["2"],
+        "revalidate": [],
+        "scanned": 0
+      },
+      "page": {
+        "data": [{ "operation": "remove", "sync_key": "k-1" }],
+        "meta": { "next_cursor": "c2", "has_more": false }
+      },
+      "expected": {
+        "cursor": "c2",
+        "pendingCursor": null,
+        "reconcile": [],
+        "node_ids": [],
+        "revalidate": ["2"],
+        "scanned": 1
+      }
+    },
+    {
+      "name": "duplicate-sync-key-rejects-page",
+      "initial": {
+        "cursor": "c1",
+        "pendingCursor": null,
+        "reconcile": [],
+        "nodes": {
+          "1": { "id": "1", "parent_id": null, "sync_key": "k-1" }
+        },
+        "trash": {},
+        "pinned": [],
+        "revalidate": [],
+        "scanned": 0
+      },
+      "page": {
+        "data": [
+          {
+            "operation": "upsert",
+            "node_id": "2",
+            "sync_key": "k-1",
+            "subtree": false,
+            "node_sequence": 1,
+            "node": { "id": "2", "parent_id": null, "sync_key": "k-1" }
+          }
+        ],
+        "meta": { "next_cursor": "c2", "has_more": false }
+      },
+      "expected_error": "Duplicate sync_key"
+    },
+    {
+      "name": "resolve-revalidation-id-mismatch-rejects",
+      "initial": {
+        "cursor": "c2",
+        "pendingCursor": null,
+        "reconcile": [],
+        "nodes": {},
+        "trash": {},
+        "pinned": ["a"],
+        "revalidate": ["a"],
+        "scanned": 1
+      },
+      "revalidation": {
+        "requested_id": "a",
+        "current": { "id": "b", "parent_id": null, "sync_key": "k-b" }
+      },
+      "expected_error": "id mismatch"
+    }
+  ]
+}
