@@ -1,4 +1,4 @@
-import { defineAsyncComponent, inject, markRaw, type Component, type InjectionKey } from 'vue'
+import { defineAsyncComponent, defineComponent, inject, markRaw, type Component, type InjectionKey } from 'vue'
 
 /**
  * A viewer is a component, or a plain function returning a (lazily imported) component:
@@ -25,6 +25,11 @@ export interface ViewerRegistry {
 
 export const viewerRegistryKey: InjectionKey<ViewerRegistry> = Symbol('vaulter.viewers')
 
+const EmptyViewer = markRaw(defineComponent({
+  name: 'VaulterUnregisteredViewer',
+  render: () => null,
+}))
+
 /**
  * A registry belongs to ONE application (provided through `provide/inject`): two apps
  * on a page, or two SSR requests, never see each other's viewers.
@@ -33,9 +38,12 @@ export function createViewerRegistry(initial: Record<string, ViewerEntry> = {}):
   const entries = new Map<string, ViewerEntry>()
   // An async wrapper must be created once per entry, or every render would remount the viewer.
   const resolved = new Map<string, Component>()
+  // Tracks registration generation per key so stale lazy loads after unregister/replace are ignored.
+  const tokens = new Map<string, symbol>()
 
   function register(key: string, entry: ViewerEntry): void {
     entries.set(key, entry)
+    tokens.set(key, Symbol(key))
     resolved.delete(key)
   }
 
@@ -47,6 +55,7 @@ export function createViewerRegistry(initial: Record<string, ViewerEntry> = {}):
     register,
     unregister(key) {
       entries.delete(key)
+      tokens.delete(key)
       resolved.delete(key)
     },
     has: (key) => entries.has(key),
@@ -61,9 +70,16 @@ export function createViewerRegistry(initial: Record<string, ViewerEntry> = {}):
         return null
       }
 
+      const token = tokens.get(key)
+
       // `markRaw` keeps the component out of the reactivity system.
       const component = markRaw(typeof entry === 'function'
-        ? defineAsyncComponent(() => (entry as ViewerLoader)().then(unwrapModule))
+        ? defineAsyncComponent(() => (entry as ViewerLoader)().then((loaded) => {
+            if (tokens.get(key) !== token) {
+              return EmptyViewer
+            }
+            return unwrapModule(loaded)
+          }))
         : entry)
       resolved.set(key, component)
 

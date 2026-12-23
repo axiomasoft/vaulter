@@ -65,6 +65,14 @@ export type VaulterMessageKey =
   | 'drive.confirmPurge'
   | 'drive.conflict'
   | 'drive.genericError'
+  | 'format.menu.new'
+  | 'format.menu.openWith'
+  | 'format.menu.import'
+  | 'format.choice.required'
+  | 'format.choice.ambiguous'
+  | 'format.choice.signatureMismatch'
+  | 'format.choice.unsupportedVersion'
+  | 'format.choice.downloadSafe'
 
 export type VaulterMessages = Partial<Record<VaulterMessageKey, string>>
 
@@ -133,6 +141,14 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'drive.confirmPurge': 'Permanently delete "{name}"? This cannot be undone.',
     'drive.conflict': 'This item was changed by someone else. It has been reloaded — review it and try again.',
     'drive.genericError': 'Something went wrong.',
+    'format.menu.new': 'New',
+    'format.menu.openWith': 'Open with',
+    'format.menu.import': 'Import',
+    'format.choice.required': 'Choose how to open this file.',
+    'format.choice.ambiguous': 'Multiple formats matched this file. Select one explicitly.',
+    'format.choice.signatureMismatch': 'The file signature does not match the registered format.',
+    'format.choice.unsupportedVersion': 'This format version is not supported by the current application.',
+    'format.choice.downloadSafe': 'Download safely',
   },
   ru: {
     'document.viewing': 'Просмотр документа',
@@ -198,6 +214,14 @@ const DEFAULT_MESSAGES: Record<string, Record<VaulterMessageKey, string>> = {
     'drive.confirmPurge': 'Удалить «{name}» навсегда? Это действие нельзя отменить.',
     'drive.conflict': 'Элемент был изменён другим пользователем. Он перезагружен — проверьте изменения и повторите попытку.',
     'drive.genericError': 'Что-то пошло не так.',
+    'format.menu.new': 'Создать',
+    'format.menu.openWith': 'Открыть с помощью',
+    'format.menu.import': 'Импорт',
+    'format.choice.required': 'Выберите, как открыть этот файл.',
+    'format.choice.ambiguous': 'Несколько форматов совпали с этим файлом. Выберите один явно.',
+    'format.choice.signatureMismatch': 'Сигнатура файла не совпадает с зарегистрированным форматом.',
+    'format.choice.unsupportedVersion': 'Эта версия формата не поддерживается текущим приложением.',
+    'format.choice.downloadSafe': 'Безопасно скачать',
   },
 }
 
