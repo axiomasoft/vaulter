@@ -192,3 +192,15 @@ it('refuses to start inside an open transaction and leaves no head', function ()
     expect(fn () => DB::transaction(fn () => $this->reader->changes()->startCursor()))->toThrow(LogicException::class)
         ->and($this->heads->find($this->drive->model()->getKey()))->toBeNull();
 });
+
+it('keeps reading the same cursor idempotent with an empty page', function (): void {
+    AccessTestHelpers::grant($this->a, RoleRegistry::READER);
+    $c0 = $this->reader->changes()->startCursor();
+
+    $first = $this->reader->changes()->list($c0);
+    $second = $this->reader->changes()->list($c0);
+
+    expect($first->changes)->toBe([])
+        ->and($second->changes)->toBe([])
+        ->and($this->heads->find($this->drive->model()->getKey())['epoch'])->toBe(1);
+});
