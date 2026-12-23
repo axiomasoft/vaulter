@@ -1,4 +1,6 @@
+import type { VaulterClient } from '../api/client'
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
+import { compareDocumentRevisions, type RevisionChange } from '../revisionChanges'
 import { useVaulterClient } from './useVaulterClient'
 import { createListGuard } from './listGuard'
 import type { DocumentContent, DocumentRevision, IfMatch, NodeId, PageMeta } from '../api/types'
@@ -10,6 +12,8 @@ export interface UseRevisionsReturn {
   error: Ref<unknown>
   list: () => Promise<DocumentRevision[]>
   loadMore: () => Promise<DocumentRevision[]>
+  /** Compare a listed rich text checkpoint to its preceding available checkpoint. */
+  changes: (revisionId: string) => Promise<{ previous: DocumentRevision | null, changes: RevisionChange[] }>
   /** Snapshot the current content as a (named) revision. */
   snapshot: (options?: { label?: string | null, keepForever?: boolean }) => Promise<DocumentRevision>
   setRetention: (revisionId: string, keepForever: boolean) => Promise<DocumentRevision>
@@ -21,8 +25,7 @@ export interface UseRevisionsReturn {
 }
 
 /** Reactive revision history of a document node. */
-export function useRevisions(nodeId: NodeId): UseRevisionsReturn {
-  const client = useVaulterClient()
+export function useRevisions(nodeId: NodeId, client: VaulterClient = useVaulterClient()): UseRevisionsReturn {
   const revisions = shallowRef<DocumentRevision[]>([])
   const cursor = shallowRef<PageMeta | null>(null)
   const loading = ref(false)
@@ -58,6 +61,7 @@ export function useRevisions(nodeId: NodeId): UseRevisionsReturn {
       return revisions.value
     }
     try {
+      error.value = null
       const page = await client.documents.revisions(nodeId, { cursor: next })
       if (guard.isCurrent(token)) {
         revisions.value = [...revisions.value, ...page.data]
@@ -72,6 +76,25 @@ export function useRevisions(nodeId: NodeId): UseRevisionsReturn {
     } finally {
       guard.endMore()
     }
+  }
+
+  async function changes(revisionId: string) {
+    const index = revisions.value.findIndex(row => row.id === revisionId)
+    const current = revisions.value[index]
+    if (!current || current.type !== 'vaulter/rich-text') throw new TypeError('Expected a listed rich text revision')
+    if (index + 1 === revisions.value.length && cursor.value?.next_cursor) await loadMore()
+    if (current !== revisions.value[index]) throw new Error('Revision list changed')
+    const previous = revisions.value[index + 1] ?? null
+    if ((!previous && current.number !== 1) || (previous && previous.number >= current.number))
+      throw new Error('Missing earlier revision')
+    async function read(row: DocumentRevision) {
+      const result = await client.documents.revision(nodeId, row.id)
+      if (result.id !== row.id || result.content_hash !== row.content_hash || result.type !== current.type)
+        throw new Error('Unexpected revision')
+      return result.content
+    }
+    const [before, after] = await Promise.all([previous ? read(previous) : null, read(current)])
+    return { previous, changes: compareDocumentRevisions(before, after) }
   }
 
   async function snapshot(options?: { label?: string | null, keepForever?: boolean }): Promise<DocumentRevision> {
@@ -92,5 +115,5 @@ export function useRevisions(nodeId: NodeId): UseRevisionsReturn {
     return client.documents.restoreRevision(nodeId, revisionId, options)
   }
 
-  return { revisions, cursor, loading, error, list, loadMore, snapshot, setRetention, restore }
+  return { revisions, cursor, loading, error, list, loadMore, changes, snapshot, setRetention, restore }
 }

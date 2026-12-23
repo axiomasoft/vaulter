@@ -45,3 +45,64 @@
   outline: 2px solid var(--vaulter-accent);
   outline-offset: 2px;
 }
+
+/* Document layout. The page and its sticky tools share the same shrinking lane.
+   Sidebars are overlays by default. Reserve space only in a wide enough host. */
+.vaulter-document-desk {
+  --vaulter-motion: 220ms cubic-bezier(.2,.8,.2,1);
+  container: vaulter-desk / inline-size;
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+}
+.vaulter-document-canvas {
+  transition: margin-inline var(--vaulter-motion);
+}
+.vaulter-document-lane {
+  margin-inline-end: var(--vaulter-margin-space, 0px);
+  transition: margin-inline-end var(--vaulter-motion);
+}
+.vaulter-document-side {
+  position: absolute;
+  inset-block: 0;
+  z-index: 6;
+  max-width: 100%;
+}
+.vaulter-document-side[data-side="start"] {
+  inset-inline-start: 0;
+  width: var(--vaulter-start-width, 240px);
+  --vaulter-slide: -100%;
+}
+.vaulter-document-side[data-side="end"] {
+  inset-inline-end: 0;
+  width: var(--vaulter-end-width, 360px);
+  --vaulter-slide: 100%;
+}
+.vaulter-document-side[data-side="start"]:dir(rtl) { --vaulter-slide: 100%; }
+.vaulter-document-side[data-side="end"]:dir(rtl) { --vaulter-slide: -100%; }
+@container vaulter-desk (min-width: 1150px) {
+  .vaulter-document-canvas[data-start]:not([data-end]) { margin-inline-start: var(--vaulter-start-width, 240px); }
+}
+@container vaulter-desk (min-width: 1270px) {
+  .vaulter-document-canvas[data-end] { margin-inline-end: var(--vaulter-end-width, 360px); }
+}
+@container vaulter-desk (min-width: 1510px) {
+  .vaulter-document-canvas[data-start] { margin-inline-start: var(--vaulter-start-width, 240px); }
+}
+.vaulter-document-desk :is(.vaulter-slide-enter-active, .vaulter-slide-leave-active, .vaulter-fade-enter-active, .vaulter-fade-leave-active) {
+  transition: transform var(--vaulter-motion), opacity var(--vaulter-motion);
+}
+.vaulter-document-desk :is(.vaulter-slide-enter-from, .vaulter-slide-leave-to) {
+  transform: translateX(var(--vaulter-slide));
+  opacity: 0;
+}
+.vaulter-document-desk :is(.vaulter-fade-enter-from, .vaulter-fade-leave-to) {
+  transform: translateY(8px) scale(.98);
+  opacity: 0;
+}
+.vaulter-document-desk :is(.vaulter-slide-leave-active, .vaulter-fade-leave-active) {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vaulter-document-desk { --vaulter-motion: 0s; }
+}

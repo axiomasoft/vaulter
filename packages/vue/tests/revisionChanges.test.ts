@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest'
+import { compareDocumentRevisions } from '../src/revisionChanges'
+
+const doc = (...lines: string[]) => ({
+  type: 'doc',
+  content: lines.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+})
+
+it('aligns existing paragraphs, including duplicate text, across insertions and deletions', () => {
+  const a = doc('a', 'b')
+  const b = doc('a', 'a', '😀', 'b')
+  expect(compareDocumentRevisions(a, b)).toEqual([
+    { block: 2, before: '', after: 'a', kind: 'text' },
+    { block: 3, before: '', after: '😀', kind: 'text' },
+  ])
+  expect(compareDocumentRevisions(b, a).map(c => c.before)).toEqual(['a', '😀'])
+  expect(compareDocumentRevisions(a, a)).toEqual([])
+})
+
+it('preserves separate replacements and distinguishes formatting from text', () => {
+  const current = doc('A', 'b', 'C')
+  current.content[1].type = 'heading'
+  expect(compareDocumentRevisions(doc('a', 'b', 'c'), current).map(c => c.kind)).toEqual(['text', 'structure', 'text'])
+  expect(compareDocumentRevisions(null, doc('<b>literal</b>'))[0].after).toBe('<b>literal</b>')
+  expect(() => compareDocumentRevisions({}, current)).toThrow()
+})
+
+it('loads the preceding page before comparing and rejects a mismatched snapshot', async () => {
+  const { useRevisions } = await import('../src/composables/useRevisions')
+  const rows = ['one', 'two'].map((id, i) => ({
+    id, number: i + 1, content_hash: id, type: 'vaulter/rich-text', content: doc(id),
+  }))
+  let wrong = false
+  const history = useRevisions('node', { documents: {
+    revisions: async (_id: string, query?: { cursor: string }) => ({
+      data: [rows[query?.cursor ? 0 : 1]], meta: { next_cursor: query?.cursor ? null : 'more' },
+    }),
+    revision: async (_id: string, id: string) => rows[wrong || id === 'one' ? 0 : 1],
+  } } as unknown as import('../src/api/client').VaulterClient)
+  await history.list()
+  expect((await history.changes('two')).changes[0]).toMatchObject({ before: 'one', after: 'two' })
+  wrong = true
+  await expect(history.changes('two')).rejects.toThrow('Unexpected revision')
+})

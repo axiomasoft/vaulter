@@ -146,6 +146,9 @@ export interface Collaborator {
 type Comment_2 = Schemas['Comment'];
 export { Comment_2 as Comment }
 
+// @public
+export function compareDocumentRevisions(previous: DocumentBody | null, current: DocumentBody): RevisionChange[];
+
 // @public (undocumented)
 export interface components {
     // (undocumented)
@@ -5458,6 +5461,17 @@ export interface ResumableUploadOptions {
 }
 
 // @public (undocumented)
+export interface RevisionChange {
+    // (undocumented)
+    after: string;
+    // (undocumented)
+    before: string;
+    block: number;
+    // (undocumented)
+    kind: 'text' | 'structure';
+}
+
+// @public (undocumented)
 export type SaveAndCloseResult = {
     ok: true;
     attempts: number;
@@ -5734,10 +5748,14 @@ export interface UseNodesReturn {
 }
 
 // @public
-export function useRevisions(nodeId: NodeId): UseRevisionsReturn;
+export function useRevisions(nodeId: NodeId, client?: VaulterClient): UseRevisionsReturn;
 
 // @public (undocumented)
 export interface UseRevisionsReturn {
+    changes: (revisionId: string) => Promise<{
+        previous: DocumentRevision | null;
+        changes: RevisionChange[];
+    }>;
     // (undocumented)
     cursor: ShallowRef<PageMeta | null>;
     // (undocumented)

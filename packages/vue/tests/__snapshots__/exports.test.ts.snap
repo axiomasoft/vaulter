@@ -26,6 +26,7 @@ exports[`public exports > matches the export snapshot 1`] = `
   "VaulterViewer",
   "buildReusableHints",
   "builtinViewers",
+  "compareDocumentRevisions",
   "createVaulterClient",
   "createVaulterI18n",
   "createViewerRegistry",
