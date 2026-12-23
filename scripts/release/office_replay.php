@@ -112,6 +112,51 @@ function verifyRecoveredComment(array $case, object $source): array
         'receipt_sha256' => hash('sha256', $agent['receipt']), 'matching_comments' => $matches];
 }
 
+function verifyTenantIsolation(array $case, object $release, object $drive): array
+{
+    $tenantB = $case['tenant_b'] ?? null;
+    if (!is_array($tenantB)) {
+        return ['checked' => false, 'reason' => 'single_tenant_pilot'];
+    }
+    $foreignUserId = $tenantB['user'] ?? null;
+    $foreignDriveId = $tenantB['drive'] ?? null;
+    ensureDrill($foreignUserId !== null && $foreignDriveId !== null, 'Incomplete tenant_b fixture.');
+    $foreignDrive = Vaulter::findDriveById((string) $foreignDriveId);
+    ensureDrill($foreignDrive !== null && $foreignDrive->snapshot()->id !== $drive->snapshot()->id, 'tenant_b must be an isolated drive.');
+    $foreignUser = Auth::createUserProvider()->retrieveById($foreignUserId);
+    ensureDrill($foreignUser !== null, 'Missing tenant_b user.');
+    $foreignActor = $foreignDrive->actingAs($foreignUser);
+    $node = (string) ($tenantB['node'] ?? $case['memo']);
+    $exchange = app(ExchangeManager::class);
+    $denied = false;
+    try {
+        $leak = $exchange->releases($foreignActor)->download($node, $release->id);
+        fclose($leak->stream);
+    } catch (Throwable) {
+        $denied = true;
+    }
+    ensureDrill($denied, 'tenant_b accessed tenant_a release artifact.');
+
+    return [
+        'checked' => true,
+        'tenant_b_drive' => $foreignDrive->snapshot()->id,
+        'matching_node_id' => $node === (string) $case['memo'],
+        'release_access' => 'denied',
+    ];
+}
+
+function verifyPublicationUniqueness(object $db, string $releaseId): int
+{
+    $count = $db->table('office_receipts')->where('event_id', '!=', '')->count();
+    ensureDrill($count >= 1, 'Expected at least one recorded publication/review receipt.');
+    $duplicates = $db->selectOne(
+        'SELECT count(*) AS total FROM (SELECT event_id FROM office_receipts GROUP BY event_id HAVING count(*) > 1) d'
+    );
+    ensureDrill((int) ($duplicates->total ?? 0) === 0, 'Duplicate publication receipts detected.');
+
+    return $count;
+}
+
 ensureDrill(PHP_SAPI === 'cli' && $argc === 3 && getenv('APP_ENV') === 'testing'
     && preg_match('/^office_restored_[a-f0-9]{16}$/D', (string) getenv('DB_DATABASE')) === 1,
     'Run from the isolated recovery controller.');
@@ -246,10 +291,18 @@ $db->transaction(static function () use ($db, $projection): void {
     ensureDrill($expected->isNotEmpty() && $tasks->toJson() === $expected->toJson(), 'Incomplete task rebuild.');
 });
 ensureDrill($effects() === $first, 'Rebuild queued another notice.');
-$agent = isset($case['agent']) ? verifyRecoveredComment($case, $binding->sources[0]) : null;
+$aiDisabled = getenv('OFFICE_REPLAY_DISABLE_AI') === '1' || (($case['ai_disabled'] ?? false) === true);
+$agent = $aiDisabled
+    ? ['skipped' => true, 'reason' => 'ai_disabled']
+    : (isset($case['agent']) ? verifyRecoveredComment($case, $binding->sources[0]) : null);
+$tenantIsolation = verifyTenantIsolation($case, $release, $drive);
+$uniqueReceipts = verifyPublicationUniqueness($db, $release->id);
 file_put_contents($work.'/replay.json', json_encode([
-    'ok' => true, 'agent' => $agent, 'redelivered' => count($events), 'tasks' => $db->table('office_tasks')->count(),
+    'ok' => true, 'agent' => $agent, 'ai_disabled' => $aiDisabled,
+    'tenant_isolation' => $tenantIsolation, 'unique_receipts' => $uniqueReceipts,
+    'redelivered' => count($events), 'tasks' => $db->table('office_tasks')->count(),
     'artifact_sha256' => $sha, 'revoked' => 'source_access_denied', 'approval' => $binding->id,
-    'revision' => $binding->revisionId, 'workbook_revision' => $binding->sources[0]->sourceRevisionId,
+    'release_id' => $release->id, 'revision' => $binding->revisionId,
+    'workbook_revision' => $binding->sources[0]->sourceRevisionId,
     'value_sha256' => $binding->sources[0]->valueSha256, 'ack' => $ack,
 ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
