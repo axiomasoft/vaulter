@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from office_artifacts import compare, composer_packages, digest, distribution, read
+from office_artifacts import compare, composer_packages, digest, distribution, read, verify_archive_hashes
 
 
 def write(path, data):
@@ -130,6 +130,9 @@ def qualify(args, work, report):
 
     report["stage"] = "release inventory"
     candidates, images = candidate_set(args.archives, plan, profile, args.executor)
+    report["stage"] = "archive integrity"
+    expected_hashes = read(args.checksums) if getattr(args, "checksums", None) else None
+    verify_archive_hashes(args.archives, expected_hashes)
     local = args.channel == "source-consumer"
     run("laravel", ["composer", "create-project", "--no-install", "--no-scripts", "--no-interaction",
                     "laravel/laravel", app, "v13.11.0"], work)

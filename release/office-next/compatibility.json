@@ -1,0 +1,179 @@
+{
+    "schema": "vaulter.office-next.compatibility/v1",
+    "generated_at": "2026-12-23",
+    "protocol_version": "1.0",
+    "min_schema_version": "v1",
+    "database_policy": {
+        "office_next": "postgresql-only",
+        "primary_version": "18"
+    },
+    "rollback_strategy": {
+        "steps": [
+            "Disable new command flags in consumer configuration",
+            "Pin consumer to the last verified compatible manifest and lock",
+            "Do not downgrade database schema while new fields are actively written without read-compatibility check"
+        ]
+    },
+    "profiles": {
+        "minimal": {
+            "description": "Minimal Laravel host with core documents only (no collaboration hub, sheets, editor-pro, or AI).",
+            "office_profile": "core-documents",
+            "database": "postgresql",
+            "drivers": ["local"],
+            "optional_adapters": [],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-core",
+                    "axiomasoft/vaulter-media",
+                    "axiomasoft/vaulter-drive",
+                    "axiomasoft/vaulter-documents"
+                ],
+                "npm": [
+                    "@vaulter/vue"
+                ]
+            },
+            "integrity": {
+                "algorithm": "sha256",
+                "verify_before_consumer": true
+            }
+        },
+        "files-full": {
+            "description": "Full Files cell profile with collaboration, sheets, editor-pro, and AI.",
+            "office_profile": "full-ai-office",
+            "database": "postgresql",
+            "drivers": ["local", "s3"],
+            "optional_adapters": [
+                "axiomasoft/vaulter-webhooks",
+                "axiomasoft/vaulter-filament",
+                "axiomasoft/vaulter-azguard"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-core",
+                    "axiomasoft/vaulter-media",
+                    "axiomasoft/vaulter-drive",
+                    "axiomasoft/vaulter-documents",
+                    "axiomasoft/vaulter-collaboration",
+                    "axiomasoft/vaulter-sheets",
+                    "axiomasoft/vaulter-editor-pro-review",
+                    "axiomasoft/vaulter-editor-pro-exchange",
+                    "axiomasoft/vaulter-ai-core",
+                    "axiomasoft/vaulter-ai-documents",
+                    "axiomasoft/vaulter-ai-sheets",
+                    "axiomasoft/vaulter-ai-collaboration",
+                    "axiomasoft/vaulter-ai-mcp"
+                ],
+                "npm": [
+                    "@vaulter/vue",
+                    "@vaulter/vue-collaboration",
+                    "@vaulter/sheets-vue",
+                    "@vaulter/sheets-runtime",
+                    "@vaulter/sheets-realtime",
+                    "@vaulter/sheets-tiptap",
+                    "@vaulter/editor-pro-docx",
+                    "@vaulter/editor-pro-vue",
+                    "@vaulter/ai-vue"
+                ],
+                "python": [
+                    "vaulter-office-client"
+                ],
+                "images": [
+                    "ghcr.io/axiomasoft/vaulter-collaboration-hub",
+                    "ghcr.io/axiomasoft/vaulter-sheets-runtime",
+                    "ghcr.io/axiomasoft/vaulter-sheets-realtime"
+                ]
+            },
+            "integrity": {
+                "algorithm": "sha256",
+                "verify_before_consumer": true
+            }
+        },
+        "local": {
+            "description": "Local Office profile without cloud sync or external AI providers.",
+            "office_profile": "regulated-review-office",
+            "database": "postgresql",
+            "drivers": ["local"],
+            "optional_adapters": [],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-core",
+                    "axiomasoft/vaulter-media",
+                    "axiomasoft/vaulter-drive",
+                    "axiomasoft/vaulter-documents",
+                    "axiomasoft/vaulter-collaboration",
+                    "axiomasoft/vaulter-sheets",
+                    "axiomasoft/vaulter-editor-pro-review",
+                    "axiomasoft/vaulter-editor-pro-exchange"
+                ],
+                "npm": [
+                    "@vaulter/vue",
+                    "@vaulter/vue-collaboration",
+                    "@vaulter/sheets-vue",
+                    "@vaulter/sheets-runtime",
+                    "@vaulter/sheets-realtime",
+                    "@vaulter/sheets-tiptap",
+                    "@vaulter/editor-pro-docx",
+                    "@vaulter/editor-pro-vue"
+                ],
+                "images": [
+                    "ghcr.io/axiomasoft/vaulter-collaboration-hub",
+                    "ghcr.io/axiomasoft/vaulter-sheets-runtime",
+                    "ghcr.io/axiomasoft/vaulter-sheets-realtime"
+                ]
+            },
+            "integrity": {
+                "algorithm": "sha256",
+                "verify_before_consumer": true
+            }
+        },
+        "cloud": {
+            "description": "Office with cloud sync and S3 storage driver.",
+            "office_profile": "full-ai-office",
+            "database": "postgresql",
+            "drivers": ["s3"],
+            "optional_adapters": [
+                "axiomasoft/vaulter-webhooks"
+            ],
+            "packages": {
+                "php": [
+                    "axiomasoft/vaulter-core",
+                    "axiomasoft/vaulter-media",
+                    "axiomasoft/vaulter-drive",
+                    "axiomasoft/vaulter-documents",
+                    "axiomasoft/vaulter-collaboration",
+                    "axiomasoft/vaulter-sheets",
+                    "axiomasoft/vaulter-editor-pro-review",
+                    "axiomasoft/vaulter-editor-pro-exchange",
+                    "axiomasoft/vaulter-ai-core",
+                    "axiomasoft/vaulter-ai-documents",
+                    "axiomasoft/vaulter-ai-sheets",
+                    "axiomasoft/vaulter-ai-collaboration",
+                    "axiomasoft/vaulter-ai-mcp"
+                ],
+                "npm": [
+                    "@vaulter/vue",
+                    "@vaulter/vue-collaboration",
+                    "@vaulter/sheets-vue",
+                    "@vaulter/sheets-runtime",
+                    "@vaulter/sheets-realtime",
+                    "@vaulter/sheets-tiptap",
+                    "@vaulter/editor-pro-docx",
+                    "@vaulter/editor-pro-vue",
+                    "@vaulter/ai-vue"
+                ],
+                "python": [
+                    "vaulter-office-client"
+                ],
+                "images": [
+                    "ghcr.io/axiomasoft/vaulter-collaboration-hub",
+                    "ghcr.io/axiomasoft/vaulter-sheets-runtime",
+                    "ghcr.io/axiomasoft/vaulter-sheets-realtime"
+                ]
+            },
+            "integrity": {
+                "algorithm": "sha256",
+                "verify_before_consumer": true
+            }
+        }
+    }
+}

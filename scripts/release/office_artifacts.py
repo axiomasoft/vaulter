@@ -20,6 +20,26 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def verify_archive_hashes(archives, expected_hashes=None):
+    """Verify archive SHA-256 digests against a checksums.json manifest before launching a consumer."""
+    if expected_hashes is None:
+        checksums_path = Path(archives) / "checksums.json"
+        if not checksums_path.is_file():
+            return
+        expected_hashes = read(checksums_path)
+    if not isinstance(expected_hashes, dict):
+        raise TypeError("expected_hashes must be a mapping of archive filename to sha256 digest")
+    for filename, expected in sorted(expected_hashes.items()):
+        if not isinstance(filename, str) or Path(filename).is_absolute() or ".." in Path(filename).parts:
+            raise ValueError(f"invalid archive filename in checksums: {filename}")
+        archive_path = Path(archives) / filename
+        if not archive_path.is_file():
+            raise ValueError(f"missing archive for checksum verification: {filename}")
+        actual = digest(archive_path)
+        if actual != expected:
+            raise ValueError(f"archive hash mismatch for {filename}: expected {expected}, got {actual}")
+
+
 def read(path, default=None):
     if default is not None and not path.exists():
         return default

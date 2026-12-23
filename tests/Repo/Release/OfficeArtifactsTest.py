@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts/release"))
-from office_artifacts import check_files, compare
+from office_artifacts import check_files, compare, verify_archive_hashes
 
 
 class OfficeArtifactsTest(unittest.TestCase):
@@ -190,6 +190,15 @@ class OfficeArtifactsTest(unittest.TestCase):
         self.assertTrue(any(hub in e for e in self.check()["errors"]))
         self.write(self.app / "images.json", {hub: "sha256:" + "a" * 64})
         self.assertEqual([], self.check()["errors"])
+
+    def test_verify_archive_hashes_stops_on_tampered_archive(self):
+        archive = self.archives / "vue.tgz"
+        good = hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.write(self.archives / "checksums.json", {"vue.tgz": good})
+        verify_archive_hashes(self.archives)
+        self.write(self.archives / "checksums.json", {"vue.tgz": "0" * 64})
+        with self.assertRaisesRegex(ValueError, "archive hash mismatch for vue.tgz"):
+            verify_archive_hashes(self.archives)
 
 
 if __name__ == "__main__":
