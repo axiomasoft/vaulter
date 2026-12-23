@@ -42,7 +42,7 @@ it('keeps the source blob alive while a derivative intent pin is held during con
     $intent = $derivatives->admit(
         operationId: $operationId,
         tenantId: null,
-        driveId: $drive->id,
+        driveId: $drive->snapshot()->id,
         nodeId: $node->id,
         sourceRevisionId: 'rev-1',
         sourceBlobId: (string) $blob->getKey(),
@@ -75,8 +75,10 @@ it('keeps the source blob alive while a derivative intent pin is held during con
         },
     ]);
 
-    expect($outcomes[0]['gc']['tombstoned'])->toBe(0)
-        ->and($outcomes[1]['held'])->toBeTrue()
+    expect($outcomes[0]->ok)->toBeTrue()
+        ->and($outcomes[1]->ok)->toBeTrue()
+        ->and($outcomes[0]->value['gc']['tombstoned'])->toBe(0)
+        ->and($outcomes[1]->value['held'])->toBeTrue()
         ->and($blob->fresh()->status)->toBe(BlobStatus::Committed);
 
     $derivatives->cancel($operationId, 'test_cleanup');
@@ -100,7 +102,7 @@ it('produces a single committed outcome when two finalizers race on the same ope
     $derivatives->admit(
         operationId: $operationId,
         tenantId: null,
-        driveId: $drive->id,
+        driveId: $drive->snapshot()->id,
         nodeId: $node->id,
         sourceRevisionId: 'rev-1',
         sourceBlobId: (string) $blob->getKey(),
@@ -135,10 +137,12 @@ it('produces a single committed outcome when two finalizers race on the same ope
         },
     ]);
 
-    expect($outcomes[0]['status'])->toBe(DerivativeAdmission::STATUS_COMMITTED)
-        ->and($outcomes[1]['status'])->toBe(DerivativeAdmission::STATUS_COMMITTED)
-        ->and($outcomes[0]['result_revision_id'])->toBe($outcomes[1]['result_revision_id'])
-        ->and(in_array($outcomes[0]['result_revision_id'], ['rev-derived-A', 'rev-derived-B'], true))->toBeTrue();
+    expect($outcomes[0]->ok)->toBeTrue()
+        ->and($outcomes[1]->ok)->toBeTrue()
+        ->and($outcomes[0]->value['status'])->toBe(DerivativeAdmission::STATUS_COMMITTED)
+        ->and($outcomes[1]->value['status'])->toBe(DerivativeAdmission::STATUS_COMMITTED)
+        ->and($outcomes[0]->value['result_revision_id'])->toBe($outcomes[1]->value['result_revision_id'])
+        ->and(in_array($outcomes[0]->value['result_revision_id'], ['rev-derived-A', 'rev-derived-B'], true))->toBeTrue();
 });
 
 it('refuses publishing on head change, scan failure, revoked auth, or quota exhaustion and keeps other owners pins', function (
@@ -162,7 +166,7 @@ it('refuses publishing on head change, scan failure, revoked auth, or quota exha
     $derivatives->admit(
         operationId: $operationId,
         tenantId: null,
-        driveId: $drive->id,
+        driveId: $drive->snapshot()->id,
         nodeId: $node->id,
         sourceRevisionId: 'rev-1',
         sourceBlobId: (string) $blob->getKey(),
@@ -204,7 +208,7 @@ it('keeps cancelled receipt reconcilable and ignores late finalize after cancel'
     $derivatives->admit(
         operationId: $operationId,
         tenantId: null,
-        driveId: $drive->id,
+        driveId: $drive->snapshot()->id,
         nodeId: $node->id,
         sourceRevisionId: 'rev-1',
         sourceBlobId: (string) $blob->getKey(),
