@@ -1,0 +1,10 @@
+{
+  "name": "vaulter-host-consumer-minimal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "contract": "node ../contract.mjs --profile minimal",
+    "imports": "node ../imports.mjs"
+  }
+}
