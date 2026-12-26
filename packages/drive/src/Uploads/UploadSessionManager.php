@@ -340,10 +340,10 @@ final readonly class UploadSessionManager
         if ($session->created_by !== null && (string) $session->created_by !== (string) $context->actor->ref()->id) {
             throw UploadConflictException::forClosedSession($session->upload_id);
         }
-        if ($expectedSizeBytes !== null && $session->total_size_bytes !== null && (int) $session->total_size_bytes !== $expectedSizeBytes) {
+        if ($expectedSizeBytes !== null && $session->total_size_bytes !== null && $session->total_size_bytes !== $expectedSizeBytes) {
             throw UploadConflictException::forClosedSession($session->upload_id);
         }
-        if ($expectedSha256 !== null && $session->expected_sha256 !== null && !hash_equals((string) $session->expected_sha256, $expectedSha256)) {
+        if ($expectedSha256 !== null && $session->expected_sha256 !== null && !hash_equals($session->expected_sha256, $expectedSha256)) {
             throw UploadConflictException::forClosedSession($session->upload_id);
         }
     }

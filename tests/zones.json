@@ -312,7 +312,8 @@
         "vue": {
             "suite": "vue",
             "src": [
-                "packages/vue"
+                "packages/vue",
+                "packages/host/src"
             ],
             "tests": [],
             "uses": []

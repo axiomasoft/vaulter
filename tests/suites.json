@@ -459,6 +459,7 @@
             "serial"
           ],
           "files": [
+            "tests/Integration/Recipes/OfficeCompanyReplayTest.php",
             "tests/Integration/Recipes/OfficeProjectTest.php"
           ]
         },
@@ -478,7 +479,8 @@
           ],
           "files": [
             "tests/Integration/Recipes/OfficeCapabilitiesTest.php",
-            "tests/Integration/Recipes/OfficeWriteResultsTest.php"
+            "tests/Integration/Recipes/OfficeWriteResultsTest.php",
+            "tests/Integration/Recipes/OfflineMergeTest.php"
           ]
         },
         {
@@ -1164,6 +1166,7 @@
             "packages/drive/tests/Http/NodesV1Test.php",
             "packages/drive/tests/Http/NotModifiedAfterAuthorizationTest.php",
             "packages/drive/tests/Http/NotModifiedV1Test.php",
+            "packages/drive/tests/Http/OfficePreviewRoutingTest.php",
             "packages/drive/tests/Http/PreconditionsTest.php",
             "packages/drive/tests/Http/PreviewerCannotDownloadTest.php",
             "packages/drive/tests/Http/PublicShareHeadersV1Test.php",
@@ -1543,6 +1546,7 @@
             "packages/documents/tests/Concurrency/CommentMutationRaceTest.php",
             "packages/documents/tests/Concurrency/CommentVersionRaceTest.php",
             "packages/documents/tests/Concurrency/DegradedContentRaceTest.php",
+            "packages/documents/tests/Concurrency/DocumentMergeRaceTest.php",
             "packages/documents/tests/Concurrency/DocumentMutationLivenessRaceTest.php",
             "packages/documents/tests/Concurrency/DocumentRenameStaleTest.php",
             "packages/documents/tests/Concurrency/DocumentStateRaceTest.php",
@@ -1614,6 +1618,7 @@
             "packages/documents/tests/Document/PurgeTrashCascadeTest.php",
             "packages/documents/tests/Document/ReleaseKeptVersionTest.php",
             "packages/documents/tests/Document/RevisionIdentityTest.php",
+            "packages/documents/tests/Document/ThreeWayDocumentTest.php",
             "packages/documents/tests/Document/TrashDocumentTest.php",
             "packages/documents/tests/Document/VersionFormatCarryForwardTest.php",
             "packages/documents/tests/Http/CollaborationSessionV1Test.php",
