@@ -195,6 +195,7 @@
           "files": [
             "packages/core/tests/Arch/CommandNamingTest.php",
             "packages/core/tests/Http/Problems/FrameworkExceptionMappingTest.php",
+            "packages/core/tests/Http/SatelliteHttpCanonTest.php",
             "packages/core/tests/Modules/InvalidModuleGraphHttpTest.php",
             "packages/core/tests/Modules/ModuleKernelBootTest.php",
             "packages/core/tests/Observability/Binding/MetricsRecorderBindingTest.php",

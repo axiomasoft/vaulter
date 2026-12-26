@@ -112,7 +112,8 @@
             ],
             "tests": [
                 "packages/core/tests/Http/PreconditionsTest.php",
-                "packages/core/tests/Http/Problems/FrameworkExceptionMappingTest.php"
+                "packages/core/tests/Http/Problems/FrameworkExceptionMappingTest.php",
+                "packages/core/tests/Http/SatelliteHttpCanonTest.php"
             ],
             "uses": [
                 "core-kernel",
