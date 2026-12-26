@@ -35,6 +35,6 @@ it('adds the documents columns to the key columns the inspector expects of the w
     );
     $tables = array_unique(array_map(static fn (KeyColumnExpectation $column): string => $column->table, $inspector->expected()));
 
-    expect($tables)->toContain('outbox', 'blobs', 'drives', 'nodes', 'activity', 'node_comments', 'documents', 'document_revisions')
-        ->and($inspector->expected())->toHaveCount(48);
+    expect($tables)->toContain('outbox', 'blobs', 'drives', 'nodes', 'activity', 'derivative_intents', 'node_comments', 'documents', 'document_revisions')
+        ->and($inspector->expected())->toHaveCount(49);
 });

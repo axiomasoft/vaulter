@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Sync;
 
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\ServiceProvider;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Merge\CommitSnapshotMerge;
@@ -16,37 +17,24 @@ final class SyncServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(CommandLedger::class, static function ($app): CommandLedger {
-            /** @var VaulterDatabase $database */
-            $database = $app->make(VaulterDatabase::class);
+        $this->app->scoped(CommandLedger::class, static fn (Container $app): CommandLedger => new CommandLedger(
+            $app->make(VaulterDatabase::class),
+        ));
 
-            return new CommandLedger($database);
-        });
+        $this->app->scoped(BranchRepository::class, static fn (Container $app): BranchRepository => new BranchRepository(
+            $app->make(VaulterDatabase::class),
+        ));
 
-        $this->app->singleton(BranchRepository::class, static function ($app): BranchRepository {
-            /** @var VaulterDatabase $database */
-            $database = $app->make(VaulterDatabase::class);
+        $this->app->scoped(BranchRetention::class, static fn (Container $app): BranchRetention => new BranchRetention(
+            $app->make(BranchRepository::class),
+        ));
 
-            return new BranchRepository($database);
-        });
+        $this->app->scoped(PlanService::class, static fn (Container $app): PlanService => new PlanService(
+            $app->make(VaulterDatabase::class),
+            $app->make(CommandLedger::class),
+        ));
 
-        $this->app->singleton(BranchRetention::class, static function ($app): BranchRetention {
-            /** @var BranchRepository $branches */
-            $branches = $app->make(BranchRepository::class);
-
-            return new BranchRetention($branches);
-        });
-
-        $this->app->singleton(PlanService::class, static function ($app): PlanService {
-            /** @var VaulterDatabase $database */
-            $database = $app->make(VaulterDatabase::class);
-            /** @var CommandLedger $ledger */
-            $ledger = $app->make(CommandLedger::class);
-
-            return new PlanService($database, $ledger);
-        });
-
-        $this->app->singleton(FileMergeOwner::class, static fn (): FileMergeOwner => new FileMergeOwner);
+        $this->app->scoped(FileMergeOwner::class, static fn (): FileMergeOwner => new FileMergeOwner);
 
         $this->app->bindIf(CommitSnapshotMerge::class);
     }

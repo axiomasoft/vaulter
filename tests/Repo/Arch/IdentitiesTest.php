@@ -347,12 +347,18 @@ describe('committed fixtures', function (): void {
                 $tables[$item['table'] ?? substr($item['id'], 6)] = $item['owner'];
             }
         }
-        $migrations = array_map(static fn (string $p): string => basename($p), glob(Repo::discover()->path('packages/*/database/migrations').'/*.php') ?: []);
+        $repo = Repo::discover();
+        $migrations = [];
+        foreach ($repo->sourcePackages() as $package) {
+            foreach (glob($repo->path("packages/{$package}/database/migrations").'/*.php') ?: [] as $path) {
+                $migrations[] = basename($path);
+            }
+        }
         sort($migrations, SORT_STRING);
 
         expect($schema['presets'])->toBe(48)
             ->and($schema['engines'])->toBe(['pgsql', 'mysql', 'sqlite'])
-            ->and(count($tables))->toBe(33)
+            ->and(count($tables))->toBe(34)
             ->and(array_column(array_filter($schema['items'], static fn (array $i): bool => str_starts_with($i['id'], 'migration:')), 'id'))->toBe(array_map(static fn (string $b): string => 'migration:'.$b, $migrations));
         foreach ($schema['items'] as $item) {
             if (isset($item['table'])) {

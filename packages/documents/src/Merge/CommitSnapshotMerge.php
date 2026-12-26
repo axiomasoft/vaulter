@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Merge;
 
+use Packman\Attributes\Api;
 use UnexpectedValueException;
 use Vaulter\Documents\Contracts\AtomicDocumentMutation;
 use Vaulter\Documents\Contracts\LockedDocumentMutation;
@@ -14,6 +15,7 @@ use Vaulter\Drive\Operations\DriveContext;
  * Verifies scope, remote revision (R), permissions, and idempotent `operationId` receipt before
  * executing a single replace and recording the receipt.
  */
+#[Api(since: '1.0')]
 final class CommitSnapshotMerge
 {
     /** @var array<string, array<string, mixed>> */

@@ -664,6 +664,17 @@ Vaulter\Documents\Facades\Documents api since 1.0 final class extends Illuminate
   @method static DocumentTypeRegistry types()
   protected static function getFacadeAccessor(): string
 
+Vaulter\Documents\Merge\CommitSnapshotMerge api since 1.0 final class
+  public function __construct(Vaulter\Documents\Merge\ThreeWayDocument $merger = new \Vaulter\Documents\Merge\ThreeWayDocument(), ?Vaulter\Documents\Merge\ReviewMergeGuard $reviewGuard = null, ?Vaulter\Documents\Contracts\AtomicDocumentMutation $atomicMutation = null)
+  public function commit(?array $base, array $local, array $remote, array $context, callable $commitCallback): array
+  public function commitLocked(Vaulter\Drive\Operations\DriveContext $context, int|string $nodeId, ?array $base, array $local, array $remote, array $options, callable $commitCallback): array
+
+Vaulter\Documents\Merge\ReviewMergeGuard spi:implement since 1.0 interface
+  public function evaluate(array $base, array $local, array $remote, array $candidate): array
+
+Vaulter\Documents\Merge\ThreeWayDocument api since 1.0 final class
+  public function merge(?array $base, array $local, array $remote): array
+
 Vaulter\Documents\Operations\CommentOperations api since 1.0 final readonly class implements Vaulter\Drive\Contracts\DriveExtension
   public function add(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, Vaulter\Documents\Data\Comments\AddCommentInput $input): Vaulter\Documents\Data\Snapshots\CommentSnapshot
   public function delete(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $node, Vaulter\Documents\Data\Snapshots\CommentSnapshot|int|string $comment, ?int $expectedVersion = null): void

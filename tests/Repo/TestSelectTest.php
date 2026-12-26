@@ -464,7 +464,7 @@ it('plans a core sub-zone change by group and pulls the dependent sub-zones and 
     [$code, $plan] = s_select(['--paths=packages/core/src/Events/EventRecorder.php']);
 
     expect($code)->toBe(0)->and($plan['touched'])->toBe(['core-events'])
-        ->and($plan['affected'])->toBe(['core-operations', 'core-events', 'core-http', 'core-observability', 'media', 'drive', 'webhooks', 'documents', 'azguard', 'filament', 'integration'])
+        ->and($plan['affected'])->toBe(['core-operations', 'core-events', 'core-http', 'core-observability', 'media', 'drive', 'webhooks', 'documents', 'azguard', 'filament', 'sync', 'integration'])
         ->and($plan['affected'])->not->toContain('load')
         ->and($plan['runs'][0]['command'])->toBe('scripts/t sqlite -p core --group=zone:core-operations,zone:core-events,zone:core-http,zone:core-observability');
 
@@ -486,7 +486,7 @@ it('refuses a core TestCase change with the whole of core and its consumers', fu
     [$code, $plan] = s_select(['--paths=packages/core/tests/TestCase.php']);
 
     expect($code)->toBe(2)->and($plan['status'])->toBe('harness')
-        ->and($plan['affected'])->toBe(['core-kernel', 'core-modules', 'core-operations', 'core-events', 'core-http', 'core-schema', 'core-observability', 'media', 'drive', 'webhooks', 'documents', 'azguard', 'filament', 'integration'])
+        ->and($plan['affected'])->toBe(['core-kernel', 'core-modules', 'core-operations', 'core-events', 'core-http', 'core-schema', 'core-observability', 'media', 'drive', 'webhooks', 'documents', 'azguard', 'filament', 'sync', 'integration'])
         ->and(s_runs($plan)[0])->toBe('scripts/t sqlite -p core');
 });
 

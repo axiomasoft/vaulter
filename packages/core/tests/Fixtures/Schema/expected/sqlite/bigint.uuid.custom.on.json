@@ -718,6 +718,318 @@
             "foreign_keys": [],
             "create_sql": "CREATE TABLE \"custom_blobs\" (\"id\" integer primary key autoincrement not null, \"tenant_id\" varchar, \"storage_id\" integer, \"hash_algo\" varchar not null default 'sha256', \"sha256\" varchar not null, \"size_bytes\" integer not null, \"disk\" varchar not null default 'default', \"storage_key\" varchar not null collate 'BINARY', \"status\" varchar not null default 'pending', \"ref_count\" integer not null default '0', \"dedup_scope\" varchar not null default 'tenant', \"quarantined_at\" datetime, \"integrity_checked_at\" datetime, \"integrity_failed_at\" datetime, \"storage_version\" varchar, \"etag\" varchar, \"md5\" varchar, \"crc32c\" varchar, \"chunked\" tinyint(1) not null default '0', \"encryption_key_id\" integer, \"wrapped_dek\" text, \"first_seen_at\" datetime not null default CURRENT_TIMESTAMP, \"committed_at\" datetime, \"delete_after_at\" datetime, \"scope_key\" varchar not null collate 'BINARY')"
         },
+        "custom_derivative_intents": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 1,
+                    "hidden": 0
+                },
+                {
+                    "name": "operation_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "tenant_id",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "drive_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "node_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "source_revision_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "source_blob_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "derivative_kind",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "pin_owner_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "pin_reference_key",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "actor_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "actor_id",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "status",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "reserved_bytes",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "default": "'0'",
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "quarantine_blob_id",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "result_revision_id",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "result_mime_type",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "result_size_bytes",
+                    "type": "INTEGER",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "scan_status",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "failure_reason",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "admitted_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "completed_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "released_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                }
+            ],
+            "indexes": {
+                "custom_derivative_intents_drive_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "drive_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_derivative_intents_drive_id_index\" on \"custom_derivative_intents\" (\"drive_id\")"
+                },
+                "custom_derivative_intents_node_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "node_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_derivative_intents_node_id_index\" on \"custom_derivative_intents\" (\"node_id\")"
+                },
+                "custom_derivative_intents_operation_id_unique": {
+                    "unique": 1,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "operation_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE UNIQUE INDEX \"custom_derivative_intents_operation_id_unique\" on \"custom_derivative_intents\" (\"operation_id\")"
+                },
+                "custom_derivative_intents_pin_reference_key_unique": {
+                    "unique": 1,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "pin_reference_key",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE UNIQUE INDEX \"custom_derivative_intents_pin_reference_key_unique\" on \"custom_derivative_intents\" (\"pin_reference_key\")"
+                },
+                "custom_derivative_intents_source_blob_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "source_blob_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_derivative_intents_source_blob_id_index\" on \"custom_derivative_intents\" (\"source_blob_id\")"
+                },
+                "custom_derivative_intents_source_revision_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "source_revision_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_derivative_intents_source_revision_id_index\" on \"custom_derivative_intents\" (\"source_revision_id\")"
+                },
+                "custom_derivative_intents_status_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "status",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_derivative_intents_status_index\" on \"custom_derivative_intents\" (\"status\")"
+                },
+                "custom_derivative_intents_tenant_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "tenant_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_derivative_intents_tenant_id_index\" on \"custom_derivative_intents\" (\"tenant_id\")"
+                }
+            },
+            "foreign_keys": [],
+            "create_sql": "CREATE TABLE \"custom_derivative_intents\" (\"id\" integer primary key autoincrement not null, \"operation_id\" varchar not null, \"tenant_id\" varchar, \"drive_id\" varchar not null, \"node_id\" varchar not null, \"source_revision_id\" varchar not null, \"source_blob_id\" varchar not null, \"derivative_kind\" varchar not null, \"pin_owner_type\" varchar not null, \"pin_reference_key\" varchar not null, \"actor_type\" varchar not null, \"actor_id\" varchar, \"status\" varchar not null, \"reserved_bytes\" integer not null default '0', \"quarantine_blob_id\" varchar, \"result_revision_id\" varchar, \"result_mime_type\" varchar, \"result_size_bytes\" integer, \"scan_status\" varchar, \"failure_reason\" varchar, \"admitted_at\" datetime, \"completed_at\" datetime, \"released_at\" datetime, \"created_at\" datetime, \"updated_at\" datetime)"
+        },
         "custom_document_payloads": {
             "columns": [
                 {

@@ -43,7 +43,7 @@ foreach (array_slice($argv, 1) as $argument) {
     RouteBootConfigProvider::$values[$m[1]] = json_decode($m[2], true, flags: JSON_THROW_ON_ERROR);
 }
 
-$app = Testbench::create(basePath: null, options: ['extra' => ['providers' => [
+$app = Testbench::create(basePath: null, options: ['extra' => ['dont-discover' => ['*'], 'providers' => [
     RouteBootConfigProvider::class,
     VaulterServiceProvider::class,
     VaulterMediaServiceProvider::class,

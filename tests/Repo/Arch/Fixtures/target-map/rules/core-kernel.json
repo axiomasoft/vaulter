@@ -839,6 +839,14 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Http\\Support\\VaulterVersionedRoute",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: HTTP-каркас — shared versioned v1 route/prefix matcher for core and satellite modules"
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Models\\Concerns\\GuardsWrites",
             "owner": "core",
             "action": "keep",

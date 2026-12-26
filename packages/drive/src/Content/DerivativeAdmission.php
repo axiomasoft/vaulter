@@ -61,7 +61,7 @@ final readonly class DerivativeAdmission
      */
     public function admit(
         string $operationId,
-        ?string $tenantId,
+        int|string|null $tenantId,
         string $driveId,
         string $nodeId,
         string $sourceRevisionId,
