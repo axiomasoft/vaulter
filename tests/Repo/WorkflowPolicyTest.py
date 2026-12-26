@@ -199,12 +199,18 @@ class WorkflowPolicyTest(unittest.TestCase):
 
     def test_pr_workflow_must_cancel(self):
         doc = test_doc()
+        doc['concurrency']['cancel-in-progress'] = "${{ github.ref != 'refs/heads/main' }}"
+        self.assertEqual([], self.errors('tests.yml', doc))
+
         del doc['concurrency']
         self.assertTrue(any('must cancel' in e for e in self.errors('tests.yml', doc)))
 
     def test_publishing_workflow_must_not_cancel(self):
         doc = {'on': {'push': {}}, 'concurrency': {'group': 'g', 'cancel-in-progress': True},
                'jobs': {'j': {'timeout-minutes': 5, 'steps': []}}}
+        self.assertTrue(any('must not cancel' in e for e in self.errors('release-npm.yml', doc)))
+
+        doc['concurrency']['cancel-in-progress'] = "${{ github.ref != 'refs/heads/main' }}"
         self.assertTrue(any('must not cancel' in e for e in self.errors('release-npm.yml', doc)))
 
         doc['concurrency']['cancel-in-progress'] = False

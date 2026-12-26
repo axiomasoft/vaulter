@@ -174,10 +174,16 @@ def check_workflow(name: str, doc: dict) -> list[str]:
     # Concurrency: PR testing cancels superseded runs, publishing never cancels.
     concurrency = doc.get('concurrency')
     cancel = str(concurrency.get('cancel-in-progress', 'false')) if isinstance(concurrency, dict) else 'false'
+    cancels_pr_runs = (
+        'pull_request' in cancel
+        or "github.ref != 'refs/heads/main'" in cancel
+        or 'github.ref != "refs/heads/main"' in cancel
+        or cancel.lower() == 'true'
+    )
     if 'pull_request' in events:
-        if not isinstance(concurrency, dict) or not ('pull_request' in cancel or cancel.lower() == 'true'):
+        if not isinstance(concurrency, dict) or not cancels_pr_runs:
             errors.append(f'{name}: pull_request workflow must cancel superseded runs (concurrency.cancel-in-progress)')
-    elif cancel.lower() == 'true' or 'event_name' in cancel:
+    elif cancel.lower() == 'true' or 'event_name' in cancel or 'github.ref' in cancel:
         errors.append(f'{name}: non-PR workflow must not cancel in-progress runs')
 
     return errors
