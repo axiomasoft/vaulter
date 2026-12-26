@@ -72,8 +72,8 @@ final class FileMergeOwner
         }
 
         // 5. Tombstone / delete handling.
-        $localDeleted = (bool) $local['deleted'];
-        $remoteDeleted = (bool) $remote['deleted'];
+        $localDeleted = $local['deleted'];
+        $remoteDeleted = ($remote['deleted'] ?? false) === true;
         if ($localDeleted && $remoteDeleted) {
             return $this->noop();
         }
@@ -114,15 +114,23 @@ final class FileMergeOwner
         return [
             'decision' => 'merge',
             'candidate' => [
-                'id' => (string) $base['id'],
-                'name' => $localNameChanged ? (string) $local['name'] : (string) $remote['name'],
-                'parent' => $localParentChanged ? (string) $local['parent'] : (string) $remote['parent'],
-                'blob' => $localBlobChanged ? (string) $local['blob'] : (string) $remote['blob'],
-                'deleted' => $localDeleted || $remoteDeleted,
+                'id' => $base['id'],
+                'name' => $localNameChanged ? $local['name'] : self::stringField($remote, 'name'),
+                'parent' => $localParentChanged ? $local['parent'] : self::stringField($remote, 'parent'),
+                'blob' => $localBlobChanged ? $local['blob'] : self::stringField($remote, 'blob'),
+                'deleted' => false,
             ],
             'conflicts' => [],
             'losses' => [],
         ];
+    }
+
+    /** @param array<string, mixed> $record */
+    private static function stringField(array $record, string $key): string
+    {
+        $value = $record[$key] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     /**

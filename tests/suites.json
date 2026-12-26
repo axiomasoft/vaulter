@@ -2248,7 +2248,12 @@
             "serial"
           ],
           "files": [
-            "packages/sync/tests/CommandLedgerTest.php"
+            "packages/sync/tests/BranchRetentionTest.php",
+            "packages/sync/tests/CommandLedgerTest.php",
+            "packages/sync/tests/FileMergeTest.php",
+            "packages/sync/tests/HttpScopeTest.php",
+            "packages/sync/tests/MergeProtocolTest.php",
+            "packages/sync/tests/MergeRaceTest.php"
           ]
         }
       ]
