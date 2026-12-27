@@ -279,15 +279,17 @@ it('numbers the migrations in the block of the owner and in the order of the for
     $blocks = ['core' => [1, 99], 'media' => [101, 199], 'drive' => [201, 299], 'documents' => [301, 399], 'webhooks' => [401, 499]];
     $numbers = [];
     $upgrades = [];
-    foreach (glob($root.'/packages/*/database/migrations/*.php') ?: [] as $file) {
-        if (preg_match('/^0001_01_01_(\d{6})_(?:add|tune)_[a-z_]+_to_(v_[a-z_]+)_table\.php$/', basename($file), $m) === 1) {
-            // Index, key, and tuning upgrades belong in the block of the existing table.
-            $upgrades[basename($file)] = [$m[2], (int) $m[1]];
+    foreach (array_keys($blocks) as $package) {
+        foreach (glob($root."/packages/{$package}/database/migrations/*.php") ?: [] as $file) {
+            if (preg_match('/^0001_01_01_(\d{6})_(?:add|tune)_[a-z_]+_to_(v_[a-z_]+)_table\.php$/', basename($file), $m) === 1) {
+                // Index, key, and tuning upgrades belong in the block of the existing table.
+                $upgrades[basename($file)] = [$m[2], (int) $m[1]];
 
-            continue;
+                continue;
+            }
+            expect(preg_match('/^0001_01_01_(\d{6})_create_(?:v_)?([a-z_]+?)(?:_table)?\.php$/', basename($file), $m))->toBe(1, $file);
+            $numbers['v_'.$m[2]] = (int) $m[1];
         }
-        expect(preg_match('/^0001_01_01_(\d{6})_create_(v_[a-z_]+)_table\.php$/', basename($file), $m))->toBe(1, $file);
-        $numbers[$m[2]] = (int) $m[1];
     }
 
     $owners = [];

@@ -91,9 +91,11 @@ final readonly class ScanAdmission
         }
         $actor = $context->actor->ref();
 
+        $tenantId = $context->drive->tenant_id;
+
         return $derivatives->admit(
             operationId: $operationId,
-            tenantId: $context->drive->tenant_id === null ? null : (string) $context->drive->tenant_id,
+            tenantId: is_int($tenantId) || is_string($tenantId) ? $tenantId : null,
             driveId: (string) $context->driveId(),
             nodeId: (string) $revision->file()->firstOrFail()->node_id,
             sourceRevisionId: (string) $revisionId,

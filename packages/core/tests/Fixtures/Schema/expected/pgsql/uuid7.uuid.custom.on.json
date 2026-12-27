@@ -634,6 +634,353 @@
                 }
             }
         },
+        "custom_derivative_intents": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": "nextval('custom_derivative_intents_id_seq'::regclass)",
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "operation_id",
+                    "type": "character varying(128)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "tenant_id",
+                    "type": "uuid",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "drive_id",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "node_id",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "source_revision_id",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "source_blob_id",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "derivative_kind",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "pin_owner_type",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "pin_reference_key",
+                    "type": "character varying(191)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "actor_type",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "actor_id",
+                    "type": "character varying(64)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "status",
+                    "type": "character varying(32)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "reserved_bytes",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": "'0'::bigint",
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "quarantine_blob_id",
+                    "type": "character varying(64)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "result_revision_id",
+                    "type": "character varying(64)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "result_mime_type",
+                    "type": "character varying(128)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "result_size_bytes",
+                    "type": "bigint",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "scan_status",
+                    "type": "character varying(32)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "failure_reason",
+                    "type": "character varying(255)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "admitted_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "completed_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "released_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                }
+            ],
+            "indexes": {
+                "custom_derivative_intents_drive_id_index": "CREATE INDEX custom_derivative_intents_drive_id_index ON public.custom_derivative_intents USING btree (drive_id)",
+                "custom_derivative_intents_node_id_index": "CREATE INDEX custom_derivative_intents_node_id_index ON public.custom_derivative_intents USING btree (node_id)",
+                "custom_derivative_intents_operation_id_unique": "CREATE UNIQUE INDEX custom_derivative_intents_operation_id_unique ON public.custom_derivative_intents USING btree (operation_id)",
+                "custom_derivative_intents_pin_reference_key_unique": "CREATE UNIQUE INDEX custom_derivative_intents_pin_reference_key_unique ON public.custom_derivative_intents USING btree (pin_reference_key)",
+                "custom_derivative_intents_pkey": "CREATE UNIQUE INDEX custom_derivative_intents_pkey ON public.custom_derivative_intents USING btree (id)",
+                "custom_derivative_intents_source_blob_id_index": "CREATE INDEX custom_derivative_intents_source_blob_id_index ON public.custom_derivative_intents USING btree (source_blob_id)",
+                "custom_derivative_intents_source_revision_id_index": "CREATE INDEX custom_derivative_intents_source_revision_id_index ON public.custom_derivative_intents USING btree (source_revision_id)",
+                "custom_derivative_intents_status_index": "CREATE INDEX custom_derivative_intents_status_index ON public.custom_derivative_intents USING btree (status)",
+                "custom_derivative_intents_tenant_id_index": "CREATE INDEX custom_derivative_intents_tenant_id_index ON public.custom_derivative_intents USING btree (tenant_id)"
+            },
+            "constraints": {
+                "custom_derivative_intents_actor_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL actor_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_derivative_kind_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL derivative_kind",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_drive_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL drive_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_node_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL node_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_operation_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL operation_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_operation_id_unique": {
+                    "type": "u",
+                    "definition": "UNIQUE (operation_id)",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_pin_owner_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL pin_owner_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_pin_reference_key_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL pin_reference_key",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_pin_reference_key_unique": {
+                    "type": "u",
+                    "definition": "UNIQUE (pin_reference_key)",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_pkey": {
+                    "type": "p",
+                    "definition": "PRIMARY KEY (id)",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_reserved_bytes_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL reserved_bytes",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_source_blob_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL source_blob_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_source_revision_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL source_revision_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_derivative_intents_status_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL status",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                }
+            }
+        },
         "custom_document_payloads": {
             "columns": [
                 {

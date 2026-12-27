@@ -3402,6 +3402,757 @@
         {
             "engines": {
                 "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.actor_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.actor_type",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_derivative_intents.admitted_at",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_derivative_intents.completed_at",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_derivative_intents.created_at",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.derivative_kind",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.drive_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(255)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(255)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.failure_reason",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "extra": "auto_increment",
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": "nextval('v_derivative_intents_id_seq'::regclass)",
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "primary_key": 1,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_derivative_intents.id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.node_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(128)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(128)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.operation_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.pin_owner_type",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(191)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(191)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.pin_reference_key",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.quarantine_blob_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_derivative_intents.released_at",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": "0",
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": "'0'::bigint",
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": "'0'",
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_derivative_intents.reserved_bytes",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(128)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(128)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.result_mime_type",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.result_revision_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_derivative_intents.result_size_bytes",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(32)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(32)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.scan_status",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.source_blob_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.source_revision_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(32)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(32)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.status",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_derivative_intents.tenant_id",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "charset": null,
+                            "collation": null,
+                            "type": "bigint unsigned"
+                        },
+                        "host_keys=ulid": {
+                            "type": "char(26)"
+                        },
+                        "host_keys=uuid": {
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "collation": null,
+                            "type": "bigint"
+                        },
+                        "host_keys=ulid": {
+                            "type": "character(26)"
+                        },
+                        "host_keys=uuid": {
+                            "collation": null,
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "type": "INTEGER"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_derivative_intents.updated_at",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
                     "default": null,
                     "nullable": true,
                     "type": "json"
@@ -20440,6 +21191,231 @@
         },
         {
             "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL actor_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_actor_type_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL derivative_kind",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_derivative_kind_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL drive_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_drive_id_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_id_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL node_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_node_id_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL operation_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_operation_id_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "UNIQUE (operation_id)",
+                    "kind": "unique"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_operation_id_unique",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL pin_owner_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_pin_owner_type_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL pin_reference_key",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_pin_reference_key_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "UNIQUE (pin_reference_key)",
+                    "kind": "unique"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_pin_reference_key_unique",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "PRIMARY KEY (id)",
+                    "kind": "primary key"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_pkey",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL reserved_bytes",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_reserved_bytes_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL source_blob_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_source_blob_id_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL source_revision_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_source_revision_id_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL status",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_derivative_intents.v_derivative_intents_status_not_null",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
                 "mysql": {
                     "definition": "(((`content` is null) and (`content_hash` is null) and (`content_size` is null)) or ((`content` is not null) and (`content_hash` is not null) and (`content_size` is not null) and (`content_size` >= 0)))",
                     "kind": "check"
@@ -28045,6 +29021,280 @@
             "engines": {
                 "mysql": {
                     "columns": [
+                        "id"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                }
+            },
+            "id": "index:v_derivative_intents.PRIMARY",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "drive_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(drive_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "drive_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_drive_id_index",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "node_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(node_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "node_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_node_id_index",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "operation_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                },
+                "pgsql": {
+                    "definition": "(operation_id)",
+                    "method": "btree",
+                    "unique": true
+                },
+                "sqlite": {
+                    "columns": [
+                        "operation_id"
+                    ],
+                    "origin": "c",
+                    "unique": true
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_operation_id_unique",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "pin_reference_key"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                },
+                "pgsql": {
+                    "definition": "(pin_reference_key)",
+                    "method": "btree",
+                    "unique": true
+                },
+                "sqlite": {
+                    "columns": [
+                        "pin_reference_key"
+                    ],
+                    "origin": "c",
+                    "unique": true
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_pin_reference_key_unique",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "(id)",
+                    "method": "btree",
+                    "unique": true
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_pkey",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "source_blob_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(source_blob_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "source_blob_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_source_blob_id_index",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "source_revision_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(source_revision_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "source_revision_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_source_revision_id_index",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "status"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(status)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "status"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_status_index",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "tenant_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(tenant_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "tenant_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_derivative_intents.v_derivative_intents_tenant_id_index",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
+            },
+            "table": "v_derivative_intents"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
                         "document_id"
                     ],
                     "method": "BTREE",
@@ -34154,6 +35404,17 @@
             ]
         },
         {
+            "id": "migration:0001_01_01_000222_create_derivative_intents.php",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_derivative_intents"
+            ]
+        },
+        {
             "id": "migration:0001_01_01_000301_create_v_node_comments_table.php",
             "owner": "documents",
             "source": {
@@ -36119,6 +37380,201 @@
             "source": {
                 "file": "packages/media/database/migrations/0001_01_01_000101_create_v_blobs_table.php",
                 "symbol": "v_blobs"
+            }
+        },
+        {
+            "columns": [
+                "id",
+                "operation_id",
+                "tenant_id",
+                "drive_id",
+                "node_id",
+                "source_revision_id",
+                "source_blob_id",
+                "derivative_kind",
+                "pin_owner_type",
+                "pin_reference_key",
+                "actor_type",
+                "actor_id",
+                "status",
+                "reserved_bytes",
+                "quarantine_blob_id",
+                "result_revision_id",
+                "result_mime_type",
+                "result_size_bytes",
+                "scan_status",
+                "failure_reason",
+                "admitted_at",
+                "completed_at",
+                "released_at",
+                "created_at",
+                "updated_at"
+            ],
+            "id": "table:v_derivative_intents",
+            "logical": "derivative_intents",
+            "migration": "0001_01_01_000222_create_derivative_intents.php",
+            "original_diff": {
+                "mysql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "pgsql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "sqlite": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                }
+            },
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+                "symbol": "v_derivative_intents"
             }
         },
         {

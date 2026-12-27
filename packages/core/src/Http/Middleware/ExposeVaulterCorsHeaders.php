@@ -10,6 +10,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Override;
 use Packman\Attributes\Internal;
+use Vaulter\Http\Support\VaulterVersionedRoute;
 
 /**
  * Adds the v1 headers when Laravel's global CORS middleware configures its service.
@@ -33,7 +34,7 @@ final class ExposeVaulterCorsHeaders extends CorsService
         $allowed = $options['allowedHeaders'] ?? $options['allowed_headers'] ?? [];
         $exposed = $options['exposedHeaders'] ?? $options['exposed_headers'] ?? [];
 
-        if (is_string($prefix) && $request instanceof Request && $request->is(trim(trim($prefix, '/').'/v1/*', '/'))) {
+        if (is_string($prefix) && $request instanceof Request && VaulterVersionedRoute::matches($request, $prefix)) {
             if (!in_array('*', $allowed, true)) {
                 $allowed = self::merge(['If-Match', 'X-Vaulter-If-Match', 'Idempotency-Key', 'Authorization', 'Content-Type'], $allowed);
             }

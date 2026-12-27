@@ -219,7 +219,7 @@ final class ActivityResource extends Resource
         $options = [];
 
         foreach (PanelActivity::rows() as $row) {
-            $driveId = (string) ($row['drive_id'] ?? '');
+            $driveId = $row['drive_id'] ?? '';
             if ($driveId !== '') {
                 $options[$driveId] = $driveId;
             }

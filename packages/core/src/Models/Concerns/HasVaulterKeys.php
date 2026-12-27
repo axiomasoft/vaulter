@@ -95,18 +95,18 @@ trait HasVaulterKeys
      */
     #[Internal]
     #[Override]
-    protected function insertAndSetId(Builder $query, $attributes): void
+    protected function insertAndSetId(Builder $query, $attributes): bool
     {
         $connection = $query->getConnection();
         if (!$this->vaulterBigintKeys || !$connection instanceof MySqlConnection) {
-            parent::insertAndSetId($query, $attributes);
-
-            return;
+            return parent::insertAndSetId($query, $attributes);
         }
         $key = $this->getKeyName();
         // MySqlProcessor narrows its result to int. The connection retained PDO's original id before that cast.
         $query->insertGetId($attributes, $key);
         $this->setAttribute($key, $connection->getLastInsertId());
+
+        return false;
     }
 
     /**

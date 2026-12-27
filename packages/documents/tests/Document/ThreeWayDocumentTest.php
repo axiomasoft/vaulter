@@ -5,10 +5,20 @@ declare(strict_types=1);
 use Vaulter\Documents\Merge\ThreeWayDocument;
 
 it('reproduces all 40 MG03 contract cases', function (): void {
+    $bundled = dirname(__DIR__).'/Fixtures/MG03.json';
+    $monorepo = dirname(__DIR__, 4).'/contracts/merge/MG03.json';
+
+    if (is_file($monorepo) && is_file($bundled)) {
+        expect(hash_file('sha256', $bundled))->toBe(
+            hash_file('sha256', $monorepo),
+            'Bundled documents MG03 fixture must stay byte-identical to contracts/merge/MG03.json',
+        );
+    }
+
     $candidates = [
         getenv('MG03_CONTRACT_PATH') ?: null,
-        dirname(__DIR__, 4).'/plan/office-next/examples/contracts/MG03.json',
-        dirname(__DIR__, 4).'/contracts/merge/MG03.json',
+        $bundled,
+        $monorepo,
     ];
     $path = null;
     foreach ($candidates as $candidate) {

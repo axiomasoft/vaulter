@@ -768,6 +768,14 @@
         },
         {
             "match": "file",
+            "value": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+            "owner": "drive",
+            "action": "keep",
+            "phase": "stay",
+            "why": "VU01: v_derivative_intents admission receipts table is created by the migration of drive"
+        },
+        {
+            "match": "file",
             "value": "packages/media/database/migrations/0001_01_01_000101_create_v_blobs_table.php",
             "owner": "media",
             "action": "keep",

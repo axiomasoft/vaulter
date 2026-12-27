@@ -386,6 +386,17 @@
             "removed_in": "never"
         },
         {
+            "count": 1,
+            "file": "packages/documents/src/Providers/BindingsRegistrar.php",
+            "kind": "probe",
+            "symbol": "Vaulter\\Documents\\Providers\\BindingsRegistrar::register",
+            "target": "\\Vaulter\\Documents\\Merge\\ReviewMergeGuard::class",
+            "view": "current",
+            "category": "host-lifecycle",
+            "reason": "Resolve an optional host- or extension-registered ReviewMergeGuard when CommitSnapshotMerge is constructed; fallback is null and does not activate a package.",
+            "removed_in": "never"
+        },
+        {
             "category": "config-validation",
             "count": 1,
             "file": "packages/documents/src/Types/DocumentTypeRegistry.php",

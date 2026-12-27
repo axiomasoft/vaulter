@@ -101,10 +101,12 @@ final readonly class BranchRepository
         if ($row === null) {
             throw new RuntimeException("Branch not found: {$branchId}");
         }
-        if ($row['state'] !== self::STATE_ISSUING) {
-            throw new RuntimeException("Cannot pin branch {$branchId} from state {$row['state']}");
+        $state = self::stringField($row, 'state');
+        if ($state !== self::STATE_ISSUING) {
+            throw new RuntimeException("Cannot pin branch {$branchId} from state {$state}");
         }
-        if (!hash_equals($row['base_digest'], $verifiedDigest)) {
+        $baseDigest = self::stringField($row, 'base_digest');
+        if (!hash_equals($baseDigest, $verifiedDigest)) {
             throw new RuntimeException("Base digest mismatch for branch {$branchId}");
         }
 
@@ -125,8 +127,9 @@ final readonly class BranchRepository
         if ($row === null) {
             throw new RuntimeException("Branch not found: {$branchId}");
         }
-        if ($row['state'] !== self::STATE_PINNED) {
-            throw new RuntimeException("Cannot activate branch {$branchId} from state {$row['state']}");
+        $state = self::stringField($row, 'state');
+        if ($state !== self::STATE_PINNED) {
+            throw new RuntimeException("Cannot activate branch {$branchId} from state {$state}");
         }
 
         $this->query()
@@ -146,8 +149,9 @@ final readonly class BranchRepository
         if ($row === null) {
             return;
         }
-        if (!in_array($row['state'], [self::STATE_ISSUING, self::STATE_PINNED], true)) {
-            throw new RuntimeException("Cannot abort branch {$branchId} from state {$row['state']}");
+        $state = self::stringField($row, 'state');
+        if (!in_array($state, [self::STATE_ISSUING, self::STATE_PINNED], true)) {
+            throw new RuntimeException("Cannot abort branch {$branchId} from state {$state}");
         }
 
         $this->query()
@@ -190,8 +194,18 @@ final readonly class BranchRepository
     public function find(string $branchId): ?array
     {
         $row = $this->query()->where('branch_id', $branchId)->first();
+        if ($row === null) {
+            return null;
+        }
 
-        return $row === null ? null : (array) $row;
+        $result = [];
+        foreach (get_object_vars($row) as $key => $value) {
+            if (is_string($key)) {
+                $result[$key] = $value;
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -231,5 +245,13 @@ final readonly class BranchRepository
     private function query(): Builder
     {
         return $this->database->connection()->table(self::TABLE);
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function stringField(array $row, string $field): string
+    {
+        $value = $row[$field] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 }

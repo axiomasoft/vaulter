@@ -28,6 +28,7 @@ use Vaulter\Database\DatabaseErrorMapper;
 use Vaulter\Exceptions\Concerns\ProvidesProblemDetails;
 use Vaulter\Exceptions\Contracts\ProblemException;
 use Vaulter\Http\Middleware\AssignCorrelationId;
+use Vaulter\Http\Support\VaulterVersionedRoute;
 use Vaulter\Modules\ModuleGraphException;
 
 /**
@@ -40,8 +41,6 @@ use Vaulter\Modules\ModuleGraphException;
 #[Internal]
 final readonly class ProblemRenderer
 {
-    private const string ROUTE_PREFIX = 'vaulter.v1.';
-
     private const string API_VERSION = '1';
 
     /** Keys that must never reach a client, at any depth of `meta`. */
@@ -61,9 +60,9 @@ final readonly class ProblemRenderer
     ) {}
 
     /**
-     * Whether the request belongs to the versioned API: a matched `vaulter.v1.*` route,
-     * or a path under the versioned prefix (a 404/405 never matches a route). Host
-     * routes and the unversioned routes are not the renderer's business.
+     * Whether the request belongs to the versioned API: a matched `vaulter.v1.*` or
+     * `vaulter.<module>.v1.*` route, or a path under a core/satellite v1 prefix
+     * (a 404/405 never matches a route). Host routes and unversioned routes are untouched.
      */
     public function handles(Request $request): bool
     {
@@ -72,13 +71,7 @@ final readonly class ProblemRenderer
 
     public static function isVersioned(Request $request, RoutesOptions $routes): bool
     {
-        if (str_starts_with((string) $request->route()?->getName(), self::ROUTE_PREFIX)) {
-            return true;
-        }
-
-        $prefix = $routes->versionedPrefix();
-
-        return $request->is($prefix) || $request->is($prefix.'/*');
+        return VaulterVersionedRoute::matches($request, $routes->prefix);
     }
 
     public function render(Throwable $e, Request $request): ?Response
@@ -122,7 +115,7 @@ final readonly class ProblemRenderer
             $headers + [
                 'Content-Type' => 'application/problem+json',
                 'Content-Language' => $this->translator->getLocale(),
-                'Cache-Control' => 'no-store',
+                'Cache-Control' => 'private, no-store',
                 'X-Vaulter-Api-Version' => self::API_VERSION,
                 'X-Request-Id' => $requestId,
             ],

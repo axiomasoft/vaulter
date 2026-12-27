@@ -42,6 +42,7 @@ final class DriveSchema implements ModuleSchema
             'activity',
             'drive_change_heads',
             'drive_changes',
+            'derivative_intents',
         ];
     }
 
@@ -72,6 +73,7 @@ final class DriveSchema implements ModuleSchema
             new KeyColumnExpectation('upload_sessions', 'created_by', 'HK'),
             new KeyColumnExpectation('activity', 'tenant_id', 'HK'),
             new KeyColumnExpectation('activity', 'actor_id', 'HK'),
+            new KeyColumnExpectation('derivative_intents', 'tenant_id', 'HK'),
             new KeyColumnExpectation('nodes', 'drive_id', 'REF'),
             new KeyColumnExpectation('node_user_states', 'node_id', 'REF'),
             new KeyColumnExpectation('file_revision_blobs', 'file_revision_id', 'REF'),
@@ -109,6 +111,7 @@ final class DriveSchema implements ModuleSchema
                 'activity' => $this->defineActivity(table: $table, ids: $ids),
                 'drive_change_heads' => $this->defineDriveChangeHeads(table: $table, ids: $ids),
                 'drive_changes' => $this->defineDriveChanges(table: $table, ids: $ids),
+                'derivative_intents' => $this->defineDerivativeIntents(table: $table),
                 default => throw new InvalidArgumentException(sprintf('Unknown drive entity [%s].', $entity)),
             };
         });
@@ -681,6 +684,38 @@ final class DriveSchema implements ModuleSchema
             ->references('id')
             ->on($this->helpers->table('drives'))
             ->cascadeOnDelete();
+    }
+
+    /**
+     * v_derivative_intents — durable admission, quarantine, finalization, and pin-release
+     * receipts for server-side derivative/conversion jobs. Uses host-key typed `tenant_id`.
+     */
+    private function defineDerivativeIntents(Blueprint $table): void
+    {
+        $table->id();
+        $table->string('operation_id', 128)->unique();
+        $this->helpers->tenant(table: $table);
+        $table->string('drive_id', 64)->index();
+        $table->string('node_id', 64)->index();
+        $table->string('source_revision_id', 64)->index();
+        $table->string('source_blob_id', 64)->index();
+        $table->string('derivative_kind', 64);
+        $table->string('pin_owner_type', 64);
+        $table->string('pin_reference_key', 191)->unique();
+        $table->string('actor_type', 64);
+        $table->string('actor_id', 64)->nullable();
+        $table->string('status', 32)->index();
+        $table->unsignedBigInteger('reserved_bytes')->default(0);
+        $table->string('quarantine_blob_id', 64)->nullable();
+        $table->string('result_revision_id', 64)->nullable();
+        $table->string('result_mime_type', 128)->nullable();
+        $table->unsignedBigInteger('result_size_bytes')->nullable();
+        $table->string('scan_status', 32)->nullable();
+        $table->string('failure_reason', 255)->nullable();
+        $table->timestamp('admitted_at')->nullable();
+        $table->timestamp('completed_at')->nullable();
+        $table->timestamp('released_at')->nullable();
+        $table->timestamps();
     }
 
     private function defineScanTable(Blueprint $table, IdStrategy $ids, string $entity): void

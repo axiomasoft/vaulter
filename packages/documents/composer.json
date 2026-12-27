@@ -80,6 +80,7 @@
                 "Facades",
                 "Http",
                 "Idempotency",
+                "Merge",
                 "Models",
                 "Operations",
                 "Presentation",

@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Vaulter\Http\Support\VaulterVersionedRoute;
 
 /**
  * One cache policy for the versioned API, decided here rather than in each controller:
@@ -27,8 +28,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Internal]
 final class ApplyResponseCachePolicy
 {
-    private const string PUBLIC_SHARE_ROUTES = 'vaulter.v1.public-shares.';
-
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
@@ -49,7 +48,7 @@ final class ApplyResponseCachePolicy
             $response->setVary(array_values(array_unique(['Authorization', 'Accept', 'Cookie', ...$vary])));
         }
 
-        if (str_starts_with((string) $request->route()?->getName(), self::PUBLIC_SHARE_ROUTES)) {
+        if (VaulterVersionedRoute::isPublicShareRouteName($request->route()?->getName())) {
             $response->headers->set('Cache-Control', $strong ? 'private, no-store, no-transform' : 'private, no-store');
             $response->headers->set('Referrer-Policy', 'no-referrer');
 

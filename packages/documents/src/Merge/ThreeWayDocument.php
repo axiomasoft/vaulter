@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Merge;
 
+use Packman\Attributes\Api;
+
 /**
  * @phpstan-type Block array{id?: mixed, text?: string, marks?: list<array{int,int,string}>, breaks?: list<mixed>, ...}
  * @phpstan-type Anchor array{string,string,int,int}
@@ -11,6 +13,7 @@ namespace Vaulter\Documents\Merge;
  * Pure three-way merge for structured block documents (PHP counterpart of `@vaulter/vue` threeWay.ts).
  * Operates strictly in UTF-16 code unit coordinates to match TipTap / ProseMirror / JS.
  */
+#[Api(since: '1.0')]
 final class ThreeWayDocument
 {
     /**

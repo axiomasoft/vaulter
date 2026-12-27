@@ -129,11 +129,11 @@ final class PlanService
             return $this->reject($decisionError, 422);
         }
 
-        if (!hash_equals((string) $stored->digest, $plan->digest)) {
+        if (!hash_equals(self::stringValue($stored->digest ?? null), $plan->digest)) {
             return $this->reject('digest_mismatch', 409);
         }
 
-        $documentId = (string) $stored->document_id;
+        $documentId = self::stringValue($stored->document_id ?? null);
         $payloadDigest = 'sha256:'.hash('sha256', json_encode([
             $plan->digest, $plan->mode, $plan->expectedRemoteRevisionId, $plan->decisionsDigest(),
         ], JSON_THROW_ON_ERROR));
@@ -153,9 +153,9 @@ final class PlanService
 
             if ($prior !== null) {
                 if ($prior['status'] === OperationStatus::Unknown->value) {
-                    return $this->reject((string) ($prior['error_code'] ?? 'sync_window_expired'), 410);
+                    return $this->reject(self::stringValue($prior['error_code'] ?? null, 'sync_window_expired'), 410);
                 }
-                if (!hash_equals((string) $prior['payload_digest'], $payloadDigest)) {
+                if (!hash_equals(self::stringValue($prior['payload_digest'] ?? null), $payloadDigest)) {
                     return $this->reject('payload_digest_mismatch', 409);
                 }
 
@@ -181,7 +181,7 @@ final class PlanService
             if ($current === null || $current->state !== 'previewed') {
                 return $this->reject('plan_consumed', 410);
             }
-            $expiresAt = Carbon::parse((string) $stored->expires_at);
+            $expiresAt = Carbon::parse(self::stringValue($stored->expires_at ?? null));
             if ($expiresAt->lessThanOrEqualTo(Carbon::now())) {
                 return $this->reject('plan_expired', 410);
             }
@@ -191,9 +191,10 @@ final class PlanService
                 return $this->reject('mode_mismatch', 409);
             }
 
+            $expectedRemote = self::stringValue($stored->expected_remote_revision_id ?? null);
             $currentRemote = $owner->currentRemoteRevision($documentId);
-            if ($currentRemote !== (string) $stored->expected_remote_revision_id
-                || $plan->expectedRemoteRevisionId !== (string) $stored->expected_remote_revision_id) {
+            if ($currentRemote !== $expectedRemote
+                || $plan->expectedRemoteRevisionId !== $expectedRemote) {
                 return $this->reject('stale_remote', 412);
             }
 
@@ -207,7 +208,7 @@ final class PlanService
                 'operation_id' => $plan->operationId,
                 'action' => 'merge.commit',
                 'payload_digest' => $payloadDigest,
-                'base_remote_revision' => (string) $stored->expected_remote_revision_id,
+                'base_remote_revision' => $expectedRemote,
             ], static function () use ($owner, $documentId, $plan, $mergedRevisionId): string {
                 $owner->recordMergedRevision($documentId, $plan, $mergedRevisionId);
 
@@ -215,7 +216,7 @@ final class PlanService
             });
 
             if ($receipt['status'] !== OperationStatus::Applied->value) {
-                return $this->reject((string) ($receipt['error_code'] ?? 'commit_conflict'), 409);
+                return $this->reject(self::stringValue($receipt['error_code'] ?? null, 'commit_conflict'), 409);
             }
 
             $this->connection()->table(self::TABLE)
@@ -244,7 +245,7 @@ final class PlanService
         if (($result['ok'] ?? false) === true
             && ($result['status'] ?? null) === OperationStatus::Applied->value
             && $afterCommit !== null) {
-            $afterCommit((string) $result['merged_revision_id']);
+            $afterCommit(self::stringValue($result['merged_revision_id'] ?? null));
         }
 
         return $result;
@@ -292,7 +293,7 @@ final class PlanService
     private function validateDecisions(stdClass $stored, CommitPlan $plan): ?string
     {
         /** @var list<string> $expected */
-        $expected = json_decode((string) $stored->conflict_ids, true, flags: JSON_THROW_ON_ERROR);
+        $expected = json_decode(self::stringValue($stored->conflict_ids ?? null, '[]'), true, flags: JSON_THROW_ON_ERROR);
         $expectedSet = array_flip($expected);
         $seen = [];
 
@@ -360,5 +361,10 @@ final class PlanService
     private function connection(): Connection
     {
         return $this->database->connection();
+    }
+
+    private static function stringValue(mixed $value, string $fallback = ''): string
+    {
+        return is_string($value) ? $value : $fallback;
     }
 }

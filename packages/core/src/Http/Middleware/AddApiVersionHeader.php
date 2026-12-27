@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Packman\Attributes\Internal;
 use Symfony\Component\HttpFoundation\Response;
+use Vaulter\Http\Support\VaulterVersionedRoute;
 
 /**
  * Marks every response of the versioned API with its major version, so a client can
@@ -37,6 +38,7 @@ final class AddApiVersionHeader
 
     public static function versioned(Request $request): bool
     {
-        return str_starts_with((string) $request->route()?->getName(), self::ROUTE_PREFIX);
+        return VaulterVersionedRoute::matchesRouteName($request->route()?->getName())
+            || VaulterVersionedRoute::matchesCanonicalSatellitePath($request);
     }
 }

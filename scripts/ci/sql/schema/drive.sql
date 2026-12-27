@@ -1,5 +1,6 @@
 -- Целевая чистая установка. PostgreSQL / uuid7.bigint.v.on / public.
 BEGIN;
+CREATE SEQUENCE v_derivative_intents_id_seq AS bigint;
 
 CREATE TABLE v_activity (
     id uuid NOT NULL,
@@ -18,6 +19,37 @@ CREATE TABLE v_activity (
     created_at timestamp(0) without time zone,
     CONSTRAINT v_activity_event_id_unique UNIQUE (event_id),
     CONSTRAINT v_activity_pkey PRIMARY KEY (id)
+);
+
+CREATE TABLE v_derivative_intents (
+    id bigint NOT NULL DEFAULT nextval('v_derivative_intents_id_seq'::regclass),
+    operation_id character varying(128) NOT NULL,
+    tenant_id bigint,
+    drive_id character varying(64) NOT NULL,
+    node_id character varying(64) NOT NULL,
+    source_revision_id character varying(64) NOT NULL,
+    source_blob_id character varying(64) NOT NULL,
+    derivative_kind character varying(64) NOT NULL,
+    pin_owner_type character varying(64) NOT NULL,
+    pin_reference_key character varying(191) NOT NULL,
+    actor_type character varying(64) NOT NULL,
+    actor_id character varying(64),
+    status character varying(32) NOT NULL,
+    reserved_bytes bigint NOT NULL DEFAULT '0'::bigint,
+    quarantine_blob_id character varying(64),
+    result_revision_id character varying(64),
+    result_mime_type character varying(128),
+    result_size_bytes bigint,
+    scan_status character varying(32),
+    failure_reason character varying(255),
+    admitted_at timestamp(0) without time zone,
+    completed_at timestamp(0) without time zone,
+    released_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone,
+    CONSTRAINT v_derivative_intents_operation_id_unique UNIQUE (operation_id),
+    CONSTRAINT v_derivative_intents_pin_reference_key_unique UNIQUE (pin_reference_key),
+    CONSTRAINT v_derivative_intents_pkey PRIMARY KEY (id)
 );
 
 CREATE TABLE v_drive_change_heads (
@@ -397,6 +429,12 @@ CREATE INDEX v_activity_target_idx ON v_activity USING btree (target_type, targe
 CREATE INDEX v_activity_tenant_id_index ON v_activity USING btree (tenant_id);
 CREATE INDEX v_activity_verb_idx ON v_activity USING btree (verb, created_at);
 CREATE INDEX v_activity_verb_index ON v_activity USING btree (verb);
+CREATE INDEX v_derivative_intents_drive_id_index ON v_derivative_intents USING btree (drive_id);
+CREATE INDEX v_derivative_intents_node_id_index ON v_derivative_intents USING btree (node_id);
+CREATE INDEX v_derivative_intents_source_blob_id_index ON v_derivative_intents USING btree (source_blob_id);
+CREATE INDEX v_derivative_intents_source_revision_id_index ON v_derivative_intents USING btree (source_revision_id);
+CREATE INDEX v_derivative_intents_status_index ON v_derivative_intents USING btree (status);
+CREATE INDEX v_derivative_intents_tenant_id_index ON v_derivative_intents USING btree (tenant_id);
 CREATE INDEX v_drive_change_heads_drive_id_index ON v_drive_change_heads USING btree (drive_id);
 CREATE INDEX v_drive_change_heads_tenant_id_index ON v_drive_change_heads USING btree (tenant_id);
 CREATE INDEX v_drive_changes_drive_id_index ON v_drive_changes USING btree (drive_id);

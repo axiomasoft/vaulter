@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Merge;
 
+use Packman\Attributes\Spi;
+use Packman\Attributes\SpiKind;
+
 /**
  * Contract for evaluating whether a proposed document merge affects active review suggestions.
  * Implementations are provided by `vaulter-editor-pro/review` when installed.
  */
+#[Spi(kind: SpiKind::Implement, since: '1.0')]
 interface ReviewMergeGuard
 {
     /**

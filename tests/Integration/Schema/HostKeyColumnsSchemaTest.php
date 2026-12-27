@@ -22,6 +22,7 @@ it('creates host keys independently of entity IDs on a fresh panel', function (s
 
     try {
         $columns = array_column(Schema::getColumns(app(DatabaseOptions::class)->table('node_grants')), null, 'name');
+        $intentColumns = array_column(Schema::getColumns(app(DatabaseOptions::class)->table('derivative_intents')), null, 'name');
         $driver = DB::connection()->getDriverName();
         $expected = match ($type) {
             'string' => 'varchar',
@@ -31,7 +32,9 @@ it('creates host keys independently of entity IDs on a fresh panel', function (s
         };
         expect($columns['subject_id']['type_name'])->toBe($expected)
             ->and($columns['subject_id']['nullable'])->toBeFalse()
-            ->and($columns['node_id']['type_name'])->toBe($driver === 'sqlite' ? 'integer' : ($driver === 'pgsql' ? 'int8' : 'bigint'));
+            ->and($columns['node_id']['type_name'])->toBe($driver === 'sqlite' ? 'integer' : ($driver === 'pgsql' ? 'int8' : 'bigint'))
+            ->and($intentColumns['tenant_id']['type_name'])->toBe($expected)
+            ->and($intentColumns['tenant_id']['nullable'])->toBeTrue();
     } finally {
         $builder->dropAll();
     }

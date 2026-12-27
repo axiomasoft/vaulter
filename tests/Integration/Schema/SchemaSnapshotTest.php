@@ -63,6 +63,7 @@ it('keeps the original tables and adds the declared tables in every preset', fun
 
     $added = [
         'blob_references',
+        'derivative_intents',
         'document_payloads',
         'document_revision_payloads',
         'document_revision_sync_states',

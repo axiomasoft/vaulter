@@ -42,7 +42,7 @@ final class NpmSurface
             if ($line === '') {
                 continue;
             }
-            if (preg_match('/^(\S+) prop ([\w$-]+)(\?)?: (.+)$/', $line, $m) === 1) {
+            if (preg_match('/^(\S+) prop ([\w$:-]+)(\?)?: (.+)$/', $line, $m) === 1) {
                 $props["{$m[1]}.{$m[2]}"] = ['optional' => $m[3] === '?', 'type' => preg_replace('/ \| undefined$/', '', $m[4]) ?? $m[4]];
             } elseif (preg_match('/^(\S+) emit \(event: (?:"([^"]+)"|string)/', $line, $m) === 1) {
                 $emits["{$m[1]}@".($m[2] ?? '*')] = $line; // an untyped $emit(event: string, ...args) is one `*` row

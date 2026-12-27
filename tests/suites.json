@@ -195,6 +195,7 @@
           "files": [
             "packages/core/tests/Arch/CommandNamingTest.php",
             "packages/core/tests/Http/Problems/FrameworkExceptionMappingTest.php",
+            "packages/core/tests/Http/SatelliteHttpCanonTest.php",
             "packages/core/tests/Modules/InvalidModuleGraphHttpTest.php",
             "packages/core/tests/Modules/ModuleKernelBootTest.php",
             "packages/core/tests/Observability/Binding/MetricsRecorderBindingTest.php",
@@ -458,6 +459,7 @@
             "serial"
           ],
           "files": [
+            "tests/Integration/Recipes/OfficeCompanyReplayTest.php",
             "tests/Integration/Recipes/OfficeProjectTest.php"
           ]
         },
@@ -477,7 +479,8 @@
           ],
           "files": [
             "tests/Integration/Recipes/OfficeCapabilitiesTest.php",
-            "tests/Integration/Recipes/OfficeWriteResultsTest.php"
+            "tests/Integration/Recipes/OfficeWriteResultsTest.php",
+            "tests/Integration/Recipes/OfflineMergeTest.php"
           ]
         },
         {
@@ -1163,6 +1166,7 @@
             "packages/drive/tests/Http/NodesV1Test.php",
             "packages/drive/tests/Http/NotModifiedAfterAuthorizationTest.php",
             "packages/drive/tests/Http/NotModifiedV1Test.php",
+            "packages/drive/tests/Http/OfficePreviewRoutingTest.php",
             "packages/drive/tests/Http/PreconditionsTest.php",
             "packages/drive/tests/Http/PreviewerCannotDownloadTest.php",
             "packages/drive/tests/Http/PublicShareHeadersV1Test.php",
@@ -1542,6 +1546,7 @@
             "packages/documents/tests/Concurrency/CommentMutationRaceTest.php",
             "packages/documents/tests/Concurrency/CommentVersionRaceTest.php",
             "packages/documents/tests/Concurrency/DegradedContentRaceTest.php",
+            "packages/documents/tests/Concurrency/DocumentMergeRaceTest.php",
             "packages/documents/tests/Concurrency/DocumentMutationLivenessRaceTest.php",
             "packages/documents/tests/Concurrency/DocumentRenameStaleTest.php",
             "packages/documents/tests/Concurrency/DocumentStateRaceTest.php",
@@ -1613,6 +1618,7 @@
             "packages/documents/tests/Document/PurgeTrashCascadeTest.php",
             "packages/documents/tests/Document/ReleaseKeptVersionTest.php",
             "packages/documents/tests/Document/RevisionIdentityTest.php",
+            "packages/documents/tests/Document/ThreeWayDocumentTest.php",
             "packages/documents/tests/Document/TrashDocumentTest.php",
             "packages/documents/tests/Document/VersionFormatCarryForwardTest.php",
             "packages/documents/tests/Http/CollaborationSessionV1Test.php",
@@ -2247,7 +2253,12 @@
             "serial"
           ],
           "files": [
-            "packages/sync/tests/CommandLedgerTest.php"
+            "packages/sync/tests/BranchRetentionTest.php",
+            "packages/sync/tests/CommandLedgerTest.php",
+            "packages/sync/tests/FileMergeTest.php",
+            "packages/sync/tests/HttpScopeTest.php",
+            "packages/sync/tests/MergeProtocolTest.php",
+            "packages/sync/tests/MergeRaceTest.php"
           ]
         }
       ]

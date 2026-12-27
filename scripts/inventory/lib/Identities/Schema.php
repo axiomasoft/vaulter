@@ -688,19 +688,28 @@ final class Schema
     }
 
     /**
-     * basename => {tables, dir}, statically from `…_create_v_<t>_table.php` of every package.
+     * basename => {tables, dir}, statically from create/alter migrations of the shipped schema packages.
      *
-     * @return array<string, array{tables: list<string>, dir: string}>
+     * @return array<string, array{tables: list<string>, dir: string, create: bool}>
      */
     private static function migrations(Repo $repo): array
     {
         $migrations = [];
-        $files = glob($repo->path(self::MIGRATION_DIRS).'/*.php') ?: [];
+        $files = [];
+        if ($repo->exists(Repo::PACKAGES_FIXTURE)) {
+            foreach ($repo->sourcePackages() as $package) {
+                foreach (glob($repo->path("packages/{$package}/database/migrations").'/*.php') ?: [] as $path) {
+                    $files[] = $path;
+                }
+            }
+        } else {
+            $files = glob($repo->path(self::MIGRATION_DIRS).'/*.php') ?: [];
+        }
         sort($files, SORT_STRING);
         foreach ($files as $path) {
             $basename = basename($path);
-            if (preg_match('/_create_(v_[a-z0-9_]+)_table\.php$/', $basename, $m) === 1) {
-                $migrations[$basename] = ['tables' => [$m[1]], 'dir' => substr(dirname($path), strlen($repo->path(''))), 'create' => true];
+            if (preg_match('/_create_(?:v_)?([a-z0-9_]+?)(?:_table)?\.php$/', $basename, $m) === 1) {
+                $migrations[$basename] = ['tables' => ['v_'.$m[1]], 'dir' => substr(dirname($path), strlen($repo->path(''))), 'create' => true];
             } elseif (preg_match('/_to_(v_[a-z0-9_]+)_table\.php$/', $basename, $m) === 1) {
                 $migrations[$basename] = ['tables' => [$m[1]], 'dir' => substr(dirname($path), strlen($repo->path(''))), 'create' => false];
             }

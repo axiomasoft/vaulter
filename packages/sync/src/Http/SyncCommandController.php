@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Sync\Http;
 
+use Illuminate\Contracts\Validation\Factory as ValidatorFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Vaulter\Sync\CommandLedger;
@@ -14,12 +15,13 @@ final class SyncCommandController
     public function __construct(
         private readonly CommandLedger $ledger,
         private readonly SyncHost $host,
+        private readonly ValidatorFactory $validator,
     ) {}
 
     public function submit(Request $request): JsonResponse
     {
         /** @var array<string, mixed> $data */
-        $data = $request->validate([
+        $data = $this->validator->make($request->all(), [
             'installation' => ['required', 'string', 'min:1'],
             'tenant' => ['required', 'string', 'min:1'],
             'actor' => ['required', 'string', 'min:1'],
@@ -29,7 +31,7 @@ final class SyncCommandController
             'payload_digest' => ['required', 'string', 'min:1'],
             'base_remote_revision' => ['nullable', 'string'],
             'upload_handle' => ['nullable', 'string'],
-        ]);
+        ])->validate();
 
         /** @var array{installation: string, tenant: string, actor: string, client_binding: string, operation_id: string, action: string, payload_digest: string, base_remote_revision?: string|null, upload_handle?: string|null} $command */
         $command = $data;
@@ -57,12 +59,12 @@ final class SyncCommandController
     public function status(Request $request, string $operationId): JsonResponse
     {
         /** @var array{installation: string, tenant: string, actor: string, client_binding: string} $validated */
-        $validated = $request->validate([
+        $validated = $this->validator->make($request->all(), [
             'installation' => ['required', 'string', 'min:1'],
             'tenant' => ['required', 'string', 'min:1'],
             'actor' => ['required', 'string', 'min:1'],
             'client_binding' => ['required', 'string', 'min:1'],
-        ]);
+        ])->validate();
 
         $receipt = $this->ledger->status([
             ...$validated,

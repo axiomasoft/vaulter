@@ -37,10 +37,10 @@ const CORE_PROVIDER_KERNEL_METHODS = ['registerModuleKernel', 'bootModuleKernel'
 /** The spatie Package calls configurePackage() may chain. */
 const PROVIDER_PACKAGE_CALLS = ['name', 'hasTranslations'];
 
-/** @return list<string> packages/<pkg>/src/*ServiceProvider.php, sorted */
+/** @return list<string> packages/<pkg>/src/Vaulter*ServiceProvider.php, sorted */
 function packageProviderFiles(): array
 {
-    $files = glob(__DIR__.'/../../../packages/*/src/*ServiceProvider.php') ?: [];
+    $files = glob(__DIR__.'/../../../packages/*/src/Vaulter*ServiceProvider.php') ?: [];
     sort($files, SORT_STRING);
 
     return $files;

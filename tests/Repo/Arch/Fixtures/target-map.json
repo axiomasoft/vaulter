@@ -366,6 +366,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/drive/routes/drive.php",
             "note": null,
             "owner": "drive",
@@ -4059,6 +4068,48 @@
         },
         {
             "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Merge/CommitSnapshotMerge.php",
+            "fqcn": "Vaulter\\Documents\\Merge\\CommitSnapshotMerge",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Documents\\Merge\\CommitSnapshotMerge"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Merge/ReviewMergeGuard.php",
+            "fqcn": "Vaulter\\Documents\\Merge\\ReviewMergeGuard",
+            "kind": "interface",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Documents\\Merge\\ReviewMergeGuard"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/documents/src/Merge/ThreeWayDocument.php",
+            "fqcn": "Vaulter\\Documents\\Merge\\ThreeWayDocument",
+            "kind": "final-class",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Documents\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Documents\\Merge\\ThreeWayDocument"
+        },
+        {
+            "action": "keep",
             "eloquent": true,
             "file": "packages/documents/src/Models/Comments/NodeComment.php",
             "fqcn": "Vaulter\\Documents\\Models\\Comments\\NodeComment",
@@ -6156,6 +6207,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Drive\\Content\\CopyDestinationAdmission"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Content/DerivativeAdmission.php",
+            "fqcn": "Vaulter\\Drive\\Content\\DerivativeAdmission",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Content\\DerivativeAdmission"
         },
         {
             "action": "keep",
@@ -14836,6 +14901,20 @@
             "rule": "core-kernel:fqcn:Vaulter\\Http\\Support\\RepresentationTag",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Http\\Support\\RepresentationTag"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Http/Support/VaulterVersionedRoute.php",
+            "fqcn": "Vaulter\\Http\\Support\\VaulterVersionedRoute",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Http\\Support\\VaulterVersionedRoute",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Http\\Support\\VaulterVersionedRoute"
         },
         {
             "action": "keep",
