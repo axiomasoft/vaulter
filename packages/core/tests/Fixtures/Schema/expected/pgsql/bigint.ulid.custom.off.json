@@ -3449,6 +3449,456 @@
                 }
             }
         },
+        "custom_media_attachments": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": "nextval('custom_media_attachments_id_seq'::regclass)",
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "tenant_id",
+                    "type": "character(26)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "model_type",
+                    "type": "character varying(191)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "model_id",
+                    "type": "character(26)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "collection",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": "'default'::character varying",
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "blob_id",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "name",
+                    "type": "character varying(255)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "file_name",
+                    "type": "character varying(255)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "mime_type",
+                    "type": "character varying(127)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "size_bytes",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "width",
+                    "type": "integer",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "height",
+                    "type": "integer",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "focal_x",
+                    "type": "numeric(5,4)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "focal_y",
+                    "type": "numeric(5,4)",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "sort_order",
+                    "type": "integer",
+                    "not_null": true,
+                    "default": "0",
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "custom_properties",
+                    "type": "json",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                }
+            ],
+            "indexes": {
+                "custom_media_attachments_blob_id_index": "CREATE INDEX custom_media_attachments_blob_id_index ON public.custom_media_attachments USING btree (blob_id)",
+                "custom_media_attachments_blob_idx": "CREATE INDEX custom_media_attachments_blob_idx ON public.custom_media_attachments USING btree (blob_id)",
+                "custom_media_attachments_pkey": "CREATE UNIQUE INDEX custom_media_attachments_pkey ON public.custom_media_attachments USING btree (id)",
+                "custom_media_attachments_slot_idx": "CREATE INDEX custom_media_attachments_slot_idx ON public.custom_media_attachments USING btree (model_type, model_id, collection, sort_order)",
+                "custom_media_attachments_tenant_created_idx": "CREATE INDEX custom_media_attachments_tenant_created_idx ON public.custom_media_attachments USING btree (tenant_id, created_at)",
+                "custom_media_attachments_tenant_id_index": "CREATE INDEX custom_media_attachments_tenant_id_index ON public.custom_media_attachments USING btree (tenant_id)"
+            },
+            "constraints": {
+                "custom_media_attachments_blob_fk": {
+                    "type": "f",
+                    "definition": "FOREIGN KEY (blob_id) REFERENCES custom_blobs(id) ON DELETE RESTRICT",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_blob_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL blob_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_collection_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL collection",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_file_name_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL file_name",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_mime_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL mime_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_model_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL model_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_model_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL model_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_name_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL name",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_pkey": {
+                    "type": "p",
+                    "definition": "PRIMARY KEY (id)",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_size_bytes_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL size_bytes",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_attachments_sort_order_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL sort_order",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                }
+            }
+        },
+        "custom_media_conversions": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": "nextval('custom_media_conversions_id_seq'::regclass)",
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "attachment_id",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "blob_id",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "conversion",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "spec_hash",
+                    "type": "character(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "mime_type",
+                    "type": "character varying(127)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "size_bytes",
+                    "type": "bigint",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "width",
+                    "type": "integer",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "height",
+                    "type": "integer",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp(0) without time zone",
+                    "not_null": false,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
+                }
+            ],
+            "indexes": {
+                "custom_media_conversions_attachment_conv_uniq": "CREATE UNIQUE INDEX custom_media_conversions_attachment_conv_uniq ON public.custom_media_conversions USING btree (attachment_id, conversion)",
+                "custom_media_conversions_attachment_id_index": "CREATE INDEX custom_media_conversions_attachment_id_index ON public.custom_media_conversions USING btree (attachment_id)",
+                "custom_media_conversions_blob_id_index": "CREATE INDEX custom_media_conversions_blob_id_index ON public.custom_media_conversions USING btree (blob_id)",
+                "custom_media_conversions_blob_idx": "CREATE INDEX custom_media_conversions_blob_idx ON public.custom_media_conversions USING btree (blob_id)",
+                "custom_media_conversions_pkey": "CREATE UNIQUE INDEX custom_media_conversions_pkey ON public.custom_media_conversions USING btree (id)",
+                "custom_media_conversions_spec_idx": "CREATE INDEX custom_media_conversions_spec_idx ON public.custom_media_conversions USING btree (spec_hash)"
+            },
+            "constraints": {
+                "custom_media_conversions_attachment_conv_uniq": {
+                    "type": "u",
+                    "definition": "UNIQUE (attachment_id, conversion)",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_attachment_fk": {
+                    "type": "f",
+                    "definition": "FOREIGN KEY (attachment_id) REFERENCES custom_media_attachments(id) ON DELETE CASCADE",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_attachment_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL attachment_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_blob_fk": {
+                    "type": "f",
+                    "definition": "FOREIGN KEY (blob_id) REFERENCES custom_blobs(id) ON DELETE RESTRICT",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_blob_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL blob_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_conversion_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL conversion",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_mime_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL mime_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_pkey": {
+                    "type": "p",
+                    "definition": "PRIMARY KEY (id)",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_size_bytes_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL size_bytes",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_conversions_spec_hash_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL spec_hash",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                }
+            }
+        },
         "custom_node_comments": {
             "columns": [
                 {

@@ -3483,6 +3483,461 @@
             "foreign_keys": [],
             "create_sql": "CREATE TABLE \"v_idempotency_keys\" (\"id\" varchar not null, \"scope_digest\" varchar not null, \"tenant_kind\" varchar not null, \"tenant_id\" varchar, \"scope_kind\" varchar not null, \"scope_id\" varchar not null, \"actor_kind\" varchar not null, \"actor_id\" varchar, \"operation\" varchar not null, \"idempotency_key\" varchar not null, \"request_hash\" varchar not null, \"status\" varchar not null, \"receipt_kind\" varchar, \"codec_version\" integer, \"receipt_body\" text, \"http_code\" integer, \"receipt_headers\" text, \"resource_kind\" varchar, \"resource_id\" varchar, \"auth_scope_kind\" varchar, \"auth_scope_id\" varchar, \"created_at\" datetime not null, \"completed_at\" datetime, \"expires_at\" datetime not null, \"request_hash_v2\" varchar, primary key (\"id\"))"
         },
+        "v_media_attachments": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 1,
+                    "hidden": 0
+                },
+                {
+                    "name": "tenant_id",
+                    "type": "varchar",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "model_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "model_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "collection",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": "'default'",
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "blob_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "name",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "file_name",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "mime_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "size_bytes",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "width",
+                    "type": "INTEGER",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "height",
+                    "type": "INTEGER",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "focal_x",
+                    "type": "numeric",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "focal_y",
+                    "type": "numeric",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "sort_order",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "default": "'0'",
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "custom_properties",
+                    "type": "TEXT",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                }
+            ],
+            "indexes": {
+                "sqlite_autoindex_v_media_attachments_1": {
+                    "unique": 1,
+                    "origin": "pk",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": null
+                },
+                "v_media_attachments_blob_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "blob_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_attachments_blob_id_index\" on \"v_media_attachments\" (\"blob_id\")"
+                },
+                "v_media_attachments_blob_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "blob_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_attachments_blob_idx\" on \"v_media_attachments\" (\"blob_id\")"
+                },
+                "v_media_attachments_slot_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "model_type",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "model_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "collection",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "sort_order",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_attachments_slot_idx\" on \"v_media_attachments\" (\"model_type\", \"model_id\", \"collection\", \"sort_order\")"
+                },
+                "v_media_attachments_tenant_created_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "tenant_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "created_at",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_attachments_tenant_created_idx\" on \"v_media_attachments\" (\"tenant_id\", \"created_at\")"
+                },
+                "v_media_attachments_tenant_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "tenant_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_attachments_tenant_id_index\" on \"v_media_attachments\" (\"tenant_id\")"
+                }
+            },
+            "foreign_keys": {
+                "0.0": {
+                    "from": "blob_id",
+                    "table": "v_blobs",
+                    "to": "id",
+                    "on_update": "NO ACTION",
+                    "on_delete": "RESTRICT",
+                    "match": "NONE"
+                }
+            },
+            "create_sql": "CREATE TABLE \"v_media_attachments\" (\"id\" varchar not null, \"tenant_id\" varchar, \"model_type\" varchar not null, \"model_id\" varchar not null, \"collection\" varchar not null default 'default', \"blob_id\" varchar not null, \"name\" varchar not null, \"file_name\" varchar not null, \"mime_type\" varchar not null, \"size_bytes\" integer not null, \"width\" integer, \"height\" integer, \"focal_x\" numeric, \"focal_y\" numeric, \"sort_order\" integer not null default '0', \"custom_properties\" text, \"created_at\" datetime, \"updated_at\" datetime, foreign key(\"blob_id\") references \"v_blobs\"(\"id\") on delete restrict, primary key (\"id\"))"
+        },
+        "v_media_conversions": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 1,
+                    "hidden": 0
+                },
+                {
+                    "name": "attachment_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "blob_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "conversion",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "spec_hash",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "mime_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "size_bytes",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "width",
+                    "type": "INTEGER",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "height",
+                    "type": "INTEGER",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "created_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                },
+                {
+                    "name": "updated_at",
+                    "type": "datetime",
+                    "notnull": 0,
+                    "default": null,
+                    "pk": 0,
+                    "hidden": 0
+                }
+            ],
+            "indexes": {
+                "sqlite_autoindex_v_media_conversions_1": {
+                    "unique": 1,
+                    "origin": "pk",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": null
+                },
+                "v_media_conversions_attachment_conv_uniq": {
+                    "unique": 1,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "attachment_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "conversion",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE UNIQUE INDEX \"v_media_conversions_attachment_conv_uniq\" on \"v_media_conversions\" (\"attachment_id\", \"conversion\")"
+                },
+                "v_media_conversions_attachment_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "attachment_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_conversions_attachment_id_index\" on \"v_media_conversions\" (\"attachment_id\")"
+                },
+                "v_media_conversions_blob_id_index": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "blob_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_conversions_blob_id_index\" on \"v_media_conversions\" (\"blob_id\")"
+                },
+                "v_media_conversions_blob_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "blob_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_conversions_blob_idx\" on \"v_media_conversions\" (\"blob_id\")"
+                },
+                "v_media_conversions_spec_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "spec_hash",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_media_conversions_spec_idx\" on \"v_media_conversions\" (\"spec_hash\")"
+                }
+            },
+            "foreign_keys": {
+                "0.0": {
+                    "from": "blob_id",
+                    "table": "v_blobs",
+                    "to": "id",
+                    "on_update": "NO ACTION",
+                    "on_delete": "RESTRICT",
+                    "match": "NONE"
+                },
+                "1.0": {
+                    "from": "attachment_id",
+                    "table": "v_media_attachments",
+                    "to": "id",
+                    "on_update": "NO ACTION",
+                    "on_delete": "CASCADE",
+                    "match": "NONE"
+                }
+            },
+            "create_sql": "CREATE TABLE \"v_media_conversions\" (\"id\" varchar not null, \"attachment_id\" varchar not null, \"blob_id\" varchar not null, \"conversion\" varchar not null, \"spec_hash\" varchar not null, \"mime_type\" varchar not null, \"size_bytes\" integer not null, \"width\" integer, \"height\" integer, \"created_at\" datetime, \"updated_at\" datetime, foreign key(\"attachment_id\") references \"v_media_attachments\"(\"id\") on delete cascade, foreign key(\"blob_id\") references \"v_blobs\"(\"id\") on delete restrict, primary key (\"id\"))"
+        },
         "v_node_comments": {
             "columns": [
                 {
