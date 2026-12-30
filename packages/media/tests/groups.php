@@ -8,6 +8,9 @@ declare(strict_types=1);
  */
 return [
     'database' => [
+        'Feature/MediaAttachmentsPostgresTest.php',
+        'Feature/MediaAttachmentsTest.php',
+        'Feature/MediaConversionsTest.php',
         'Feature/PackmanConsumerBootTest.php',
         'Cas/BlobCommandsTest.php',
         'Cas/BlobCommitAtomicityTest.php',
@@ -53,5 +56,6 @@ return [
         'Cas/BlobSnapshotConflictTest.php',
         'Cas/PinSweepRaceTest.php',
         'Cas/SweepPendingSerializableTest.php',
+        'Feature/MediaAttachmentsPostgresTest.php',
     ],
 ];
