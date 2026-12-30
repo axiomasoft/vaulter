@@ -6,6 +6,7 @@ namespace Vaulter\Media\Providers;
 
 use Closure;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Routing\UrlGenerator;
@@ -29,6 +30,7 @@ use Vaulter\Media\Contracts\Cas\DirectContentUrlSigner;
 use Vaulter\Media\Contracts\Cas\StorageDriver;
 use Vaulter\Media\Contracts\Conversions\ConversionDriver;
 use Vaulter\Media\Encryption\KeyManagementPort;
+use Vaulter\Modules\MissingExtensionException;
 use Vaulter\Modules\ModuleBindings;
 
 /**
@@ -72,8 +74,8 @@ final class BindingsRegistrar implements ModuleBindings
         $app->bind(DefaultMediaUrlResolver::class, static fn (Container $app): DefaultMediaUrlResolver => new DefaultMediaUrlResolver(
             storage: $app->make(StorageDriver::class),
             mediaOptions: $app->make(MediaOptions::class),
-            urlGenerator: $app->bound(UrlGenerator::class) ? $app->make(UrlGenerator::class) : null,
-            directSigner: $app->bound(DirectContentUrlSigner::class) ? $app->make(DirectContentUrlSigner::class) : null,
+            urlGenerator: self::resolveOptional($app, UrlGenerator::class),
+            directSigner: self::resolveOptional($app, DirectContentUrlSigner::class),
         ));
 
         $app->bind(MediaUrlResolver::class, static function (Container $app): MediaUrlResolver {
@@ -117,7 +119,28 @@ final class BindingsRegistrar implements ModuleBindings
     /** @return Closure(): ?ContentScanner */
     private static function scannerProvider(Container $app): Closure
     {
-        return static fn (): ?ContentScanner => $app->bound(ContentScanner::class) ? $app->make(ContentScanner::class) : null;
+        return static fn (): ?ContentScanner => self::resolveOptional($app, ContentScanner::class);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param  class-string<T> $contract
+     * @return T|null
+     */
+    private static function resolveOptional(Container $app, string $contract): ?object
+    {
+        try {
+            $resolved = $app->make($contract);
+
+            return $resolved instanceof $contract ? $resolved : null;
+        } catch (\Throwable $exception) {
+            if ($exception instanceof MissingExtensionException || $exception instanceof BindingResolutionException) {
+                return null;
+            }
+
+            throw $exception;
+        }
     }
 
     private static function buildOptions(Container $app): MediaOptions

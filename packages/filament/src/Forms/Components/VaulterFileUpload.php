@@ -104,9 +104,16 @@ class VaulterFileUpload extends Field
             $component->state(MediaFieldState::fromSnapshots($snapshots, $component->getPreviewConversion()));
         });
 
-        $this->afterStateHydrated(static function (self $component, mixed $state): void {
+        $this->afterStateHydrated(static function (self $component, mixed $state, ?Model $record): void {
             if ($component->isStandalone()) {
                 $component->state(MediaFieldState::fromStandaloneValue($state));
+
+                return;
+            }
+
+            if (($state === null || $state === []) && $record instanceof Model && $record->exists) {
+                $snapshots = Media::list($record, $component->getCollection());
+                $component->state(MediaFieldState::fromSnapshots($snapshots, $component->getPreviewConversion()));
 
                 return;
             }

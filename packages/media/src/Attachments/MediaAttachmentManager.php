@@ -9,10 +9,12 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use RuntimeException;
+use Vaulter\Configuration\IdsOptions;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Data\Page;
@@ -66,8 +68,9 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         private BlobPins $blobPins,
         private VaulterDatabase $database,
         private MediaOptions $mediaOptions,
+        private IdsOptions $idsOptions,
         private TenancyOptions $tenancyOptions,
-        private TenantResolver $tenantResolver,
+        private Container $container,
         private TenancyBypass $tenancyBypass,
         private MediaAttachmentRepository $attachments,
         private MediaConversionGenerator $conversionGenerator,
@@ -849,7 +852,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 sizeBytes: $staged->sizeBytes(),
             );
 
-            $scope = BlobScope::forUpload($this->mediaOptions->dedupScope->value, $tenantId, 'media');
+            $scope = $this->resolveBlobScope($tenantId);
             $this->scanStagedIfEnabled($staged->path(), $staged->sha256(), $staged->sizeBytes(), $inspected['mime'], $tenantId, $scope);
 
             $committed = $this->blobStore->commitStaged($staged, $scope, $disk);
@@ -864,6 +867,25 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         } finally {
             $staged->discard();
         }
+    }
+
+    private function resolveBlobScope(?string $tenantId): BlobScope
+    {
+        if ($this->mediaOptions->dedupScope->value === 'off') {
+            return BlobScope::unshared();
+        }
+
+        if ($tenantId !== null) {
+            return BlobScope::tenant($tenantId);
+        }
+
+        $nilStorageId = match ($this->idsOptions->strategy) {
+            'bigint' => '0',
+            'uuid7', 'uuid' => '00000000-0000-0000-0000-000000000000',
+            default => '00000000000000000000000000',
+        };
+
+        return BlobScope::storage($nilStorageId);
     }
 
     /**
@@ -1248,7 +1270,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             return null;
         }
 
-        $resolved = $this->tenantResolver->current();
+        $resolved = $this->container->make(TenantResolver::class)->current();
 
         return $resolved !== null ? Identity::stringify($resolved) : null;
     }

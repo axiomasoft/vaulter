@@ -53,6 +53,9 @@ use Vaulter\Media\ValueObjects\Attachments\MediaInput;
 #[Api(since: '1.0')]
 final class Media extends Facade
 {
+    /** @var bool */
+    protected static $cached = false;
+
     public static function library(): MediaLibrary
     {
         /** @var MediaLibrary $instance */

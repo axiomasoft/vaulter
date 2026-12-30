@@ -29,8 +29,11 @@ final readonly class ResponsiveImageSet
             return null;
         }
 
+        $urls = $this->urlsByWidth;
+        ksort($urls);
+
         $entries = [];
-        foreach ($this->urlsByWidth as $width => $url) {
+        foreach ($urls as $width => $url) {
             $entries[] = $url.' '.$width.'w';
         }
 

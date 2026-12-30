@@ -290,6 +290,10 @@ final readonly class MediaConversionGenerator
 
     private function scopeFromBlob(Blob $blob): BlobScope
     {
+        if ($blob->dedup_scope === 'off') {
+            return BlobScope::unshared();
+        }
+
         if ($blob->tenant_id !== null) {
             return BlobScope::tenant(Identity::stringify($blob->tenant_id));
         }
@@ -298,6 +302,6 @@ final readonly class MediaConversionGenerator
             return BlobScope::storage(Identity::stringify($blob->storage_id));
         }
 
-        return BlobScope::forUpload($blob->dedup_scope, null, 'media');
+        return BlobScope::unshared();
     }
 }
