@@ -187,8 +187,11 @@ final class BindingsRegistrar implements ModuleBindings
             if (!class_exists($class) || !is_a($class, ContentScanner::class, true)) {
                 throw new InvalidConfigurationException('Scanner must implement ContentScanner.');
             }
-            if ($repository->get('vaulter-drive.scan.scanner') === null) {
-                $repository->set('vaulter-drive.scan.scanner', $class);
+            $mediaScanner = $repository->get('vaulter-media.scan.scanner');
+            if ($mediaScanner === null || $mediaScanner === '') {
+                $repository->set('vaulter-media.scan.scanner', $class);
+            } elseif ($mediaScanner !== $class) {
+                throw new InvalidConfigurationException('Conflicting vaulter-media.scan.scanner and vaulter-drive.scan.scanner.');
             }
         }
         $capabilities = $app->make(Kernel::class)->capabilities();

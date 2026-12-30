@@ -98,7 +98,7 @@ it('retains unreferenced tombstoned and pending blobs for 217 hours and resolves
     Storage::fake('local');
     config()->set('vaulter-media.gc.grace_hours', 217);
     config()->set('vaulter-media.gc.orphan_grace_hours', 217);
-    config()->set('vaulter-drive.scan.scanner', ClamAvContentScanner::class);
+    config()->set('vaulter-media.scan.scanner', ClamAvContentScanner::class);
     app()->forgetInstance(MediaOptions::class);
     app()->forgetInstance(BlobGarbageCollector::class);
 

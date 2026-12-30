@@ -686,6 +686,8 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-media.content_store` | — | `Sha256ContentStore::class` | — |
 | `vaulter-media.storage_driver` | — | `FlysystemStorageDriver::class` | — |
 | `vaulter-media.blob_store` | — | `BlobStore::class` | — |
+| `vaulter-media.scan` | — | — | Optional upload content scanner implementing Vaulter\Media\Contracts\Cas\ContentScanner. |
+| `vaulter-media.scan.scanner` | — | `null` | — |
 | `vaulter-media.attachments` | — | — | Model attachment collections: owner deletion cascade, strict slot checks, optional upload scanning. |
 | `vaulter-media.attachments.delete_with_owner` | — | `true` | — |
 | `vaulter-media.attachments.strict_collections` | — | `false` | — |

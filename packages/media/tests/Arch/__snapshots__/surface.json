@@ -2548,6 +2548,24 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "method:scanscanner": {
+                    "kind": "method",
+                    "name": "scanScanner",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "null|string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@return class-string<ContentScanner>|null"
+                    ]
+                },
                 "method:scrublimit": {
                     "kind": "method",
                     "name": "scrubLimit",
@@ -2741,6 +2759,25 @@
                     "abstract": false,
                     "final": false,
                     "type": "int",
+                    "default": null,
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "property:scanScanner": {
+                    "kind": "property",
+                    "name": "scanScanner",
+                    "visibility": "public",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": true,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "null|string",
                     "default": null,
                     "hooks": [],
                     "attributes": [],

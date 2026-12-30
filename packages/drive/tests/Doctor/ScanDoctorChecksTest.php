@@ -134,7 +134,7 @@ it('reports a scanner that cannot be built without quoting its message', functio
     config()->set('vaulter-drive.scan.mode', 'all_content');
     config()->set('vaulter-drive.scan.scanner_key', 'fixture');
     config()->set('vaulter-drive.scan.scanner_version', '1');
-    config()->set('vaulter-drive.scan.scanner', FakeContentScanner::class);
+    config()->set('vaulter-media.scan.scanner', FakeContentScanner::class);
     app()->bind(ContentScanner::class, static fn (): never => throw new RuntimeException('api key=hunter2'));
 
     $finding = scanFindings('drive.scan.scanner')[0];

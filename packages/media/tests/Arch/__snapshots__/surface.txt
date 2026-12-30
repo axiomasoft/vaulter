@@ -111,6 +111,7 @@ Vaulter\Media\Configuration\MediaOptions api since 1.0 final readonly class impl
   public string $disk
   public int $gcGraceHours
   public int $orphanGraceHours
+  public ?string $scanScanner
   public ?string $scheduleBlobsGc
   public ?string $scheduleBlobsReconcile
   public int $scrubLimit
@@ -125,6 +126,7 @@ Vaulter\Media\Configuration\MediaOptions api since 1.0 final readonly class impl
   public static function fromArray(array $config, string $path = 'vaulter-media'): self
   public function gcGraceHours(int $override = 0): int
   public function orphanGraceHours(int $override = 0): int
+  public function scanScanner(): ?string
   public function storageDriver(): string
 
 Vaulter\Media\Configuration\UrlsOptions api since 1.0 final readonly class
