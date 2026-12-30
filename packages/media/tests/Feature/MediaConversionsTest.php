@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Vaulter\Media\Configuration\MediaOptions;
+use Vaulter\Media\Contracts\Cas\BlobStore;
+use Vaulter\Media\Conversions\ConversionSpec;
+use Vaulter\Media\Conversions\GenerateAttachmentConversionsJob;
+use Vaulter\Media\Conversions\NullConversionDriver;
+use Vaulter\Media\Exceptions\Attachments\MediaConversionException;
+use Vaulter\Media\Facades\Media;
+use Vaulter\Media\Models\Attachments\MediaConversion;
+use Vaulter\Media\Models\Cas\Blob;
+use Vaulter\Media\Tests\Fixtures\MediaTestImages;
+use Vaulter\Media\Tests\Fixtures\TestMediaEntry;
+use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
+use Vaulter\Media\ValueObjects\Attachments\MediaInput;
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    config()->set('vaulter-media.disk', 'local');
+
+    Schema::dropIfExists('test_media_entries');
+    Schema::create('test_media_entries', static function (Blueprint $table): void {
+        $table->id();
+        $table->string('title');
+        $table->timestamps();
+    });
+});
+
+afterEach(function (): void {
+    Schema::dropIfExists('test_media_entries');
+});
+
+it('materializes GD conversions with focal-aware cropping, responsive srcset, and cross-attachment spec_hash dedup', function (): void {
+    $entryA = TestMediaEntry::query()->create(['title' => 'Banner A']);
+    $entryB = TestMediaEntry::query()->create(['title' => 'Banner B']);
+
+    $splitPng = MediaTestImages::splitRedBluePng(400, 100);
+    $attLeft = $entryA->attachMedia(MediaInput::fromString($splitPng, 'split.png'))
+        ->withFocalPoint(new FocalPoint(0.1, 0.5))
+        ->toCollection('preview')
+        ->save();
+
+    $conversionsLeft = Media::generateConversions($attLeft->id, null, $entryA);
+    expect($conversionsLeft)->toHaveKeys(['thumb', 'card', 'hero', 'hero__w80', 'hero__w160'])
+        ->and($conversionsLeft['thumb']->mimeType)->toBe('image/webp')
+        ->and($conversionsLeft['thumb']->width)->toBe(120)
+        ->and($conversionsLeft['thumb']->height)->toBe(120)
+        ->and($conversionsLeft['card']->mimeType)->toBe('image/png')
+        ->and($conversionsLeft['card']->width)->toBe(160);
+
+    // Responsive srcset resolves both widths in ascending order
+    $responsive = $entryA->firstMediaResponsiveImages('preview', 'hero');
+    expect($responsive->isEmpty())->toBeFalse()
+        ->and(array_keys($responsive->urlsByWidth))->toBe([80, 160])
+        ->and($responsive->srcset())->toContain('80w')
+        ->and($responsive->srcset())->toContain('160w')
+        ->and($responsive->focalPointCss)->toBe('10.00% 50.00%');
+
+    // Second attachment with identical source blob + same focal point reuses derived conversion blob zero-copy
+    $attSame = $entryB->attachExistingBlob($attLeft->blobId)
+        ->withFocalPoint(new FocalPoint(0.1, 0.5))
+        ->toCollection('preview')
+        ->save();
+    $conversionsSame = Media::generateConversions($attSame->id, ['thumb', 'card'], $entryB);
+    expect($conversionsSame['thumb']->blobId)->toBe($conversionsLeft['thumb']->blobId)
+        ->and($conversionsSame['card']->blobId)->toBe($conversionsLeft['card']->blobId);
+
+    // Inspect center pixel of left-focused crop (red) vs right-focused crop (blue)
+    $blobStore = app(BlobStore::class);
+    $leftStream = $blobStore->read($conversionsLeft['thumb']->blobId);
+    expect(is_resource($leftStream))->toBeTrue();
+    $leftBytes = (string) stream_get_contents($leftStream);
+    fclose($leftStream);
+
+    // Move focal point on entryA to right side (blue): invalidates cached conversions so crops reflect the new focal point
+    Media::setFocalPoint($attLeft->id, new FocalPoint(0.9, 0.5));
+    expect(MediaConversion::query()->where('attachment_id', $attLeft->id)->count())->toBe(0);
+
+    $conversionsRight = Media::generateConversions($attLeft->id, ['thumb'], $entryA);
+    expect($conversionsRight['thumb']->blobId)->not->toBe($conversionsLeft['thumb']->blobId);
+
+    $rightStream = $blobStore->read($conversionsRight['thumb']->blobId);
+    expect(is_resource($rightStream))->toBeTrue();
+    $rightBytes = (string) stream_get_contents($rightStream);
+    fclose($rightStream);
+
+    $imgLeft = imagecreatefromstring($leftBytes);
+    $imgRight = imagecreatefromstring($rightBytes);
+    expect($imgLeft)->toBeInstanceOf(GdImage::class)
+        ->and($imgRight)->toBeInstanceOf(GdImage::class);
+
+    $rgbLeft = imagecolorat($imgLeft, 60, 60);
+    $rgbRight = imagecolorat($imgRight, 60, 60);
+    $redLeft = ($rgbLeft >> 16) & 0xFF;
+    $blueLeft = $rgbLeft & 0xFF;
+    $redRight = ($rgbRight >> 16) & 0xFF;
+    $blueRight = $rgbRight & 0xFF;
+
+    expect($redLeft)->toBeGreaterThan($blueLeft)
+        ->and($blueRight)->toBeGreaterThan($redRight);
+});
+
+it('auto-generates global preset conversions on attach and dispatches queued jobs when configured', function (): void {
+    config()->set('vaulter-media.conversions.auto_generate_on_attach', true);
+    config()->set('vaulter-media.conversions.presets', [
+        'mini' => [
+            'width' => 64,
+            'height' => 64,
+            'fit' => 'cover',
+            'format' => 'webp',
+            'quality' => 75,
+            'queued' => false,
+        ],
+    ]);
+
+    $entry = TestMediaEntry::query()->create(['title' => 'Auto']);
+    $att = $entry->attachMedia(MediaInput::fromString(MediaTestImages::png(200, 200), 'auto.png'))
+        ->toCollection('preview')
+        ->save();
+
+    expect($att->hasConversion('mini'))->toBeTrue()
+        ->and($att->url('mini'))->toBeString();
+
+    // Queued preset dispatches GenerateAttachmentConversionsJob
+    Queue::fake();
+    config()->set('vaulter-media.conversions.presets', [
+        'async_large' => [
+            'width' => 180,
+            'fit' => 'contain',
+            'format' => 'webp',
+            'queued' => true,
+        ],
+    ]);
+
+    $attQueued = $entry->attachMedia(MediaInput::fromString(MediaTestImages::png(240, 180), 'queued.png'))
+        ->toCollection('gallery')
+        ->save();
+
+    Queue::assertPushed(
+        GenerateAttachmentConversionsJob::class,
+        static fn (GenerateAttachmentConversionsJob $job): bool => $job->attachmentId === $attQueued->id
+            && $job->conversions === ['async_large'],
+    );
+});
+
+it('enforces pixel bounds against decompression bombs and skips conversions with NullConversionDriver', function (): void {
+    $entry = TestMediaEntry::query()->create(['title' => 'Guard']);
+    $att = $entry->attachMedia(MediaInput::fromString(MediaTestImages::png(100, 100), 'bomb.png'))
+        ->toCollection('preview')
+        ->save();
+
+    config()->set('vaulter-media.conversions.max_source_pixels', 1000);
+    expect(fn () => Media::generateConversions($att->id, ['thumb'], $entry))
+        ->toThrow(MediaConversionException::class);
+
+    // NullConversionDriver returns no conversions without failing
+    config()->set('vaulter-media.conversions.max_source_pixels', 25_000_000);
+    config()->set('vaulter-media.conversions.driver', NullConversionDriver::class);
+    expect(Media::generateConversions($att->id, ['thumb'], $entry))->toBe([]);
+
+    // Non-image attachments are skipped cleanly
+    $doc = $entry->attachMedia(MediaInput::fromString('plain text document', 'readme.txt'))
+        ->toCollection('attachments')
+        ->save();
+    expect(Media::generateConversions($doc->id, null, $entry))->toBe([])
+        ->and(Blob::query()->find($doc->blobId))->not->toBeNull();
+});
+
+it('validates ConversionSpec global preset parsing in config', function (): void {
+    config()->set('vaulter-media.conversions.presets', [
+        'preset_ok' => [
+            'width' => 100,
+            'height' => 100,
+            'fit' => 'crop',
+            'format' => 'jpeg',
+            'quality' => 85,
+            'responsive_widths' => [50, 100],
+            'collections' => ['preview'],
+            'queued' => false,
+        ],
+    ]);
+
+    $options = app(MediaOptions::class);
+    expect($options->conversions->presets)->toHaveKey('preset_ok')
+        ->and($options->conversions->presets['preset_ok'])->toBeInstanceOf(ConversionSpec::class)
+        ->and($options->conversions->presets['preset_ok']->responsiveWidthList())->toBe([50, 100]);
+});

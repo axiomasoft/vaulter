@@ -358,7 +358,7 @@ describe('committed fixtures', function (): void {
 
         expect($schema['presets'])->toBe(48)
             ->and($schema['engines'])->toBe(['pgsql', 'mysql', 'sqlite'])
-            ->and(count($tables))->toBe(34)
+            ->and(count($tables))->toBe(36)
             ->and(array_column(array_filter($schema['items'], static fn (array $i): bool => str_starts_with($i['id'], 'migration:')), 'id'))->toBe(array_map(static fn (string $b): string => 'migration:'.$b, $migrations));
         foreach ($schema['items'] as $item) {
             if (isset($item['table'])) {
@@ -433,7 +433,7 @@ describe('committed fixtures', function (): void {
 
         expect($count('event:'))->toBe(33)
             ->and($items['event:drive.access.effective_permissions_changed'])->toMatchArray(['owner' => 'drive', 'subject' => 'access', 'sinks' => ['activity' => false, 'external' => false, 'journal' => null]])
-            ->and($count('problem:'))->toBe(85)
+            ->and($count('problem:'))->toBe(92)
             ->and($items['problem:vaulter.drive.deletion_blocked_by_hold'])->toMatchArray(['status' => 423, 'owner' => 'drive', 'receipt' => 'never'])
             ->and($items['problem:stale_write'])->toMatchArray(['status' => 412, 'owner' => 'core', 'retryable' => 'after_refetch', 'receipt' => 'cacheable'])
             ->and($items['problem:document_state_pending'])->toMatchArray(['status' => 409, 'owner' => 'documents', 'retryable' => 'with_backoff', 'receipt' => 'never'])

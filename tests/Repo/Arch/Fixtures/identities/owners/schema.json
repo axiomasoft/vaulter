@@ -27,6 +27,18 @@
         },
         {
             "match": "exact",
+            "value": "table:v_media_attachments",
+            "owner": "media",
+            "why": "media owns polymorphic attachment slots referencing v_blobs via BlobPins"
+        },
+        {
+            "match": "exact",
+            "value": "table:v_media_conversions",
+            "owner": "media",
+            "why": "media owns derived conversion metadata referencing v_media_attachments and v_blobs"
+        },
+        {
+            "match": "exact",
             "value": "table:v_files",
             "owner": "drive",
             "why": "architecture#packages: drive owns the disk/tree/file/access/sharing/activity/journal/upload tables"

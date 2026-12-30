@@ -17,10 +17,10 @@ arch('no debug helpers leak into the package')
     ->expect(['dd', 'dump', 'ray', 'var_dump'])
     ->not->toBeUsed();
 
-// Filament uses the public core/drive API; it never reaches into sibling engines.
-arch('filament never depends on documents or media')
+// Filament uses the public core/drive/media API; it never reaches into documents or internal engines.
+arch('filament never depends on documents')
     ->expect('Vaulter\\Filament')
-    ->not->toUse(['Vaulter\\Documents', 'Vaulter\\Media']);
+    ->not->toUse(['Vaulter\\Documents']);
 
 // Declarative form kept for discoverability/grep (`toUse('App')`);
 // see the file-scan test below (and core's ArchTest.php) for why this namespace-graph

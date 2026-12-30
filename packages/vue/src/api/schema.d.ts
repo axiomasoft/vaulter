@@ -1198,6 +1198,13 @@ export interface components {
              * @example invalid_node_name
              * @example invalid_properties
              * @example invalid_webhook_signature
+             * @example media_attachment_not_found
+             * @example media_collection_limit_exceeded
+             * @example media_conversion_failed
+             * @example media_file_too_large
+             * @example media_infected_content
+             * @example media_invalid_collection
+             * @example media_mime_type_not_allowed
              * @example method_not_allowed
              * @example module_graph_invalid
              * @example module_not_ready

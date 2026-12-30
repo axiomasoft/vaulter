@@ -1,10 +1,101 @@
 # Surface manifest of the package `media` (D27): the types marked #[Api] and #[Spi] with their public and protected members that are not #[Internal].
 # Generated: scripts/php84 php scripts/inventory/inventory.php surface --write. Do not edit by hand.
 
+Vaulter\Media\Attachments\DefaultMediaUrlResolver api since 1.0 final readonly class implements Vaulter\Media\Contracts\Attachments\MediaUrlResolver
+  public function temporaryUrl(Vaulter\Media\Data\Snapshots\MediaUrlContext $context, DateTimeInterface $expiresAt): ?string
+  public function url(Vaulter\Media\Data\Snapshots\MediaUrlContext $context): ?string
+
+Vaulter\Media\Attachments\MediaAttachmentBuilder api since 1.0 final class
+  public function onDisk(?string $disk): self
+  public function save(): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function toCollection(string $collection): self
+  public function withFocalPoint(?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint): self
+  public function withName(?string $name): self
+  public function withProperties(array $properties): self
+
+Vaulter\Media\Attachments\MediaBlobBuilder api since 1.0 final class
+  public function save(): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function toCollection(string $collection): self
+  public function withFileName(?string $fileName): self
+  public function withFocalPoint(?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint): self
+  public function withName(?string $name): self
+  public function withProperties(array $properties): self
+
+Vaulter\Media\Attachments\MediaCollectionDefinition api since 1.0 final class
+  public function __construct(string $name)
+  public function acceptedMimeTypes(): array
+  public function acceptsMime(string $mimeType): bool
+  public function acceptsMimeTypes(array $mimeTypes): self
+  public function disk(?string $disk): self
+  public function diskName(): ?string
+  public function fallbackForConversion(string $conversion, string $url): self
+  public function fallbackUrl(?string $url): self
+  public function fallbackUrlFor(?string $conversion = null): ?string
+  public function isSingleFile(): bool
+  public function maxFileSize(?int $bytes): self
+  public function maxFileSizeBytes(): ?int
+  public function maxFiles(?int $max): self
+  public function maxFilesLimit(): ?int
+  public function name(): string
+  public function singleFile(bool $single = true): self
+
+Vaulter\Media\Attachments\MediaCollectionRegistry api since 1.0 final class
+  public function add(string $name): Vaulter\Media\Attachments\MediaCollectionDefinition
+  public function all(): array
+  public function get(string $name): ?Vaulter\Media\Attachments\MediaCollectionDefinition
+  public function has(string $name): bool
+
+Vaulter\Media\Attachments\SyncAttachmentItem api since 1.0 final readonly class
+  public ?string $attachmentId
+  public ?string $blobId
+  public ?array $customProperties
+  public ?string $fileName
+  public ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint
+  public ?Vaulter\Media\ValueObjects\Attachments\MediaInput $input
+  public ?string $name
+  public bool $updateFocalPoint
+  public static function fromBlob(string $blobId, ?string $name = null, ?string $fileName = null, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null, array $customProperties = []): self
+  public static function fromInput(Vaulter\Media\ValueObjects\Attachments\MediaInput $input, ?string $name = null, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null, array $customProperties = []): self
+  public static function keep(string $attachmentId, ?string $name = null, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null, bool $updateFocalPoint = false, ?array $customProperties = null): self
+
 Vaulter\Media\Cas\BlobStore api since 1.0 final readonly class implements Vaulter\Media\Contracts\Cas\BlobStore
   public function commit(mixed $stream, Vaulter\Media\ValueObjects\Cas\BlobScope $scope, ?string $disk = null): Vaulter\Media\Data\Snapshots\BlobSnapshot
   public function commitStaged(Vaulter\Media\Contracts\Cas\StagedObject $staged, Vaulter\Media\ValueObjects\Cas\BlobScope $scope, ?string $disk = null): Vaulter\Media\Data\Snapshots\BlobSnapshot
   public function read(Vaulter\Media\Data\Snapshots\BlobSnapshot|int|string $blob): mixed
+
+Vaulter\Media\Concerns\InteractsWithMedia api since 1.0 trait
+  public function attachExistingBlob(int|string $blobId): Vaulter\Media\Attachments\MediaBlobBuilder
+  public function attachMedia(Vaulter\Media\ValueObjects\Attachments\MediaInput $input): Vaulter\Media\Attachments\MediaAttachmentBuilder
+  public static function bootInteractsWithMedia(): void
+  public function clearMediaCollection(?string $collection = null): int
+  public function detachMedia(int|string $attachmentId): void
+  public function firstMedia(string $collection = 'default'): ?Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function firstMediaResponsiveImages(string $collection, string $conversion): Vaulter\Media\Data\Snapshots\ResponsiveImageSet
+  public function firstMediaSrcset(string $collection, string $conversion): ?string
+  public function firstMediaTemporaryUrl(string $collection, DateTimeInterface $expiresAt, ?string $conversion = null): ?string
+  public function firstMediaUrl(string $collection = 'default', ?string $conversion = null): ?string
+  public function generateMediaConversions(int|string $attachmentId, ?array $conversions = null): array
+  public function hasMedia(string $collection = 'default'): bool
+  public function media(?string $collection = null): array
+  public function registerMediaCollections(Vaulter\Media\Attachments\MediaCollectionRegistry $collections): void
+  public function registerMediaConversions(Vaulter\Media\Conversions\MediaConversionRegistry $conversions): void
+  public function reorderMedia(string $collection, array $attachmentIds): void
+  public function setMediaFocalPoint(int|string $attachmentId, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function syncMediaCollection(string $collection, array $items): array
+
+Vaulter\Media\Configuration\AttachmentsOptions api since 1.0 final readonly class
+  public ?int $defaultMaxFileSize
+  public bool $deleteWithOwner
+  public bool $scanUploads
+  public bool $strictCollections
+
+Vaulter\Media\Configuration\ConversionsOptions api since 1.0 final readonly class
+  public bool $autoGenerateOnAttach
+  public string $driver
+  public int $maxSourceBytes
+  public int $maxSourcePixels
+  public array $presets
+  public ?string $queue
 
 Vaulter\Media\Configuration\DedupScope api since 1.0 enum: string
   case Drive = 'drive'
@@ -12,8 +103,10 @@ Vaulter\Media\Configuration\DedupScope api since 1.0 enum: string
   case Tenant = 'tenant'
 
 Vaulter\Media\Configuration\MediaOptions api since 1.0 final readonly class implements Packman\Config\Contracts\OptionsFactory
+  public Vaulter\Media\Configuration\AttachmentsOptions $attachments
   public string $blobStore
   public string $contentStore
+  public Vaulter\Media\Configuration\ConversionsOptions $conversions
   public Vaulter\Media\Configuration\DedupScope $dedupScope
   public string $disk
   public int $gcGraceHours
@@ -24,6 +117,7 @@ Vaulter\Media\Configuration\MediaOptions api since 1.0 final readonly class impl
   public ?int $scrubMaxBytes
   public ?int $scrubMaxSeconds
   public string $storageDriver
+  public Vaulter\Media\Configuration\UrlsOptions $urls
   public function blobStore(): string
   public function contentStore(): string
   public function dedupScope(): Vaulter\Media\Configuration\DedupScope
@@ -32,6 +126,12 @@ Vaulter\Media\Configuration\MediaOptions api since 1.0 final readonly class impl
   public function gcGraceHours(int $override = 0): int
   public function orphanGraceHours(int $override = 0): int
   public function storageDriver(): string
+
+Vaulter\Media\Configuration\UrlsOptions api since 1.0 final readonly class
+  public int $defaultTemporaryTtlSeconds
+  public bool $preferTemporary
+  public string $resolver
+  public ?string $routeName
 
 Vaulter\Media\Content\ClamAvContentScanner api since 1.0 final readonly class implements Vaulter\Media\Contracts\Cas\ContentScanner
   public function __construct(string $endpoint = 'unix:///run/clamav/clamd.ctl', int $timeoutSeconds = 60)
@@ -78,6 +178,39 @@ Vaulter\Media\Content\SignedContentUrl api since 1.0 final readonly class
   public ?string $storageVersion
   public string $url
   public function __construct(string $url, DateTimeImmutable $expiresAt, string $contentIdentity, ?string $storageVersion)
+
+Vaulter\Media\Contracts\Attachments\HasMedia spi:implement since 1.0 interface
+  public function registerMediaCollections(Vaulter\Media\Attachments\MediaCollectionRegistry $collections): void
+  public function registerMediaConversions(Vaulter\Media\Conversions\MediaConversionRegistry $conversions): void
+
+Vaulter\Media\Contracts\Attachments\MediaLibrary api since 1.0 interface
+  public function assetForBlob(int|string $blobId): ?Vaulter\Media\Data\Snapshots\MediaAssetSnapshot
+  public function attach(Illuminate\Database\Eloquent\Model $owner, Vaulter\Media\ValueObjects\Attachments\MediaInput $input, string $collection = 'default', ?string $name = null, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null, array $customProperties = [], ?string $disk = null): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function attachBlob(Illuminate\Database\Eloquent\Model $owner, int|string $blobId, string $collection = 'default', ?string $name = null, ?string $fileName = null, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null, array $customProperties = []): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function browseAssets(?Vaulter\Media\ValueObjects\Attachments\AssetQuery $query = null): Vaulter\Data\Page
+  public function clear(Illuminate\Database\Eloquent\Model $owner, ?string $collection = null): int
+  public function collectionDefinition(Illuminate\Database\Eloquent\Model $owner, string $collection): ?Vaulter\Media\Attachments\MediaCollectionDefinition
+  public function detach(int|string $attachmentId): void
+  public function find(int|string $attachmentId): ?Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function first(Illuminate\Database\Eloquent\Model $owner, string $collection = 'default'): ?Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function firstResponsiveImages(Illuminate\Database\Eloquent\Model $owner, string $collection, string $conversion): Vaulter\Media\Data\Snapshots\ResponsiveImageSet
+  public function firstTemporaryUrl(Illuminate\Database\Eloquent\Model $owner, string $collection, DateTimeInterface $expiresAt, ?string $conversion = null): ?string
+  public function firstUrl(Illuminate\Database\Eloquent\Model $owner, string $collection = 'default', ?string $conversion = null): ?string
+  public function generateConversions(int|string $attachmentId, ?array $conversions = null, ?Illuminate\Database\Eloquent\Model $owner = null): array
+  public function has(Illuminate\Database\Eloquent\Model $owner, string $collection = 'default'): bool
+  public function list(Illuminate\Database\Eloquent\Model $owner, ?string $collection = null): array
+  public function reorder(Illuminate\Database\Eloquent\Model $owner, string $collection, array $attachmentIds): void
+  public function responsiveImages(int|string $attachmentId, string $conversion): Vaulter\Media\Data\Snapshots\ResponsiveImageSet
+  public function setFocalPoint(int|string $attachmentId, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function syncCollection(Illuminate\Database\Eloquent\Model $owner, string $collection, array $items): array
+  public function temporaryUrl(int|string $attachmentId, DateTimeInterface $expiresAt, ?string $conversion = null): ?string
+  public function updateProperties(int|string $attachmentId, array $customProperties, ?string $name = null): Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot
+  public function uploadStandalone(Vaulter\Media\ValueObjects\Attachments\MediaInput $input, ?string $disk = null): Vaulter\Media\Data\Snapshots\BlobSnapshot
+  public function url(int|string $attachmentId, ?string $conversion = null): ?string
+
+Vaulter\Media\Contracts\Attachments\MediaUrlResolver spi:implement since 1.0 interface
+  public function temporaryUrl(Vaulter\Media\Data\Snapshots\MediaUrlContext $context, DateTimeInterface $expiresAt): ?string
+  public function url(Vaulter\Media\Data\Snapshots\MediaUrlContext $context): ?string
 
 Vaulter\Media\Contracts\Cas\BlobPins api since 1.0 interface
   public function countByOwner(): array
@@ -129,6 +262,60 @@ Vaulter\Media\Contracts\Cas\StorageDriver spi:implement since 1.0 interface
   public function put(string $key, mixed $stream, ?string $disk = null, bool $ifNoneMatch = false, array $options = []): bool
   public function temporaryUrl(string $key, DateTimeInterface $expiresAt, ?string $disk = null): ?string
 
+Vaulter\Media\Contracts\Conversions\ConversionDriver spi:implement since 1.0 interface
+  public function convert(mixed $sourceStream, string $sourceMimeType, Vaulter\Media\Conversions\ConversionSpec $spec, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null): Vaulter\Media\Conversions\ConvertedOutput
+  public function supports(string $sourceMimeType, Vaulter\Media\Conversions\ConversionSpec $spec): bool
+
+Vaulter\Media\Conversions\ConversionSpec api since 1.0 final class
+  public function __construct(string $name)
+  public function appliesToCollection(string $collection): bool
+  public function collections(): array
+  public function fit(Vaulter\Media\Enums\Conversions\ConversionFit $fit): self
+  public function fitMode(): Vaulter\Media\Enums\Conversions\ConversionFit
+  public function forResponsiveWidth(int $width): self
+  public function format(Vaulter\Media\Enums\Conversions\ImageFormat $format): self
+  public function height(?int $height): self
+  public function isQueued(): bool
+  public function name(): string
+  public function nonQueued(): self
+  public function onlyCollections(array $collections): self
+  public function outputFormat(): Vaulter\Media\Enums\Conversions\ImageFormat
+  public function quality(int $quality): self
+  public function qualityValue(): int
+  public function queued(bool $queued = true): self
+  public static function responsiveVariantName(string $conversion, int $width): string
+  public function responsiveWidthList(): array
+  public function responsiveWidths(array $widths): self
+  public function specHash(string $scopeKey, string $sourceSha256, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null): string
+  public function targetHeight(): ?int
+  public function targetWidth(): ?int
+  public function usesFocalPoint(): bool
+  public function width(?int $width): self
+
+Vaulter\Media\Conversions\ConvertedOutput api since 1.0 final readonly class
+  public ?int $height
+  public string $mimeType
+  public mixed $stream
+  public ?int $width
+  public function __construct(mixed $stream, string $mimeType, ?int $width, ?int $height)
+  public function close(): void
+
+Vaulter\Media\Conversions\GdConversionDriver api since 1.0 final readonly class implements Vaulter\Media\Contracts\Conversions\ConversionDriver
+  public function convert(mixed $sourceStream, string $sourceMimeType, Vaulter\Media\Conversions\ConversionSpec $spec, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null): Vaulter\Media\Conversions\ConvertedOutput
+  public function supports(string $sourceMimeType, Vaulter\Media\Conversions\ConversionSpec $spec): bool
+
+Vaulter\Media\Conversions\MediaConversionRegistry api since 1.0 final class
+  public function add(string $name): Vaulter\Media\Conversions\ConversionSpec
+  public function all(): array
+  public function forCollection(string $collection): array
+  public function get(string $name): ?Vaulter\Media\Conversions\ConversionSpec
+  public function has(string $name): bool
+  public function register(Vaulter\Media\Conversions\ConversionSpec $spec): self
+
+Vaulter\Media\Conversions\NullConversionDriver api since 1.0 final readonly class implements Vaulter\Media\Contracts\Conversions\ConversionDriver
+  public function convert(mixed $sourceStream, string $sourceMimeType, Vaulter\Media\Conversions\ConversionSpec $spec, ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint = null): Vaulter\Media\Conversions\ConvertedOutput
+  public function supports(string $sourceMimeType, Vaulter\Media\Conversions\ConversionSpec $spec): bool
+
 Vaulter\Media\Data\Snapshots\BlobSnapshot api since 1.0 final readonly class
   public bool $chunked
   public string $disk
@@ -141,6 +328,78 @@ Vaulter\Media\Data\Snapshots\BlobSnapshot api since 1.0 final readonly class
   public ?string $storageId
   public string $storageKey
   public ?string $tenantId
+
+Vaulter\Media\Data\Snapshots\MediaAssetSnapshot api since 1.0 final readonly class
+  public int $attachmentCount
+  public string $blobId
+  public string $fileName
+  public ?int $height
+  public DateTimeImmutable $latestAttachedAt
+  public string $mimeType
+  public string $name
+  public ?string $previewUrl
+  public string $sha256
+  public int $sizeBytes
+  public ?string $url
+  public ?int $width
+  public function isImage(): bool
+
+Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot api since 1.0 final readonly class
+  public string $blobId
+  public string $collection
+  public array $conversions
+  public DateTimeImmutable $createdAt
+  public array $customProperties
+  public string $fileName
+  public ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint
+  public ?int $height
+  public string $id
+  public string $mimeType
+  public string $modelId
+  public string $modelType
+  public string $name
+  public int $sizeBytes
+  public int $sortOrder
+  public ?string $tenantId
+  public DateTimeImmutable $updatedAt
+  public ?string $url
+  public ?int $width
+  public function conversion(string $conversion): ?Vaulter\Media\Data\Snapshots\MediaConversionSnapshot
+  public function focalPointCss(): string
+  public function hasConversion(string $conversion): bool
+  public function isImage(): bool
+  public function property(string $key, mixed $default = null): mixed
+  public function url(?string $conversion = null): ?string
+
+Vaulter\Media\Data\Snapshots\MediaConversionSnapshot api since 1.0 final readonly class
+  public string $attachmentId
+  public string $blobId
+  public string $conversion
+  public DateTimeImmutable $createdAt
+  public ?int $height
+  public string $id
+  public string $mimeType
+  public int $sizeBytes
+  public string $specHash
+  public ?string $url
+  public ?int $width
+
+Vaulter\Media\Data\Snapshots\MediaUrlContext api since 1.0 final readonly class
+  public ?string $attachmentId
+  public Vaulter\Media\Data\Snapshots\BlobSnapshot $blob
+  public ?string $conversion
+  public bool $encrypted
+  public string $fileName
+  public ?Vaulter\Media\ValueObjects\Attachments\FocalPoint $focalPoint
+  public string $mimeType
+  public ?string $storageVersion
+
+Vaulter\Media\Data\Snapshots\ResponsiveImageSet api since 1.0 final readonly class
+  public string $focalPointCss
+  public ?string $src
+  public array $urlsByWidth
+  public function isEmpty(): bool
+  public function srcset(): ?string
 
 Vaulter\Media\Encryption\KeyManagementPort spi:implement since 1.0 interface
   public function unwrap(int|string $keyId, string $wrappedDek): string
@@ -167,18 +426,97 @@ Vaulter\Media\Enums\Cas\ScanVerdict api since 1.0 enum: string
   case Failed = 'failed'
   case Infected = 'infected'
 
+Vaulter\Media\Enums\Conversions\ConversionFit api since 1.0 enum: string
+  case Contain = 'contain'
+  case Cover = 'cover'
+  case Crop = 'crop'
+  case Scale = 'scale'
+
+Vaulter\Media\Enums\Conversions\ImageFormat api since 1.0 enum: string
+  case Avif = 'avif'
+  case Jpeg = 'jpeg'
+  case Original = 'original'
+  case Png = 'png'
+  case Webp = 'webp'
+  public function extension(?string $sourceMime = null): string
+  public function mimeType(?string $sourceMime = null): string
+
 Vaulter\Media\Errors\MediaErrorCode api since 1.0 enum: string implements Packman\Errors\Contracts\ErrorCode
+  case AttachmentNotFound = 'media.attachment_not_found'
   case BlobUnavailable = 'media.blob_unavailable'
+  case CollectionLimitExceeded = 'media.collection_limit_exceeded'
+  case ConversionFailed = 'media.conversion_failed'
+  case FileTooLarge = 'media.file_too_large'
+  case InfectedContent = 'media.infected_content'
+  case InvalidCollection = 'media.invalid_collection'
+  case MimeTypeNotAllowed = 'media.mime_type_not_allowed'
   public function value(): string
 
 Vaulter\Media\Errors\MediaProblemDefinitions spi:call since 1.0 final class implements Packman\Errors\Contracts\ProblemDefinitionProvider
   public function definitions(): iterable
+
+Vaulter\Media\Exceptions\Attachments\AttachmentNotFoundException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
+  public static function forBlob(int|string $blobId): self
+  public static function forId(int|string $id): self
+  public function httpStatus(): int
+  public function problemCode(): string
+
+Vaulter\Media\Exceptions\Attachments\InfectedMediaException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
+  public function httpStatus(): int
+  public function problemCode(): string
+  public static function rejected(?string $reason = null): self
+
+Vaulter\Media\Exceptions\Attachments\MediaCollectionConstraintException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public static function collectionLimitExceeded(string $collection, int $limit): self
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
+  public static function fileTooLarge(string $collection, int $sizeBytes, int $maxBytes): self
+  public function httpStatus(): int
+  public static function invalidCollection(string $collection): self
+  public static function mimeTypeNotAllowed(string $collection, string $mimeType): self
+  public function problemCode(): string
+
+Vaulter\Media\Exceptions\Attachments\MediaConversionException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
+  public static function failed(string $conversion, string $reason, ?Throwable $previous = null): self
+  public function httpStatus(): int
+  public function problemCode(): string
 
 Vaulter\Media\Exceptions\Cas\BlobUnavailableException api since 1.0 final class extends Vaulter\Exceptions\VaulterException implements Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
   public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
   public static function forBlob(int|string $blobId, Vaulter\Media\Enums\Cas\BlobStatus $status): self
   public function httpStatus(): int
   public function problemCode(): string
+
+Vaulter\Media\Facades\Media api since 1.0 final class extends Illuminate\Support\Facades\Facade
+  @method static BlobSnapshot uploadStandalone(MediaInput $input, ?string $disk = null)
+  @method static MediaAssetSnapshot|null assetForBlob(int|string $blobId)
+  @method static MediaAttachmentSnapshot attach(Model $owner, MediaInput $input, string $collection = 'default', ?string $name = null, ?FocalPoint $focalPoint = null, array<string, mixed> $customProperties = [], ?string $disk = null)
+  @method static MediaAttachmentSnapshot attachBlob(Model $owner, int|string $blobId, string $collection = 'default', ?string $name = null, ?string $fileName = null, ?FocalPoint $focalPoint = null, array<string, mixed> $customProperties = [])
+  @method static MediaAttachmentSnapshot setFocalPoint(int|string $attachmentId, ?FocalPoint $focalPoint)
+  @method static MediaAttachmentSnapshot updateProperties(int|string $attachmentId, array<string, mixed> $customProperties, ?string $name = null)
+  @method static MediaAttachmentSnapshot|null find(int|string $attachmentId)
+  @method static MediaAttachmentSnapshot|null first(Model $owner, string $collection = 'default')
+  @method static MediaCollectionDefinition|null collectionDefinition(Model $owner, string $collection)
+  @method static Page<MediaAssetSnapshot> browseAssets(?AssetQuery $query = null)
+  @method static ResponsiveImageSet firstResponsiveImages(Model $owner, string $collection, string $conversion)
+  @method static ResponsiveImageSet responsiveImages(int|string $attachmentId, string $conversion)
+  @method static array<string, MediaConversionSnapshot> generateConversions(int|string $attachmentId, ?array<int, string> $conversions = null, ?Model $owner = null)
+  @method static bool has(Model $owner, string $collection = 'default')
+  @method static int clear(Model $owner, ?string $collection = null)
+  @method static list<MediaAttachmentSnapshot> list(Model $owner, ?string $collection = null)
+  @method static list<MediaAttachmentSnapshot> syncCollection(Model $owner, string $collection, list<SyncAttachmentItem> $items)
+  @method static string|null firstTemporaryUrl(Model $owner, string $collection, DateTimeInterface $expiresAt, ?string $conversion = null)
+  @method static string|null firstUrl(Model $owner, string $collection = 'default', ?string $conversion = null)
+  @method static string|null temporaryUrl(int|string $attachmentId, DateTimeInterface $expiresAt, ?string $conversion = null)
+  @method static string|null url(int|string $attachmentId, ?string $conversion = null)
+  @method static void detach(int|string $attachmentId)
+  @method static void reorder(Model $owner, string $collection, list<int|string> $attachmentIds)
+  protected static $cached = false
+  protected static function getFacadeAccessor(): string
+  public static function library(): Vaulter\Media\Contracts\Attachments\MediaLibrary
+  public static function options(): Vaulter\Media\Configuration\MediaOptions
 
 Vaulter\Media\MediaModule api since 1.0 final class implements Packman\Extensions\Contracts\Composition\WithCapabilities, Packman\Extensions\Contracts\Composition\WithSlots, Packman\Extensions\Contracts\Configuration\WithConfiguration, Packman\Extensions\Contracts\Persistence\WithSchema, Packman\Extensions\Contracts\Runtime\WithDiagnostics, Packman\Plugins\Contracts\Registry\ExtensionPlugin, Vaulter\Modules\WithModuleRuntime uses Packman\Extensions\Concerns\Composition\ContributesToSlots, Packman\Extensions\Concerns\Composition\ProvidesCapabilities, Packman\Extensions\Concerns\Configuration\Configurable, Packman\Extensions\Concerns\Persistence\OwnsSchema, Packman\Extensions\Concerns\Runtime\ProvidesDiagnostics
   public function configRoot(): string
@@ -220,6 +558,34 @@ Vaulter\Media\Testing\FakeContentScanner api since 1.0 final class implements Va
   public function returnsFor(string $bytes, Throwable|Vaulter\Media\Content\ScanResult $outcome): self
   public function scan(Vaulter\Media\Content\ScanInput $input): Vaulter\Media\Content\ScanResult
   public function version(): string
+
+Vaulter\Media\ValueObjects\Attachments\AssetQuery api since 1.0 final readonly class
+  public ?string $collection
+  public ?string $cursor
+  public array $mimeTypes
+  public int $perPage
+  public ?string $search
+  public function __construct(?string $search = null, array $mimeTypes = [], ?string $collection = null, int $perPage = 24, ?string $cursor = null)
+
+Vaulter\Media\ValueObjects\Attachments\FocalPoint api since 1.0 final readonly class
+  public float $x
+  public float $y
+  public function __construct(float $x, float $y)
+  public function canonicalKey(): string
+  public static function center(): self
+  public function cssPosition(): string
+  public function equals(?self $other): bool
+  public static function fromNullable(float|null|string $x, float|null|string $y): ?self
+
+Vaulter\Media\ValueObjects\Attachments\MediaInput api since 1.0 final readonly class
+  public function declaredMimeType(): ?string
+  public function declaredSize(): ?int
+  public function filename(): string
+  public static function fromPath(string $path, ?string $name = null, ?string $declaredMimeType = null): self
+  public static function fromPsrStream(Psr\Http\Message\StreamInterface $stream, string $name, ?string $declaredMimeType = null): self
+  public static function fromStream(mixed $stream, string $name, ?string $declaredMimeType = null, ?int $declaredSize = null): self
+  public static function fromString(string $bytes, string $name, ?string $declaredMimeType = null): self
+  public static function fromUploadedFile(Illuminate\Http\UploadedFile $file, ?string $name = null): self
 
 Vaulter\Media\ValueObjects\Cas\BlobScope api since 1.0 final readonly class
   public function dedupScope(): string

@@ -2634,6 +2634,66 @@
         {
             "call": "getMorphClass",
             "calls": 1,
+            "id": "morph:Vaulter\\Media\\Attachments\\MediaAttachmentManager::attach#getMorphClass",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Attachments/MediaAttachmentManager.php",
+                "symbol": "Vaulter\\Media\\Attachments\\MediaAttachmentManager::attach"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
+            "id": "morph:Vaulter\\Media\\Attachments\\MediaAttachmentManager::attachBlob#getMorphClass",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Attachments/MediaAttachmentManager.php",
+                "symbol": "Vaulter\\Media\\Attachments\\MediaAttachmentManager::attachBlob"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
+            "id": "morph:Vaulter\\Media\\Attachments\\MediaAttachmentManager::clear#getMorphClass",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Attachments/MediaAttachmentManager.php",
+                "symbol": "Vaulter\\Media\\Attachments\\MediaAttachmentManager::clear"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
+            "id": "morph:Vaulter\\Media\\Attachments\\MediaAttachmentManager::list#getMorphClass",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Attachments/MediaAttachmentManager.php",
+                "symbol": "Vaulter\\Media\\Attachments\\MediaAttachmentManager::list"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
+            "id": "morph:Vaulter\\Media\\Attachments\\MediaAttachmentManager::reorder#getMorphClass",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Attachments/MediaAttachmentManager.php",
+                "symbol": "Vaulter\\Media\\Attachments\\MediaAttachmentManager::reorder"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
+            "id": "morph:Vaulter\\Media\\Attachments\\MediaAttachmentManager::syncCollection#getMorphClass",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Attachments/MediaAttachmentManager.php",
+                "symbol": "Vaulter\\Media\\Attachments\\MediaAttachmentManager::syncCollection"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
             "id": "morph:Vaulter\\ValueObjects\\Access\\Actor::modelIdentity#getMorphClass",
             "owner": "core",
             "source": {
@@ -3082,6 +3142,90 @@
                 "symbol": "Vaulter\\Webhooks\\WebhooksProblemCodes::codes"
             },
             "status": 400
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\AttachmentNotFoundException",
+            "id": "problem:media_attachment_not_found",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 404
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\MediaCollectionConstraintException",
+            "id": "problem:media_collection_limit_exceeded",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 422
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\MediaConversionException",
+            "id": "problem:media_conversion_failed",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 422
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\MediaCollectionConstraintException",
+            "id": "problem:media_file_too_large",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 422
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\InfectedMediaException",
+            "id": "problem:media_infected_content",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 422
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\MediaCollectionConstraintException",
+            "id": "problem:media_invalid_collection",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 422
+        },
+        {
+            "exception": "Vaulter\\Media\\Exceptions\\Attachments\\MediaCollectionConstraintException",
+            "id": "problem:media_mime_type_not_allowed",
+            "owner": "media",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/media/src/Http/Problems/MediaProblemCodes.php",
+                "symbol": "Vaulter\\Media\\Http\\Problems\\MediaProblemCodes::codes"
+            },
+            "status": 422
         },
         {
             "exception": "Symfony\\Component\\HttpKernel\\Exception\\MethodNotAllowedHttpException",
@@ -4340,6 +4484,18 @@
             }
         },
         {
+            "config_key": "vaulter-media.conversions.driver",
+            "fqcns": [
+                "Vaulter\\Media\\Conversions\\GdConversionDriver"
+            ],
+            "id": "serialized:config:vaulter-media.conversions.driver",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "config_key": "vaulter-media.models.blob",
             "fqcns": [
                 "Vaulter\\Media\\Models\\Cas\\Blob"
@@ -4357,6 +4513,18 @@
                 "Vaulter\\Media\\Cas\\FlysystemStorageDriver"
             ],
             "id": "serialized:config:vaulter-media.storage_driver",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "config_key": "vaulter-media.urls.resolver",
+            "fqcns": [
+                "Vaulter\\Media\\Attachments\\DefaultMediaUrlResolver"
+            ],
+            "id": "serialized:config:vaulter-media.urls.resolver",
             "owner": "media",
             "source": {
                 "file": "packages/media/config/vaulter-media.php",
@@ -4484,6 +4652,16 @@
             "source": {
                 "file": "packages/drive/src/Jobs/Uploads/ScanJob.php",
                 "symbol": "Vaulter\\Drive\\Jobs\\Uploads\\ScanJob"
+            },
+            "via": "ShouldQueue"
+        },
+        {
+            "class": "Vaulter\\Media\\Conversions\\GenerateAttachmentConversionsJob",
+            "id": "serialized:queue:Vaulter\\Media\\Conversions\\GenerateAttachmentConversionsJob",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/src/Conversions/GenerateAttachmentConversionsJob.php",
+                "symbol": "Vaulter\\Media\\Conversions\\GenerateAttachmentConversionsJob"
             },
             "via": "ShouldQueue"
         },

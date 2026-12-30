@@ -66,10 +66,11 @@ it('lets only BlobPinStore write the pins table', function (): void {
     expect($users)->toBe([]);
 });
 
-it('points the only foreign key of the media schema from the pin to the blob', function (): void {
+it('points media foreign keys strictly to blobs (restrict) and parent media_attachments (cascade)', function (): void {
     $schema = pinsBoundaryFiles('src')['src/Schema/MediaSchema.php'];
     preg_match_all('/->on\(\$this->helpers->table\(\'([a-z_]+)\'\)\)/', $schema, $targets);
 
-    expect($targets[1])->toBe(['blobs'])
-        ->and($schema)->toContain('->restrictOnDelete()');
+    expect($targets[1])->toBe(['blobs', 'blobs', 'media_attachments', 'blobs'])
+        ->and($schema)->toContain('->restrictOnDelete()')
+        ->and($schema)->toContain('->cascadeOnDelete()');
 });

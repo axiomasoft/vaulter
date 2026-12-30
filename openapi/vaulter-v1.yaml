@@ -4738,6 +4738,13 @@ components:
           - invalid_node_name
           - invalid_properties
           - invalid_webhook_signature
+          - media_attachment_not_found
+          - media_collection_limit_exceeded
+          - media_conversion_failed
+          - media_file_too_large
+          - media_infected_content
+          - media_invalid_collection
+          - media_mime_type_not_allowed
           - method_not_allowed
           - module_graph_invalid
           - module_not_ready
@@ -4847,6 +4854,13 @@ components:
         invalid_node_name: {status: 422, retryable: never, receipt: cacheable, module: drive}
         invalid_properties: {status: 422, retryable: never, receipt: cacheable, module: drive}
         invalid_webhook_signature: {status: 400, retryable: never, receipt: never, module: webhooks}
+        media_attachment_not_found: {status: 404, retryable: never, receipt: never, module: media}
+        media_collection_limit_exceeded: {status: 422, retryable: never, receipt: never, module: media}
+        media_conversion_failed: {status: 422, retryable: never, receipt: never, module: media}
+        media_file_too_large: {status: 422, retryable: never, receipt: never, module: media}
+        media_infected_content: {status: 422, retryable: never, receipt: never, module: media}
+        media_invalid_collection: {status: 422, retryable: never, receipt: never, module: media}
+        media_mime_type_not_allowed: {status: 422, retryable: never, receipt: never, module: media}
         method_not_allowed: {status: 405, retryable: never, receipt: never, module: core}
         module_graph_invalid: {status: 503, retryable: never, receipt: never, module: core}
         module_not_ready: {status: 503, retryable: never, receipt: never, module: core}

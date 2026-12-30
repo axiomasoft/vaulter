@@ -256,7 +256,8 @@
             "suite": "filament",
             "src": [
                 "packages/filament/src",
-                "packages/filament/config"
+                "packages/filament/config",
+                "packages/filament/resources"
             ],
             "tests": [
                 "packages/filament/tests"
@@ -783,6 +784,9 @@
         "packages/media/tests/Cas/S3ConditionalProbeAndGc217Test.php",
         "packages/media/tests/Cas/ScopeKeyReconcileTest.php",
         "packages/media/tests/Cas/SweepPendingSerializableTest.php",
+        "packages/media/tests/Feature/MediaAttachmentsPostgresTest.php",
+        "packages/media/tests/Feature/MediaAttachmentsTest.php",
+        "packages/media/tests/Feature/MediaConversionsTest.php",
         "packages/media/tests/Feature/PackmanConsumerBootTest.php",
         "packages/webhooks/tests/Concurrency",
         "packages/webhooks/tests/Events/WebhookAutoDisableCommitTest.php",

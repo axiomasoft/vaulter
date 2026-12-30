@@ -7,9 +7,10 @@ outline: deep
 # Filament admin plugin
 
 `axiomasoft/vaulter-filament` is an optional **Filament 5** plugin that adds Vaulter management
-to an existing Filament panel. It requires `axiomasoft/vaulter-drive` (and, through it, core and media) and
-registers one family of resources, the **Drive / permissions** domain — `Drive`, `Node`, `NodeGrant`, `NodeShare`,
-`Activity`.
+to an existing Filament panel. It provides two surfaces:
+
+1. **Drive / permissions resources** (`Drive`, `Node`, `NodeGrant`, `NodeShare`, `Activity`) registered via `VaulterPlugin::make()`.
+2. **CAS-backed form components** (`VaulterFileUpload` and `VaulterMediaPicker`) for attaching, ordering, focal-point picking, and reusing Vaulter media on any Filament 5 form.
 
 Every resource reads and writes through the authorized [`DriveHandle`](/reference/php-api) —
 `Vaulter::drive($drive)->actingAs(PanelActor::current())` — and its snapshot DTOs. A row of a table is a snapshot
@@ -271,6 +272,87 @@ non-deletable (`canCreate`/`canEdit`/`canDelete` all return `false`).
   `context` plus ip / user-agent / request-id).
 - **Pages**: `index` only (`ListActivities` under `Vaulter\Filament\Resources\ActivityResource\Pages`).
 
+## Form components
+
+In addition to admin resources, `axiomasoft/vaulter-filament` ships two Filament 5 form fields
+backed strictly by the public [`Media`](/guides/media-collections) facade and immutable snapshots:
+
+- **`VaulterFileUpload`** — upload, preview, reorder, edit metadata, set focal points, and remove files for a named `HasMedia` collection (or store standalone CAS blob IDs).
+- **`VaulterMediaPicker`** — extends `VaulterFileUpload` with `allowLibraryPicker(true)` enabled by default for zero-copy reuse from the tenant asset library.
+
+### Attaching to a `HasMedia` model collection
+
+When bound to a model implementing `HasMedia`, constraints (`singleFile()`, `maxFiles()`,
+`acceptedMimeTypes()`, `maxFileSize()`) are inherited automatically from
+`registerMediaCollections()` unless overridden on the field:
+
+<!-- snippet: host -->
+
+```php
+use Vaulter\Filament\Forms\Components\VaulterFileUpload;
+use Vaulter\Filament\Forms\Components\VaulterMediaPicker;
+
+// Single cover image (inherits singleFile, MIME allowlist, and maxFileSize from 'cover')
+VaulterFileUpload::make('cover')
+    ->collection('cover')
+    ->previewConversion('thumb')
+    ->focalPoint();
+
+// Multi-file gallery with drag/move reordering and zero-copy tenant library reuse
+VaulterMediaPicker::make('gallery')
+    ->collection('gallery')
+    ->multiple()
+    ->reorderable()
+    ->maxFiles(12)
+    ->image()
+    ->previewConversion('thumb')
+    ->focalPoint()
+    ->libraryPageSize(24);
+```
+
+### Standalone blob-ID mode
+
+For forms whose model does not implement `HasMedia`, enable `standalone()` to persist the selected
+CAS blob ID (`?string` when single, `list<string>` when multiple) directly onto the form attribute:
+
+<!-- snippet: host -->
+
+```php
+use Vaulter\Filament\Forms\Components\VaulterMediaPicker;
+
+VaulterMediaPicker::make('banner_blob_id')
+    ->standalone()
+    ->single()
+    ->acceptedMimeTypes(['image/jpeg', 'image/png', 'image/webp'])
+    ->maxFileSize(10 * 1024 * 1024)
+    ->disk('public');
+```
+
+### Component methods
+
+Both components share the same fluent API:
+
+| Method | Default | Purpose |
+|--------|---------|---------|
+| `collection(string\|Closure)` | Field name | Named media collection on the owning `HasMedia` record. |
+| `standalone(bool\|Closure)` | `false` | Persist CAS blob IDs directly onto the form attribute instead of syncing a collection. |
+| `multiple(bool\|Closure)` | Inherited (`false` if unset) | Allow multiple items in the field. |
+| `single()` | — | Shorthand for `multiple(false)`. |
+| `reorderable(bool\|Closure)` | `true` when multiple | Enable item reordering controls (`moveUp`, `moveDown`, `reorderItems`). |
+| `image(bool\|Closure)` | `false` | Restrict uploads and library picker results to raster images (`jpeg`, `png`, `webp`, `gif`, `avif`). |
+| `acceptedMimeTypes(array\|Closure\|null)` | Inherited | Override allowed MIME types (exact or `type/*`). |
+| `maxFileSize(int\|Closure\|null)` | Inherited | Override maximum upload size in bytes. |
+| `maxFiles(int\|Closure\|null)` | Inherited | Override maximum number of files. |
+| `previewConversion(string\|Closure\|null)` | `null` | Named conversion used for thumbnails (falls back to original URL). |
+| `focalPoint(bool\|Closure)` | `false` | Enable interactive focal-point selection on image previews. |
+| `disk(string\|Closure\|null)` | `null` | Override the CAS Flysystem disk for new uploads. |
+| `allowLibraryPicker(bool\|Closure)` | `false` (`true` in `VaulterMediaPicker`) | Show or hide the "Choose from Library" zero-copy asset picker modal. |
+| `libraryPageSize(int\|Closure)` | `24` | Number of tenant assets fetched per page inside the picker modal. |
+| `deletable(bool\|Closure)` | `true` | Control whether attached items can be removed from the field. |
+
+Built-in Filament 5 actions include `upload`, `browseLibrary`, `removeItem`, `moveUp`, `moveDown`,
+`reorderItems`, `setFocalPoint`, and `editItem`.
+
 ## Models are not queried
 
 The panel lists snapshots, so it does not matter whether your host swapped a Vaulter model for a subclass
@@ -286,6 +368,7 @@ so it never constrains the core package's Laravel test matrix.
 
 ## See also
 
+- [Media collections & conversions](/guides/media-collections) — named collections, conversions, responsive images, and URL resolution used by `VaulterFileUpload` and `VaulterMediaPicker`.
 - [Vue package](/guides/vue) — the Drive UI for end users.
 - [Authorization](/concepts/access-model) — the `AccessResolver`, `Ability`, grants and share-links these
   resources respect.

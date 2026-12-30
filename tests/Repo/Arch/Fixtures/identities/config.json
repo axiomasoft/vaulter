@@ -2779,6 +2779,50 @@
             }
         },
         {
+            "default": null,
+            "id": "config:vaulter-media.attachments.default_max_file_size",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": true,
+            "id": "config:vaulter-media.attachments.delete_with_owner",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": true,
+            "id": "config:vaulter-media.attachments.scan_uploads",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": false,
+            "id": "config:vaulter-media.attachments.strict_collections",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": "Vaulter\\Media\\Cas\\BlobStore",
             "id": "config:vaulter-media.blob_store",
             "owner": "media",
@@ -2792,6 +2836,72 @@
         {
             "default": "Vaulter\\Media\\Cas\\Sha256ContentStore",
             "id": "config:vaulter-media.content_store",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": false,
+            "id": "config:vaulter-media.conversions.auto_generate_on_attach",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": "Vaulter\\Media\\Conversions\\GdConversionDriver",
+            "id": "config:vaulter-media.conversions.driver",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": 33554432,
+            "id": "config:vaulter-media.conversions.max_source_bytes",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": 25000000,
+            "id": "config:vaulter-media.conversions.max_source_pixels",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": [],
+            "id": "config:vaulter-media.conversions.presets",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": null,
+            "id": "config:vaulter-media.conversions.queue",
             "owner": "media",
             "registered_defaults": true,
             "root": "vaulter-media",
@@ -2942,6 +3052,50 @@
         {
             "default": "Vaulter\\Media\\Cas\\FlysystemStorageDriver",
             "id": "config:vaulter-media.storage_driver",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": 900,
+            "id": "config:vaulter-media.urls.default_temporary_ttl_seconds",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": false,
+            "id": "config:vaulter-media.urls.prefer_temporary",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": "Vaulter\\Media\\Attachments\\DefaultMediaUrlResolver",
+            "id": "config:vaulter-media.urls.resolver",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": null,
+            "id": "config:vaulter-media.urls.route_name",
             "owner": "media",
             "registered_defaults": true,
             "root": "vaulter-media",

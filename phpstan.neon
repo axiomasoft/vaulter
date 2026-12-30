@@ -86,6 +86,7 @@ parameters:
             paths:
                 - packages/core/src/Testing/Concerns/*.php
                 - packages/core/src/Testing/Support/OpenApi/ValidatesOpenApiResponses.php
+                - packages/media/src/Concerns/InteractsWithMedia.php
                 - packages/media/src/Testing/Contracts/StorageDriverContractTests.php
                 - packages/drive/src/Concerns/HasDrives.php
                 - packages/drive/src/Testing/Concerns/ExercisesWideNodeListing.php

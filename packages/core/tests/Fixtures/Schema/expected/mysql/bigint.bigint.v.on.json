@@ -4151,6 +4151,536 @@
             "constraints": [],
             "create_sql": "CREATE TABLE `v_idempotency_keys` (\n  `id` bigint unsigned NOT NULL AUTO_INCREMENT,\n  `scope_digest` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `tenant_kind` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `tenant_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `scope_kind` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `scope_id` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `actor_kind` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `actor_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `operation` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `idempotency_key` varchar(344) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `request_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `receipt_kind` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `codec_version` smallint unsigned DEFAULT NULL,\n  `receipt_body` json DEFAULT NULL,\n  `http_code` smallint unsigned DEFAULT NULL,\n  `receipt_headers` json DEFAULT NULL,\n  `resource_kind` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `resource_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `auth_scope_kind` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `auth_scope_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `created_at` timestamp NOT NULL,\n  `completed_at` timestamp NULL DEFAULT NULL,\n  `expires_at` timestamp NOT NULL,\n  `request_hash_v2` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `v_idempotency_keys_scope_unique` (`scope_digest`),\n  KEY `v_idempotency_keys_expires_idx` (`expires_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         },
+        "v_media_attachments": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "auto_increment",
+                    "generation": ""
+                },
+                {
+                    "name": "tenant_id",
+                    "type": "bigint unsigned",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "model_type",
+                    "type": "varchar(191)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "model_id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "collection",
+                    "type": "varchar(64)",
+                    "nullable": "NO",
+                    "default": "default",
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "blob_id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "name",
+                    "type": "varchar(255)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "file_name",
+                    "type": "varchar(255)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "mime_type",
+                    "type": "varchar(127)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "size_bytes",
+                    "type": "bigint",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "width",
+                    "type": "int unsigned",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "height",
+                    "type": "int unsigned",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "focal_x",
+                    "type": "decimal(5,4)",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "focal_y",
+                    "type": "decimal(5,4)",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "sort_order",
+                    "type": "int unsigned",
+                    "nullable": "NO",
+                    "default": "0",
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "custom_properties",
+                    "type": "json",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                }
+            ],
+            "indexes": {
+                "PRIMARY": {
+                    "unique": true,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_attachments_blob_id_index": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "blob_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_attachments_blob_idx": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "blob_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_attachments_slot_idx": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "model_type",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "model_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "collection",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "sort_order",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_attachments_tenant_created_idx": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "tenant_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "created_at",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_attachments_tenant_id_index": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "tenant_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                }
+            },
+            "constraints": {
+                "v_media_attachments_blob_fk": {
+                    "type": "foreign key",
+                    "ref_table": "v_blobs",
+                    "update": "NO ACTION",
+                    "delete": "RESTRICT",
+                    "columns": [
+                        [
+                            "blob_id",
+                            "id"
+                        ]
+                    ]
+                }
+            },
+            "create_sql": "CREATE TABLE `v_media_attachments` (\n  `id` bigint unsigned NOT NULL AUTO_INCREMENT,\n  `tenant_id` bigint unsigned DEFAULT NULL,\n  `model_type` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `model_id` bigint unsigned NOT NULL,\n  `collection` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'default',\n  `blob_id` bigint unsigned NOT NULL,\n  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `file_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `mime_type` varchar(127) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `size_bytes` bigint NOT NULL,\n  `width` int unsigned DEFAULT NULL,\n  `height` int unsigned DEFAULT NULL,\n  `focal_x` decimal(5,4) DEFAULT NULL,\n  `focal_y` decimal(5,4) DEFAULT NULL,\n  `sort_order` int unsigned NOT NULL DEFAULT '0',\n  `custom_properties` json DEFAULT NULL,\n  `created_at` timestamp NULL DEFAULT NULL,\n  `updated_at` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `v_media_attachments_slot_idx` (`model_type`,`model_id`,`collection`,`sort_order`),\n  KEY `v_media_attachments_blob_idx` (`blob_id`),\n  KEY `v_media_attachments_tenant_created_idx` (`tenant_id`,`created_at`),\n  KEY `v_media_attachments_tenant_id_index` (`tenant_id`),\n  KEY `v_media_attachments_blob_id_index` (`blob_id`),\n  CONSTRAINT `v_media_attachments_blob_fk` FOREIGN KEY (`blob_id`) REFERENCES `v_blobs` (`id`) ON DELETE RESTRICT\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        },
+        "v_media_conversions": {
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "auto_increment",
+                    "generation": ""
+                },
+                {
+                    "name": "attachment_id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "blob_id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "conversion",
+                    "type": "varchar(64)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "spec_hash",
+                    "type": "char(64)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "mime_type",
+                    "type": "varchar(127)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "size_bytes",
+                    "type": "bigint",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "width",
+                    "type": "int unsigned",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "height",
+                    "type": "int unsigned",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp",
+                    "nullable": "YES",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                }
+            ],
+            "indexes": {
+                "PRIMARY": {
+                    "unique": true,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_conversions_attachment_conv_uniq": {
+                    "unique": true,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "attachment_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "conversion",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_conversions_attachment_id_index": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "attachment_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_conversions_blob_id_index": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "blob_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_conversions_blob_idx": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "blob_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
+                "v_media_conversions_spec_idx": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "spec_hash",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                }
+            },
+            "constraints": {
+                "v_media_conversions_attachment_fk": {
+                    "type": "foreign key",
+                    "ref_table": "v_media_attachments",
+                    "update": "NO ACTION",
+                    "delete": "CASCADE",
+                    "columns": [
+                        [
+                            "attachment_id",
+                            "id"
+                        ]
+                    ]
+                },
+                "v_media_conversions_blob_fk": {
+                    "type": "foreign key",
+                    "ref_table": "v_blobs",
+                    "update": "NO ACTION",
+                    "delete": "RESTRICT",
+                    "columns": [
+                        [
+                            "blob_id",
+                            "id"
+                        ]
+                    ]
+                }
+            },
+            "create_sql": "CREATE TABLE `v_media_conversions` (\n  `id` bigint unsigned NOT NULL AUTO_INCREMENT,\n  `attachment_id` bigint unsigned NOT NULL,\n  `blob_id` bigint unsigned NOT NULL,\n  `conversion` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `spec_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `mime_type` varchar(127) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `size_bytes` bigint NOT NULL,\n  `width` int unsigned DEFAULT NULL,\n  `height` int unsigned DEFAULT NULL,\n  `created_at` timestamp NULL DEFAULT NULL,\n  `updated_at` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `v_media_conversions_attachment_conv_uniq` (`attachment_id`,`conversion`),\n  KEY `v_media_conversions_blob_idx` (`blob_id`),\n  KEY `v_media_conversions_spec_idx` (`spec_hash`),\n  KEY `v_media_conversions_attachment_id_index` (`attachment_id`),\n  KEY `v_media_conversions_blob_id_index` (`blob_id`),\n  CONSTRAINT `v_media_conversions_attachment_fk` FOREIGN KEY (`attachment_id`) REFERENCES `v_media_attachments` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `v_media_conversions_blob_fk` FOREIGN KEY (`blob_id`) REFERENCES `v_blobs` (`id`) ON DELETE RESTRICT\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        },
         "v_node_comments": {
             "columns": [
                 {

@@ -45,6 +45,7 @@ const guideSidebar = [
     items: [
       { text: 'Document Nodes', link: '/guides/documents' },
       { text: 'Uploads', link: '/guides/uploads' },
+      { text: 'Media Collections & Conversions', link: '/guides/media-collections' },
       { text: 'Trash & Search', link: '/guides/trash' },
       { text: 'Blob integrity & GC', link: '/guides/blob-integrity' },
       { text: 'Sharing', link: '/guides/sharing' },

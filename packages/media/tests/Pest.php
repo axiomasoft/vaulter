@@ -8,7 +8,13 @@ use Vaulter\Media\Tests\TestCase;
 use Vaulter\Testing\Concerns\WithoutDatabaseSchema;
 use Vaulter\Testing\Support\TestGroups;
 
-uses(TestCase::class, RefreshDatabase::class)->in(__DIR__.'/Feature', __DIR__.'/Observability', __DIR__.'/Doctor');
+$unwrappedFeature = ['MediaAttachmentsTest.php', 'MediaConversionsTest.php', 'MediaAttachmentsPostgresTest.php'];
+foreach (glob(__DIR__.'/Feature/*Test.php') as $file) {
+    uses(TestCase::class, in_array(basename($file), $unwrappedFeature, true)
+        ? DatabaseMigrations::class
+        : RefreshDatabase::class)->in($file);
+}
+uses(TestCase::class, RefreshDatabase::class)->in(__DIR__.'/Observability', __DIR__.'/Doctor');
 
 uses(TestCase::class)->in(__DIR__.'/Cas');
 
