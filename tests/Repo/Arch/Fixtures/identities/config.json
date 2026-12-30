@@ -2985,6 +2985,17 @@
             }
         },
         {
+            "default": null,
+            "id": "config:vaulter-media.scan.scanner",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": "dailyAt:04:00",
             "id": "config:vaulter-media.schedule.blobs_gc",
             "owner": "media",

@@ -52,7 +52,7 @@ final readonly class ScanScannerCheck implements DoctorCheck
             return [DoctorFinding::error(
                 code: 'drive.scan.scanner_missing',
                 message: 'A scan policy is enabled but no ContentScanner is configured.',
-                remediation: 'set vaulter-drive.scan.scanner to a ContentScanner class',
+                remediation: 'set vaulter-media.scan.scanner (or vaulter-drive.scan.scanner) to a ContentScanner class',
                 evidence: ['policies' => count($enabled)],
             )];
         }

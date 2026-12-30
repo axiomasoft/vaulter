@@ -92,7 +92,7 @@ final class ScanLifecycleContractTests
 
         $this->scanner = new FakeContentScanner($spec->scannerKey, $spec->scannerVersion);
         // The scanner is the capability the host names in config: the class, and the very object behind it.
-        Config::set('vaulter-drive.scan.scanner', FakeContentScanner::class);
+        Config::set('vaulter-media.scan.scanner', FakeContentScanner::class);
         App::instance(FakeContentScanner::class, $this->scanner);
         App::instance(ContentScanner::class, $this->scanner);
         (new class
