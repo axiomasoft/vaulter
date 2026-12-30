@@ -255,6 +255,24 @@
         },
         {
             "match": "prefix",
+            "value": "problem:media_",
+            "owner": "media",
+            "why": "media owns attachment, collection, scanner, and conversion problem codes"
+        },
+        {
+            "match": "prefix",
+            "value": "morph:Vaulter\\Media\\Attachments\\",
+            "owner": "media",
+            "why": "media owns polymorphic attachment owner morph references"
+        },
+        {
+            "match": "prefix",
+            "value": "serialized:queue:Vaulter\\Media\\",
+            "owner": "media",
+            "why": "media owns queued attachment conversion jobs"
+        },
+        {
+            "match": "prefix",
             "value": "serialized:queue:Vaulter\\Webhooks\\Jobs\\",
             "owner": "webhooks",
             "why": "Jobs -> webhooks"

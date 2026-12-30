@@ -797,6 +797,22 @@
             "action": "keep",
             "phase": "stay",
             "why": "F-03: media adds the encrypted key envelope and expands the S3 version column on existing v_blobs tables"
+        },
+        {
+            "match": "file",
+            "value": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+            "owner": "media",
+            "action": "keep",
+            "phase": "stay",
+            "why": "media owns polymorphic attachment slots referencing v_blobs via BlobPins"
+        },
+        {
+            "match": "file",
+            "value": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+            "owner": "media",
+            "action": "keep",
+            "phase": "stay",
+            "why": "media owns derived conversion metadata referencing v_media_attachments and v_blobs"
         }
     ]
 }

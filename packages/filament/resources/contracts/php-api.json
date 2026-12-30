@@ -175,6 +175,777 @@
             "enum_backing": null,
             "enum_cases": []
         },
+        "Vaulter\\Filament\\Forms\\Components\\VaulterFileUpload": {
+            "kind": "class",
+            "layer": "api",
+            "since": "1.0",
+            "final": false,
+            "readonly": false,
+            "abstract": false,
+            "extends": [
+                "Filament\\Forms\\Components\\Field"
+            ],
+            "implements": [],
+            "uses": [],
+            "doc": [],
+            "methods": {
+                "acceptedMimeTypes": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "mimeTypes",
+                            "type": "array|Closure|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "allowLibraryPicker": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "allowsLibraryPicker": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "canAddMore": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "collection": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "collection",
+                            "type": "string|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "deletable": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "disk": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "disk",
+                            "type": "string|Closure|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "focalPoint": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "formatFileSize": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "bytes",
+                            "type": "int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "string",
+                    "doc": []
+                },
+                "getAcceptedMimeTypes": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "array",
+                    "doc": []
+                },
+                "getCollection": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "string",
+                    "doc": []
+                },
+                "getDefaultActions": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "array",
+                    "doc": []
+                },
+                "getDiskName": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?string",
+                    "doc": []
+                },
+                "getLibraryPageSize": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "int",
+                    "doc": []
+                },
+                "getMaxFileSize": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?int",
+                    "doc": []
+                },
+                "getMaxFiles": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?int",
+                    "doc": []
+                },
+                "getMediaItems": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "array",
+                    "doc": []
+                },
+                "getPreviewConversion": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?string",
+                    "doc": []
+                },
+                "hasFocalPoint": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "image": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "isDeletable": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "isImageOnly": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "isMultiple": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "isReorderable": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "isStandalone": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "libraryPageSize": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "limit",
+                            "type": "int|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "makeBrowseLibraryAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeEditItemAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeMoveDownAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeMoveUpAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeRemoveItemAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeReorderAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeSetFocalPointAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "makeUploadAction": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Filament\\Actions\\Action",
+                    "doc": []
+                },
+                "maxFileSize": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "bytes",
+                            "type": "int|Closure|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "maxFiles": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "max",
+                            "type": "int|Closure|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "multiple": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "previewConversion": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "conversion",
+                            "type": "string|Closure|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "reorderable": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "setUp": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "void",
+                    "doc": []
+                },
+                "single": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "static",
+                    "doc": []
+                },
+                "standalone": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "condition",
+                            "type": "bool|Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "true",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                }
+            },
+            "properties": {
+                "acceptedMimeTypes": {
+                    "flags": 2,
+                    "type": "array|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "allowLibraryPicker": {
+                    "flags": 2,
+                    "type": "bool|Closure",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "false",
+                    "doc": [],
+                    "hooks": []
+                },
+                "collectionName": {
+                    "flags": 2,
+                    "type": "string|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "diskName": {
+                    "flags": 2,
+                    "type": "string|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "hasFocalPoint": {
+                    "flags": 2,
+                    "type": "bool|Closure",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "false",
+                    "doc": [],
+                    "hooks": []
+                },
+                "isDeletable": {
+                    "flags": 2,
+                    "type": "bool|Closure",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "true",
+                    "doc": [],
+                    "hooks": []
+                },
+                "isImageOnly": {
+                    "flags": 2,
+                    "type": "bool|Closure",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "false",
+                    "doc": [],
+                    "hooks": []
+                },
+                "isMultiple": {
+                    "flags": 2,
+                    "type": "bool|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "isReorderable": {
+                    "flags": 2,
+                    "type": "bool|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "isStandalone": {
+                    "flags": 2,
+                    "type": "bool|Closure",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "false",
+                    "doc": [],
+                    "hooks": []
+                },
+                "libraryPageSize": {
+                    "flags": 2,
+                    "type": "int|Closure",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "24",
+                    "doc": [],
+                    "hooks": []
+                },
+                "maxFileSizeBytes": {
+                    "flags": 2,
+                    "type": "int|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "maxFiles": {
+                    "flags": 2,
+                    "type": "int|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "previewConversion": {
+                    "flags": 2,
+                    "type": "string|Closure|null",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "null",
+                    "doc": [],
+                    "hooks": []
+                },
+                "view": {
+                    "flags": 2,
+                    "type": "string",
+                    "readonly": false,
+                    "visibility": "protected",
+                    "static": false,
+                    "default": "'vaulter-filament::forms.components.vaulter-media-picker'",
+                    "doc": [],
+                    "hooks": []
+                }
+            },
+            "constants": [],
+            "enum_backing": null,
+            "enum_cases": []
+        },
+        "Vaulter\\Filament\\Forms\\Components\\VaulterMediaPicker": {
+            "kind": "class",
+            "layer": "api",
+            "since": "1.0",
+            "final": false,
+            "readonly": false,
+            "abstract": false,
+            "extends": [
+                "Vaulter\\Filament\\Forms\\Components\\VaulterFileUpload"
+            ],
+            "implements": [],
+            "uses": [],
+            "doc": [],
+            "methods": {
+                "setUp": {
+                    "visibility": "protected",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "void",
+                    "doc": []
+                }
+            },
+            "properties": {},
+            "constants": [],
+            "enum_backing": null,
+            "enum_cases": []
+        },
         "Vaulter\\Filament\\Providers\\FilamentPackageRegistrar": {
             "kind": "class",
             "layer": "spi",

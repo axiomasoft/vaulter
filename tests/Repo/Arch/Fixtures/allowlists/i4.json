@@ -762,6 +762,17 @@
         },
         {
             "count": 1,
+            "file": "packages/media/src/Conversions/GdConversionDriver.php",
+            "kind": "probe",
+            "symbol": "Vaulter\\Media\\Conversions\\GdConversionDriver::isGdAvailable",
+            "target": "'gd'",
+            "view": "current",
+            "category": "explicit-adapter",
+            "reason": "Check PHP GD extension availability inside the explicit GD conversion driver adapter before decoding or encoding raster images; never selects or activates a module.",
+            "removed_in": "never"
+        },
+        {
+            "count": 1,
             "file": "packages/media/src/Providers/BindingsRegistrar.php",
             "kind": "probe",
             "symbol": "Vaulter\\Media\\Providers\\BindingsRegistrar::keyProvider",

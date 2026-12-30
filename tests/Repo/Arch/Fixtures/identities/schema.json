@@ -10181,6 +10181,1128 @@
             "engines": {
                 "mysql": {
                     "default": null,
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_attachments.blob_id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "type": "char(26)"
+                        },
+                        "ids=uuid7": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "collation": "default",
+                            "type": "character(26)"
+                        },
+                        "ids=uuid7": {
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "type": "varchar"
+                        },
+                        "ids=uuid7": {
+                            "type": "varchar"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": "default",
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": "'default'::character varying",
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": "'default'",
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.collection",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_media_attachments.created_at",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(255)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(255)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.file_name",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "decimal(5,4)"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "numeric(5,4)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "numeric"
+                }
+            },
+            "id": "column:v_media_attachments.focal_x",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "decimal(5,4)"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "numeric(5,4)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "numeric"
+                }
+            },
+            "id": "column:v_media_attachments.focal_y",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "int unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_attachments.height",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "extra": "auto_increment",
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": "nextval('v_media_attachments_id_seq'::regclass)",
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "primary_key": 1,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_attachments.id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "extra": null,
+                            "type": "char(26)"
+                        },
+                        "ids=uuid7": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "extra": null,
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "collation": "default",
+                            "default": null,
+                            "type": "character(26)"
+                        },
+                        "ids=uuid7": {
+                            "default": null,
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "type": "varchar"
+                        },
+                        "ids=uuid7": {
+                            "type": "varchar"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(127)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(127)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.mime_type",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.model_id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "charset": null,
+                            "collation": null,
+                            "type": "bigint unsigned"
+                        },
+                        "host_keys=ulid": {
+                            "type": "char(26)"
+                        },
+                        "host_keys=uuid": {
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "collation": null,
+                            "type": "bigint"
+                        },
+                        "host_keys=ulid": {
+                            "type": "character(26)"
+                        },
+                        "host_keys=uuid": {
+                            "collation": null,
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "type": "INTEGER"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(191)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(191)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.model_type",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(255)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(255)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.name",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_attachments.size_bytes",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": "0",
+                    "nullable": false,
+                    "type": "int unsigned"
+                },
+                "pgsql": {
+                    "default": "0",
+                    "nullable": false,
+                    "type": "integer"
+                },
+                "sqlite": {
+                    "default": "'0'",
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_attachments.sort_order",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": true,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_attachments.tenant_id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "charset": null,
+                            "collation": null,
+                            "type": "bigint unsigned"
+                        },
+                        "host_keys=ulid": {
+                            "type": "char(26)"
+                        },
+                        "host_keys=uuid": {
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "collation": null,
+                            "type": "bigint"
+                        },
+                        "host_keys=ulid": {
+                            "type": "character(26)"
+                        },
+                        "host_keys=uuid": {
+                            "collation": null,
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "type": "INTEGER"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_media_attachments.updated_at",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "json"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "json"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "TEXT"
+                }
+            },
+            "id": "column:v_media_attachments.v_properties",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "int unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_attachments.width",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_conversions.attachment_id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "type": "char(26)"
+                        },
+                        "ids=uuid7": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "collation": "default",
+                            "type": "character(26)"
+                        },
+                        "ids=uuid7": {
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "type": "varchar"
+                        },
+                        "ids=uuid7": {
+                            "type": "varchar"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_conversions.blob_id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "type": "char(26)"
+                        },
+                        "ids=uuid7": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "collation": "default",
+                            "type": "character(26)"
+                        },
+                        "ids=uuid7": {
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "type": "varchar"
+                        },
+                        "ids=uuid7": {
+                            "type": "varchar"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_conversions.conversion",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_media_conversions.created_at",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "int unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_conversions.height",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "extra": "auto_increment",
+                    "nullable": false,
+                    "type": "bigint unsigned"
+                },
+                "pgsql": {
+                    "default": "nextval('v_media_conversions_id_seq'::regclass)",
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "primary_key": 1,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_conversions.id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "extra": null,
+                            "type": "char(26)"
+                        },
+                        "ids=uuid7": {
+                            "charset": "utf8mb4",
+                            "collation": "utf8mb4_unicode_ci",
+                            "extra": null,
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "collation": "default",
+                            "default": null,
+                            "type": "character(26)"
+                        },
+                        "ids=uuid7": {
+                            "default": null,
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "ids"
+                    ],
+                    "by": {
+                        "ids=ulid": {
+                            "type": "varchar"
+                        },
+                        "ids=uuid7": {
+                            "type": "varchar"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(127)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(127)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_conversions.mime_type",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "bigint"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_conversions.size_bytes",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "char(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_conversions.spec_hash",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_media_conversions.updated_at",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "int unsigned"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_media_conversions.width",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
                     "nullable": true,
                     "type": "json"
                 },
@@ -23381,6 +24503,306 @@
         {
             "engines": {
                 "pgsql": {
+                    "definition": "NOT NULL blob_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_blob_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL collection",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_collection_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL file_name",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_file_name_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL mime_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_mime_type_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL model_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_model_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL model_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_model_type_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL name",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_name_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "PRIMARY KEY (id)",
+                    "kind": "primary key"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_pkey",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL size_bytes",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_size_bytes_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL sort_order",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_attachments.v_media_attachments_sort_order_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "UNIQUE (attachment_id, conversion)",
+                    "kind": "unique"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_attachment_conv_uniq",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL attachment_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_attachment_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL blob_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_blob_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL conversion",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_conversion_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL mime_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_mime_type_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "PRIMARY KEY (id)",
+                    "kind": "primary key"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_pkey",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL size_bytes",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_size_bytes_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL spec_hash",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_conversions.v_media_conversions_spec_hash_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
                     "definition": "NOT NULL author_id",
                     "kind": "pg:n"
                 }
@@ -27409,6 +28831,111 @@
             "engines": {
                 "mysql": {
                     "columns": [
+                        "blob_id"
+                    ],
+                    "kind": "foreign key",
+                    "on_delete": "RESTRICT",
+                    "on_update": "NO ACTION",
+                    "ref_columns": [
+                        "id"
+                    ],
+                    "ref_table": "v_blobs"
+                },
+                "pgsql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "kind": "foreign key",
+                    "on_delete": "RESTRICT",
+                    "on_update": "NO ACTION",
+                    "ref_columns": [
+                        "id"
+                    ],
+                    "ref_table": "v_blobs"
+                }
+            },
+            "id": "fk:v_media_attachments.v_media_attachments_blob_fk",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "attachment_id"
+                    ],
+                    "kind": "foreign key",
+                    "on_delete": "CASCADE",
+                    "on_update": "NO ACTION",
+                    "ref_columns": [
+                        "id"
+                    ],
+                    "ref_table": "v_media_attachments"
+                },
+                "pgsql": {
+                    "columns": [
+                        "attachment_id"
+                    ],
+                    "kind": "foreign key",
+                    "on_delete": "CASCADE",
+                    "on_update": "NO ACTION",
+                    "ref_columns": [
+                        "id"
+                    ],
+                    "ref_table": "v_media_attachments"
+                }
+            },
+            "id": "fk:v_media_conversions.v_media_conversions_attachment_fk",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "kind": "foreign key",
+                    "on_delete": "RESTRICT",
+                    "on_update": "NO ACTION",
+                    "ref_columns": [
+                        "id"
+                    ],
+                    "ref_table": "v_blobs"
+                },
+                "pgsql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "kind": "foreign key",
+                    "on_delete": "RESTRICT",
+                    "on_update": "NO ACTION",
+                    "ref_columns": [
+                        "id"
+                    ],
+                    "ref_table": "v_blobs"
+                }
+            },
+            "id": "fk:v_media_conversions.v_media_conversions_blob_fk",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
                         "node_id"
                     ],
                     "kind": "foreign key",
@@ -31389,6 +32916,384 @@
                     "unique": true
                 }
             },
+            "id": "index:v_media_attachments.PRIMARY",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(blob_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_blob_id_index",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(blob_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_blob_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "(id)",
+                    "method": "btree",
+                    "unique": true
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_pkey",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "model_type",
+                        "model_id",
+                        "collection",
+                        "sort_order"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(model_type, model_id, collection, sort_order)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "model_type",
+                        "model_id",
+                        "collection",
+                        "sort_order"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_slot_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "tenant_id",
+                        "created_at"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(tenant_id, created_at)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "tenant_id",
+                        "created_at"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_tenant_created_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "tenant_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(tenant_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "tenant_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_tenant_id_index",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "id"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                }
+            },
+            "id": "index:v_media_conversions.PRIMARY",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "attachment_id",
+                        "conversion"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                },
+                "pgsql": {
+                    "definition": "(attachment_id, conversion)",
+                    "method": "btree",
+                    "unique": true
+                },
+                "sqlite": {
+                    "columns": [
+                        "attachment_id",
+                        "conversion"
+                    ],
+                    "origin": "c",
+                    "unique": true
+                }
+            },
+            "id": "index:v_media_conversions.v_media_conversions_attachment_conv_uniq",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "attachment_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(attachment_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "attachment_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_conversions.v_media_conversions_attachment_id_index",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(blob_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_conversions.v_media_conversions_blob_id_index",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(blob_id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "blob_id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_conversions.v_media_conversions_blob_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "(id)",
+                    "method": "btree",
+                    "unique": true
+                }
+            },
+            "id": "index:v_media_conversions.v_media_conversions_pkey",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "spec_hash"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(spec_hash)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "spec_hash"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_conversions.v_media_conversions_spec_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
+            },
+            "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "id"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                }
+            },
             "id": "index:v_node_comments.PRIMARY",
             "owner": "documents",
             "source": {
@@ -35170,6 +37075,28 @@
             },
             "tables": [
                 "v_blobs"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000104_create_v_media_attachments_table.php",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_media_attachments"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000105_create_v_media_conversions_table.php",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_media_conversions"
             ]
         },
         {
@@ -43339,6 +45266,375 @@
             "source": {
                 "file": "packages/core/database/migrations/0001_01_01_000004_create_v_idempotency_keys_table.php",
                 "symbol": "v_idempotency_keys"
+            }
+        },
+        {
+            "columns": [
+                "id",
+                "tenant_id",
+                "model_type",
+                "model_id",
+                "collection",
+                "blob_id",
+                "name",
+                "file_name",
+                "mime_type",
+                "size_bytes",
+                "width",
+                "height",
+                "focal_x",
+                "focal_y",
+                "sort_order",
+                "v_properties",
+                "created_at",
+                "updated_at"
+            ],
+            "id": "table:v_media_attachments",
+            "logical": "media_attachments",
+            "migration": "0001_01_01_000104_create_v_media_attachments_table.php",
+            "original_diff": {
+                "mysql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "pgsql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "sqlite": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                }
+            },
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            }
+        },
+        {
+            "columns": [
+                "id",
+                "attachment_id",
+                "blob_id",
+                "conversion",
+                "spec_hash",
+                "mime_type",
+                "size_bytes",
+                "width",
+                "height",
+                "created_at",
+                "updated_at"
+            ],
+            "id": "table:v_media_conversions",
+            "logical": "media_conversions",
+            "migration": "0001_01_01_000105_create_v_media_conversions_table.php",
+            "original_diff": {
+                "mysql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "pgsql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "sqlite": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                }
+            },
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
+                "symbol": "v_media_conversions"
             }
         },
         {

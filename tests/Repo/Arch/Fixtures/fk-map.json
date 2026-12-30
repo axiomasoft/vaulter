@@ -381,6 +381,72 @@
         },
         {
             "columns": [
+                "blob_id"
+            ],
+            "deferrable": false,
+            "engines": [
+                "mysql",
+                "pgsql"
+            ],
+            "from_owner": "media",
+            "from_table": "v_media_attachments",
+            "head": false,
+            "name": "v_media_attachments_blob_fk",
+            "on_delete": "restrict",
+            "on_update": "no action",
+            "to_columns": [
+                "id"
+            ],
+            "to_owner": "media",
+            "to_table": "v_blobs",
+            "verdict": "ok"
+        },
+        {
+            "columns": [
+                "attachment_id"
+            ],
+            "deferrable": false,
+            "engines": [
+                "mysql",
+                "pgsql"
+            ],
+            "from_owner": "media",
+            "from_table": "v_media_conversions",
+            "head": false,
+            "name": "v_media_conversions_attachment_fk",
+            "on_delete": "cascade",
+            "on_update": "no action",
+            "to_columns": [
+                "id"
+            ],
+            "to_owner": "media",
+            "to_table": "v_media_attachments",
+            "verdict": "ok"
+        },
+        {
+            "columns": [
+                "blob_id"
+            ],
+            "deferrable": false,
+            "engines": [
+                "mysql",
+                "pgsql"
+            ],
+            "from_owner": "media",
+            "from_table": "v_media_conversions",
+            "head": false,
+            "name": "v_media_conversions_blob_fk",
+            "on_delete": "restrict",
+            "on_update": "no action",
+            "to_columns": [
+                "id"
+            ],
+            "to_owner": "media",
+            "to_table": "v_blobs",
+            "verdict": "ok"
+        },
+        {
+            "columns": [
                 "node_id"
             ],
             "deferrable": false,

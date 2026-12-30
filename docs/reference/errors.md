@@ -80,6 +80,13 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 | [`invalid_node_name`](#invalid_node_name) | 422 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\Nodes\InvalidNodeNameException` |
 | [`invalid_properties`](#invalid_properties) | 422 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\Nodes\InvalidPropertiesException` |
 | [`invalid_webhook_signature`](#invalid_webhook_signature) | 400 | webhooks | `never` | `never` | `Vaulter\Webhooks\Exceptions\InvalidWebhookSignatureException` |
+| [`media_attachment_not_found`](#media_attachment_not_found) | 404 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\AttachmentNotFoundException` |
+| [`media_collection_limit_exceeded`](#media_collection_limit_exceeded) | 422 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\MediaCollectionConstraintException` |
+| [`media_conversion_failed`](#media_conversion_failed) | 422 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\MediaConversionException` |
+| [`media_file_too_large`](#media_file_too_large) | 422 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\MediaCollectionConstraintException` |
+| [`media_infected_content`](#media_infected_content) | 422 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\InfectedMediaException` |
+| [`media_invalid_collection`](#media_invalid_collection) | 422 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\MediaCollectionConstraintException` |
+| [`media_mime_type_not_allowed`](#media_mime_type_not_allowed) | 422 | media | `never` | `never` | `Vaulter\Media\Exceptions\Attachments\MediaCollectionConstraintException` |
 | [`method_not_allowed`](#method_not_allowed) | 405 | core | `never` | `never` | `Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException` |
 | [`module_graph_invalid`](#module_graph_invalid) | 503 | core | `never` | `never` | `Vaulter\Modules\ModuleGraphException` |
 | [`module_not_ready`](#module_not_ready) | 503 | core | `never` | `never` | `Vaulter\Exceptions\Modules\ModuleNotReadyException` |
@@ -345,6 +352,48 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 **400** · webhooks · retryable `never` · receipt `never`
 
 **Invalid webhook signature** — The webhook signature did not verify.
+
+### `media_attachment_not_found`
+
+**404** · media · retryable `never` · receipt `never`
+
+**Media attachment not found** — The requested media attachment does not exist or is not accessible in this scope.
+
+### `media_collection_limit_exceeded`
+
+**422** · media · retryable `never` · receipt `never`
+
+**Collection limit exceeded** — The media collection has reached its maximum number of files.
+
+### `media_conversion_failed`
+
+**422** · media · retryable `never` · receipt `never`
+
+**Media conversion failed** — The requested media variant could not be generated.
+
+### `media_file_too_large`
+
+**422** · media · retryable `never` · receipt `never`
+
+**File too large** — The file exceeds the maximum allowed size for this media collection.
+
+### `media_infected_content`
+
+**422** · media · retryable `never` · receipt `never`
+
+**Unsafe file content** — The uploaded file did not pass content security scanning.
+
+### `media_invalid_collection`
+
+**422** · media · retryable `never` · receipt `never`
+
+**Invalid media collection** — The specified media collection is not registered for this model.
+
+### `media_mime_type_not_allowed`
+
+**422** · media · retryable `never` · receipt `never`
+
+**Media type not allowed** — The detected file type is not accepted by this media collection.
 
 ### `method_not_allowed`
 

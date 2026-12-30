@@ -686,6 +686,23 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-media.content_store` | — | `Sha256ContentStore::class` | — |
 | `vaulter-media.storage_driver` | — | `FlysystemStorageDriver::class` | — |
 | `vaulter-media.blob_store` | — | `BlobStore::class` | — |
+| `vaulter-media.attachments` | — | — | Model attachment collections: owner deletion cascade, strict slot checks, optional upload scanning. |
+| `vaulter-media.attachments.delete_with_owner` | — | `true` | — |
+| `vaulter-media.attachments.strict_collections` | — | `false` | — |
+| `vaulter-media.attachments.scan_uploads` | — | `true` | — |
+| `vaulter-media.attachments.default_max_file_size` | — | `null` | — |
+| `vaulter-media.conversions` | — | — | Derived media conversions (GD driver by default; swap for Imagick/vips or NullConversionDriver for CDN transforms). |
+| `vaulter-media.conversions.driver` | — | `GdConversionDriver::class` | — |
+| `vaulter-media.conversions.auto_generate_on_attach` | — | `false` | — |
+| `vaulter-media.conversions.queue` | — | `null` | — |
+| `vaulter-media.conversions.max_source_bytes` | — | `33_554_432` | — |
+| `vaulter-media.conversions.max_source_pixels` | — | `25_000_000` | — |
+| `vaulter-media.conversions.presets` | — | `[]` | — |
+| `vaulter-media.urls` | — | — | Media URL resolution (public disk URLs, signed temporary URLs, DirectContentUrlSigner, or optional host route). |
+| `vaulter-media.urls.resolver` | — | `DefaultMediaUrlResolver::class` | — |
+| `vaulter-media.urls.default_temporary_ttl_seconds` | — | `900` | — |
+| `vaulter-media.urls.prefer_temporary` | — | `false` | — |
+| `vaulter-media.urls.route_name` | — | `null` | — |
 | `vaulter-media.models` | — | — | Swappable Eloquent model of the blob table (must extend the package model). |
 | `vaulter-media.models.blob` | — | `Blob::class` | — |
 

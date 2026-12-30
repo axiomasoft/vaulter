@@ -244,6 +244,1241 @@
                 }
             }
         },
+        "Vaulter\\Filament\\Forms\\Components\\VaulterFileUpload": {
+            "kind": "class",
+            "surface": "Api",
+            "since": "1.0",
+            "modifiers": {
+                "abstract": false,
+                "final": false,
+                "readonly": false
+            },
+            "backing": null,
+            "extends": [
+                "Filament\\Forms\\Components\\Field"
+            ],
+            "implements": [],
+            "traits": [],
+            "adaptations": [],
+            "attributes": [
+                "Packman\\Attributes\\Api(since: '1.0')"
+            ],
+            "deprecated": false,
+            "doc_internal": false,
+            "doc": [],
+            "members": {
+                "method:acceptedmimetypes": {
+                    "kind": "method",
+                    "name": "acceptedMimeTypes",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "mimeTypes",
+                            "type": "Closure|array|null",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param list<string>|(Closure(mixed...): (list<string>|null))|null $mimeTypes"
+                    ]
+                },
+                "method:allowlibrarypicker": {
+                    "kind": "method",
+                    "name": "allowLibraryPicker",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "method:allowslibrarypicker": {
+                    "kind": "method",
+                    "name": "allowsLibraryPicker",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:canaddmore": {
+                    "kind": "method",
+                    "name": "canAddMore",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:collection": {
+                    "kind": "method",
+                    "name": "collection",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "collection",
+                            "type": "Closure|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param string|(Closure(mixed...): (string|null)) $collection"
+                    ]
+                },
+                "method:deletable": {
+                    "kind": "method",
+                    "name": "deletable",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "method:disk": {
+                    "kind": "method",
+                    "name": "disk",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "disk",
+                            "type": "Closure|null|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param string|(Closure(mixed...): (string|null))|null $disk"
+                    ]
+                },
+                "method:focalpoint": {
+                    "kind": "method",
+                    "name": "focalPoint",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "method:formatfilesize": {
+                    "kind": "method",
+                    "name": "formatFileSize",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "bytes",
+                            "type": "int",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:getacceptedmimetypes": {
+                    "kind": "method",
+                    "name": "getAcceptedMimeTypes",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "array",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@return list<string>"
+                    ]
+                },
+                "method:getcollection": {
+                    "kind": "method",
+                    "name": "getCollection",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:getdefaultactions": {
+                    "kind": "method",
+                    "name": "getDefaultActions",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "array",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@return array<Action>"
+                    ]
+                },
+                "method:getdiskname": {
+                    "kind": "method",
+                    "name": "getDiskName",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "null|string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:getlibrarypagesize": {
+                    "kind": "method",
+                    "name": "getLibraryPageSize",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:getmaxfiles": {
+                    "kind": "method",
+                    "name": "getMaxFiles",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int|null",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:getmaxfilesize": {
+                    "kind": "method",
+                    "name": "getMaxFileSize",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int|null",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:getmediaitems": {
+                    "kind": "method",
+                    "name": "getMediaItems",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "array",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@return list<array<string, mixed>>"
+                    ]
+                },
+                "method:getpreviewconversion": {
+                    "kind": "method",
+                    "name": "getPreviewConversion",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "null|string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:hasfocalpoint": {
+                    "kind": "method",
+                    "name": "hasFocalPoint",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:image": {
+                    "kind": "method",
+                    "name": "image",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "method:isdeletable": {
+                    "kind": "method",
+                    "name": "isDeletable",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:isimageonly": {
+                    "kind": "method",
+                    "name": "isImageOnly",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:ismultiple": {
+                    "kind": "method",
+                    "name": "isMultiple",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:isreorderable": {
+                    "kind": "method",
+                    "name": "isReorderable",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:isstandalone": {
+                    "kind": "method",
+                    "name": "isStandalone",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:librarypagesize": {
+                    "kind": "method",
+                    "name": "libraryPageSize",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "limit",
+                            "type": "Closure|int",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param int|(Closure(mixed...): int) $limit"
+                    ]
+                },
+                "method:makebrowselibraryaction": {
+                    "kind": "method",
+                    "name": "makeBrowseLibraryAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makeedititemaction": {
+                    "kind": "method",
+                    "name": "makeEditItemAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makemovedownaction": {
+                    "kind": "method",
+                    "name": "makeMoveDownAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makemoveupaction": {
+                    "kind": "method",
+                    "name": "makeMoveUpAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makeremoveitemaction": {
+                    "kind": "method",
+                    "name": "makeRemoveItemAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makereorderaction": {
+                    "kind": "method",
+                    "name": "makeReorderAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makesetfocalpointaction": {
+                    "kind": "method",
+                    "name": "makeSetFocalPointAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:makeuploadaction": {
+                    "kind": "method",
+                    "name": "makeUploadAction",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Filament\\Actions\\Action",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:maxfiles": {
+                    "kind": "method",
+                    "name": "maxFiles",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "max",
+                            "type": "Closure|int|null",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param int|(Closure(mixed...): (int|null))|null $max"
+                    ]
+                },
+                "method:maxfilesize": {
+                    "kind": "method",
+                    "name": "maxFileSize",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "bytes",
+                            "type": "Closure|int|null",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param int|(Closure(mixed...): (int|null))|null $bytes"
+                    ]
+                },
+                "method:multiple": {
+                    "kind": "method",
+                    "name": "multiple",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "method:previewconversion": {
+                    "kind": "method",
+                    "name": "previewConversion",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "conversion",
+                            "type": "Closure|null|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param string|(Closure(mixed...): (string|null))|null $conversion"
+                    ]
+                },
+                "method:reorderable": {
+                    "kind": "method",
+                    "name": "reorderable",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "method:setup": {
+                    "kind": "method",
+                    "name": "setUp",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "void",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:single": {
+                    "kind": "method",
+                    "name": "single",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:standalone": {
+                    "kind": "method",
+                    "name": "standalone",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "condition",
+                            "type": "Closure|bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "static",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param bool|(Closure(mixed...): bool) $condition"
+                    ]
+                },
+                "property:acceptedMimeTypes": {
+                    "kind": "property",
+                    "name": "acceptedMimeTypes",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|array|null",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var list<string>|(Closure(mixed...): (list<string>|null))|null"
+                    ]
+                },
+                "property:allowLibraryPicker": {
+                    "kind": "property",
+                    "name": "allowLibraryPicker",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool",
+                    "default": "false",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)"
+                    ]
+                },
+                "property:collectionName": {
+                    "kind": "property",
+                    "name": "collectionName",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|null|string",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var string|(Closure(mixed...): (string|null))|null"
+                    ]
+                },
+                "property:diskName": {
+                    "kind": "property",
+                    "name": "diskName",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|null|string",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var string|(Closure(mixed...): (string|null))|null"
+                    ]
+                },
+                "property:hasFocalPoint": {
+                    "kind": "property",
+                    "name": "hasFocalPoint",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool",
+                    "default": "false",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)"
+                    ]
+                },
+                "property:isDeletable": {
+                    "kind": "property",
+                    "name": "isDeletable",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool",
+                    "default": "true",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)"
+                    ]
+                },
+                "property:isImageOnly": {
+                    "kind": "property",
+                    "name": "isImageOnly",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool",
+                    "default": "false",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)"
+                    ]
+                },
+                "property:isMultiple": {
+                    "kind": "property",
+                    "name": "isMultiple",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool|null",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)|null"
+                    ]
+                },
+                "property:isReorderable": {
+                    "kind": "property",
+                    "name": "isReorderable",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool|null",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)|null"
+                    ]
+                },
+                "property:isStandalone": {
+                    "kind": "property",
+                    "name": "isStandalone",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|bool",
+                    "default": "false",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var bool|(Closure(mixed...): bool)"
+                    ]
+                },
+                "property:libraryPageSize": {
+                    "kind": "property",
+                    "name": "libraryPageSize",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|int",
+                    "default": "24",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var int|(Closure(mixed...): int)"
+                    ]
+                },
+                "property:maxFileSizeBytes": {
+                    "kind": "property",
+                    "name": "maxFileSizeBytes",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|int|null",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var int|(Closure(mixed...): (int|null))|null"
+                    ]
+                },
+                "property:maxFiles": {
+                    "kind": "property",
+                    "name": "maxFiles",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|int|null",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var int|(Closure(mixed...): (int|null))|null"
+                    ]
+                },
+                "property:previewConversion": {
+                    "kind": "property",
+                    "name": "previewConversion",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "Closure|null|string",
+                    "default": "null",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@var string|(Closure(mixed...): (string|null))|null"
+                    ]
+                },
+                "property:view": {
+                    "kind": "property",
+                    "name": "view",
+                    "visibility": "protected",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": false,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "string",
+                    "default": "'vaulter-filament::forms.components.vaulter-media-picker'",
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                }
+            }
+        },
+        "Vaulter\\Filament\\Forms\\Components\\VaulterMediaPicker": {
+            "kind": "class",
+            "surface": "Api",
+            "since": "1.0",
+            "modifiers": {
+                "abstract": false,
+                "final": false,
+                "readonly": false
+            },
+            "backing": null,
+            "extends": [
+                "Vaulter\\Filament\\Forms\\Components\\VaulterFileUpload"
+            ],
+            "implements": [],
+            "traits": [],
+            "adaptations": [],
+            "attributes": [
+                "Packman\\Attributes\\Api(since: '1.0')"
+            ],
+            "deprecated": false,
+            "doc_internal": false,
+            "doc": [],
+            "members": {
+                "method:setup": {
+                    "kind": "method",
+                    "name": "setUp",
+                    "visibility": "protected",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "void",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                }
+            }
+        },
         "Vaulter\\Filament\\Providers\\FilamentPackageRegistrar": {
             "kind": "class",
             "surface": "Spi:Call",

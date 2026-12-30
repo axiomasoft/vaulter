@@ -69,6 +69,8 @@ it('keeps the original tables and adds the declared tables in every preset', fun
         'document_revision_sync_states',
         'document_sync_states',
         'idempotency_keys',
+        'media_attachments',
+        'media_conversions',
         'outbox_consumers',
         'outbox_deliveries',
     ];

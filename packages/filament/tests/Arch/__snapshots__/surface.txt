@@ -14,6 +14,68 @@ Vaulter\Filament\FilamentModule api since 1.0 final class implements Packman\Ext
   public function optionsClass(): string
   public function register(Packman\Plugins\Laravel\PluginRegistrar $registrar): void
 
+Vaulter\Filament\Forms\Components\VaulterFileUpload api since 1.0 class extends Filament\Forms\Components\Field
+  protected Closure|array|null $acceptedMimeTypes = null
+  protected Closure|bool $allowLibraryPicker = false
+  protected Closure|null|string $collectionName = null
+  protected Closure|null|string $diskName = null
+  protected Closure|bool $hasFocalPoint = false
+  protected Closure|bool $isDeletable = true
+  protected Closure|bool $isImageOnly = false
+  protected Closure|bool|null $isMultiple = null
+  protected Closure|bool|null $isReorderable = null
+  protected Closure|bool $isStandalone = false
+  protected Closure|int $libraryPageSize = 24
+  protected Closure|int|null $maxFileSizeBytes = null
+  protected Closure|int|null $maxFiles = null
+  protected Closure|null|string $previewConversion = null
+  protected string $view = 'vaulter-filament::forms.components.vaulter-media-picker'
+  public function acceptedMimeTypes(Closure|array|null $mimeTypes): static
+  public function allowLibraryPicker(Closure|bool $condition = true): static
+  public function allowsLibraryPicker(): bool
+  public function canAddMore(): bool
+  public function collection(Closure|string $collection): static
+  public function deletable(Closure|bool $condition = true): static
+  public function disk(Closure|null|string $disk): static
+  public function focalPoint(Closure|bool $condition = true): static
+  public function formatFileSize(int $bytes): string
+  public function getAcceptedMimeTypes(): array
+  public function getCollection(): string
+  public function getDefaultActions(): array
+  public function getDiskName(): ?string
+  public function getLibraryPageSize(): int
+  public function getMaxFileSize(): ?int
+  public function getMaxFiles(): ?int
+  public function getMediaItems(): array
+  public function getPreviewConversion(): ?string
+  public function hasFocalPoint(): bool
+  public function image(Closure|bool $condition = true): static
+  public function isDeletable(): bool
+  public function isImageOnly(): bool
+  public function isMultiple(): bool
+  public function isReorderable(): bool
+  public function isStandalone(): bool
+  public function libraryPageSize(Closure|int $limit): static
+  protected function makeBrowseLibraryAction(): Filament\Actions\Action
+  protected function makeEditItemAction(): Filament\Actions\Action
+  protected function makeMoveDownAction(): Filament\Actions\Action
+  protected function makeMoveUpAction(): Filament\Actions\Action
+  protected function makeRemoveItemAction(): Filament\Actions\Action
+  protected function makeReorderAction(): Filament\Actions\Action
+  protected function makeSetFocalPointAction(): Filament\Actions\Action
+  protected function makeUploadAction(): Filament\Actions\Action
+  public function maxFileSize(Closure|int|null $bytes): static
+  public function maxFiles(Closure|int|null $max): static
+  public function multiple(Closure|bool $condition = true): static
+  public function previewConversion(Closure|null|string $conversion): static
+  public function reorderable(Closure|bool $condition = true): static
+  protected function setUp(): void
+  public function single(): static
+  public function standalone(Closure|bool $condition = true): static
+
+Vaulter\Filament\Forms\Components\VaulterMediaPicker api since 1.0 class extends Vaulter\Filament\Forms\Components\VaulterFileUpload
+  protected function setUp(): void
+
 Vaulter\Filament\Providers\FilamentPackageRegistrar spi:call since 1.0 final class implements Packman\Foundation\Contracts\PackageRegistrar
   public function boot(Illuminate\Contracts\Foundation\Application $app): void
   public function register(Illuminate\Contracts\Foundation\Application $app): void

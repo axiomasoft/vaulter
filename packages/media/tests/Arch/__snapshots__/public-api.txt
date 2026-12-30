@@ -1,5 +1,24 @@
 Vaulter\Media\Configuration\MediaOptions
-  __construct(string $disk = 'local', \Vaulter\Media\Configuration\DedupScope $dedupScope = \Vaulter\Media\Configuration\DedupScope::Tenant, int $gcGraceHours = 24, int $orphanGraceHours = 24, int $scrubLimit = 100, ?int $scrubMaxBytes = NULL, ?int $scrubMaxSeconds = NULL, ?string $scheduleBlobsGc = 'dailyAt:04:00', ?string $scheduleBlobsReconcile = 'weeklyOn:0,04:30', string $contentStore = 'Vaulter\\Media\\Cas\\Sha256ContentStore', string $storageDriver = 'Vaulter\\Media\\Cas\\FlysystemStorageDriver', string $blobStore = 'Vaulter\\Media\\Cas\\BlobStore', string $blobModel = 'Vaulter\\Media\\Models\\Cas\\Blob')
+  __construct(string $disk = 'local', \Vaulter\Media\Configuration\DedupScope $dedupScope = \Vaulter\Media\Configuration\DedupScope::Tenant, int $gcGraceHours = 24, int $orphanGraceHours = 24, int $scrubLimit = 100, ?int $scrubMaxBytes = NULL, ?int $scrubMaxSeconds = NULL, ?string $scheduleBlobsGc = 'dailyAt:04:00', ?string $scheduleBlobsReconcile = 'weeklyOn:0,04:30', string $contentStore = 'Vaulter\\Media\\Cas\\Sha256ContentStore', string $storageDriver = 'Vaulter\\Media\\Cas\\FlysystemStorageDriver', string $blobStore = 'Vaulter\\Media\\Cas\\BlobStore', string $blobModel = 'Vaulter\\Media\\Models\\Cas\\Blob', \Vaulter\Media\Configuration\AttachmentsOptions $attachments = \Vaulter\Media\Configuration\AttachmentsOptions::__set_state(array(
+   'deleteWithOwner' => true,
+   'strictCollections' => false,
+   'scanUploads' => true,
+   'defaultMaxFileSize' => NULL,
+)), \Vaulter\Media\Configuration\ConversionsOptions $conversions = \Vaulter\Media\Configuration\ConversionsOptions::__set_state(array(
+   'driver' => 'Vaulter\\Media\\Conversions\\GdConversionDriver',
+   'autoGenerateOnAttach' => false,
+   'queue' => NULL,
+   'maxSourceBytes' => 33554432,
+   'maxSourcePixels' => 25000000,
+   'presets' => 
+  array (
+  ),
+)), \Vaulter\Media\Configuration\UrlsOptions $urls = \Vaulter\Media\Configuration\UrlsOptions::__set_state(array(
+   'resolver' => 'Vaulter\\Media\\Attachments\\DefaultMediaUrlResolver',
+   'defaultTemporaryTtlSeconds' => 900,
+   'preferTemporary' => false,
+   'routeName' => NULL,
+)))
   blobModel(): string
   blobStore(): string
   contentStore(): string
@@ -12,3 +31,4 @@ Vaulter\Media\Configuration\MediaOptions
   scrubMaxBytes(?int $override = NULL): ?int
   scrubMaxSeconds(?int $override = NULL): ?int
   storageDriver(): string
+  validateImplementation(\Packman\Config\Laravel\ConfigurationValidator $validator, mixed $raw, string $contract, string $path, string $default): string

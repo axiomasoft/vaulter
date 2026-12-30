@@ -64,7 +64,8 @@
             "composer": "axiomasoft/vaulter-filament",
             "current_require": [
                 "core",
-                "drive"
+                "drive",
+                "media"
             ],
             "dir": "packages/filament",
             "exists": true,
@@ -73,7 +74,8 @@
             },
             "target_require": [
                 "core",
-                "drive"
+                "drive",
+                "media"
             ]
         },
         "media": {

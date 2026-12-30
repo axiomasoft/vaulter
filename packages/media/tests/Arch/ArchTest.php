@@ -72,8 +72,13 @@ test('non-test src never references the host App namespace', function (): void {
  * per AMEND) reddens the build instead of slipping into the tag unfrozen. The sibling
  * packages with real contracts (core/drive/documents/azguard) carry PublicApiSnapshotTest.
  */
-test('the contracts of the package are the CAS seams under Contracts/Cas and nothing else', function (): void {
+test('the contracts of the package are interfaces under Contracts/{Cas,Attachments,Conversions} and nothing else', function (): void {
     $contractsDir = realpath(__DIR__.'/../../src/Contracts');
+    $allowedPrefixes = [
+        $contractsDir.DIRECTORY_SEPARATOR.'Cas'.DIRECTORY_SEPARATOR,
+        $contractsDir.DIRECTORY_SEPARATOR.'Attachments'.DIRECTORY_SEPARATOR,
+        $contractsDir.DIRECTORY_SEPARATOR.'Conversions'.DIRECTORY_SEPARATOR,
+    ];
     $outside = [];
     $notInterfaces = [];
 
@@ -84,7 +89,15 @@ test('the contracts of the package are the CAS seams under Contracts/Cas and not
     );
 
     foreach ($files as $file) {
-        if (!str_starts_with($file->getPathname(), $contractsDir.DIRECTORY_SEPARATOR.'Cas'.DIRECTORY_SEPARATOR)) {
+        $inAllowed = false;
+        foreach ($allowedPrefixes as $prefix) {
+            if (str_starts_with($file->getPathname(), $prefix)) {
+                $inAllowed = true;
+
+                break;
+            }
+        }
+        if (!$inAllowed) {
             $outside[] = $file->getPathname();
         }
         if (preg_match('/^interface\s/m', (string) file_get_contents($file->getPathname())) !== 1) {
