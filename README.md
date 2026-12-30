@@ -64,10 +64,10 @@ Public PHP siblings use `self.version` and `dev-main` aliases of `1.0.x-dev`.
 
 - [Quick start](docs/getting-started/quick-start.md) · [Installation](docs/getting-started/installation.md)
 - [Concepts](docs/concepts/architecture.md) · [Glossary](docs/concepts/glossary.md)
+- [Media collections & conversions](docs/guides/media-collections.md) · [Filament admin & forms](docs/guides/filament.md) · [Vue client](docs/guides/vue.md)
 - [Guides](docs/guides/uploads.md) · [Extending](docs/extending/profiles.md) · [Collaboration protocols](docs/extending/collaboration-protocols.md)
 - [Operations runbooks](docs/guides/operations.md) · [Security](docs/security/threat-model.md)
-- [Contributing](CONTRIBUTING.md) · [Upgrading](UPGRADE.md)
-- [Virtual office strategy](OFFICE-STRATEGY.md) · [Team workflows](OFFICE-WORKFLOWS.md) · [Delivery profiles](OFFICE-DELIVERY.md) · [Platform roadmap](OFFICE-ROADMAP.md)
+- [Contributing](CONTRIBUTING.md) · [Upgrading](UPGRADE.md) · [AI agents](AGENTS.md)
 
 ## Monorepo layout
 
