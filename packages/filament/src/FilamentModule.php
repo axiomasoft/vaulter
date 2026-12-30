@@ -24,7 +24,7 @@ final class FilamentModule implements ExtensionPlugin, WithConfiguration, WithMo
 
     public function manifest(): PluginManifest
     {
-        return new PluginManifest(id: 'vaulter.filament', version: '1.0.0', requires: ['vaulter.drive'], resourceRoot: dirname(__DIR__).'/resources');
+        return new PluginManifest(id: 'vaulter.filament', version: '1.0.0', requires: ['vaulter.drive', 'vaulter.media'], resourceRoot: dirname(__DIR__).'/resources');
     }
 
     public function register(PluginRegistrar $registrar): void {}

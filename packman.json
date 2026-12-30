@@ -219,6 +219,7 @@
             "type": "integration",
             "owns": [
                 "Configuration",
+                "Forms",
                 "Providers",
                 "Resources",
                 "Support"

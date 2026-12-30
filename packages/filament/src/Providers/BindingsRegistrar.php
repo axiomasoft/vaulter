@@ -9,13 +9,14 @@ use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\View\Factory as ViewFactory;
 use Packman\Attributes\Internal;
 use Packman\Filament\PackmanFilamentServiceProvider;
 use Vaulter\Configuration\CompiledOptionsCache;
 use Vaulter\Filament\Configuration\FilamentOptions;
 use Vaulter\Modules\ModuleBindings;
 
-/** The container wiring of the Filament module: its config reader. */
+/** The container wiring of the Filament module: its config reader, panel gates, and form view namespace. */
 #[Internal]
 final class BindingsRegistrar implements ModuleBindings
 {
@@ -27,6 +28,8 @@ final class BindingsRegistrar implements ModuleBindings
 
     public function boot(Application $app): void
     {
+        $app->make(ViewFactory::class)->addNamespace('vaulter-filament', dirname(__DIR__, 2).'/resources/views');
+
         // The surface gate admits an authorizable panel actor. Snapshot rows and all mutations
         // are independently authorized by the drive handles; no Eloquent write is exposed.
         $gate = $app->make(Gate::class);
