@@ -10,3 +10,11 @@
 /CLAUDE.md export-ignore
 /AGENTS.md export-ignore
 *.last export-ignore
+
+# Generated snapshots, contract manifests, and inventory fixtures (collapse in PR diffs).
+packages/core/tests/Fixtures/Schema/expected/**/*.json linguist-generated=true
+packages/*/tests/Arch/__snapshots__/surface.json linguist-generated=true
+packages/*/resources/contracts/*.json linguist-generated=true
+packages/*/resources/schemas/*.json linguist-generated=true
+packages/vue/src/api/schema.d.ts linguist-generated=true
+tests/Repo/Arch/Fixtures/**/*.json linguist-generated=true

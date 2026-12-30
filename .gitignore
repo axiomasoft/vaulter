@@ -78,7 +78,8 @@ clover.xml
 .claude/
 .cursor/
 .codex/
-.agents/
+.agents/*
+!.agents/skills/
 .grok/
 .gemini/
 .serena/
@@ -93,6 +94,5 @@ clover.xml
 .mcp.json.*
 CLAUDE.md
 CLAUDE.local.md
-AGENTS.md
 GEMINI.md
 *.last
