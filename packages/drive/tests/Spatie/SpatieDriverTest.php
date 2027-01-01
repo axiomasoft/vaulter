@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -282,4 +283,69 @@ it('enumerates profile subjects within the drive owner team and restores ambient
         ->and(array_map(static fn (Subject $subject): string => $subject->type.':'.$subject->id, $two))->not->toContain('role:'.$role->id)
         ->and(app(PermissionRegistrar::class)->getPermissionsTeamId())->toBe(1)
         ->and($user->getRelations())->toBe($saved);
+});
+
+it('loads memberships once per actor and team across subject and permission checks and evicts on revoke', function (): void {
+    $user = spatieUser();
+    setTeam(1);
+    $role = Role::findOrCreate('reader', 'web');
+    $role->givePermissionTo(Permission::findOrCreate('vaulter.view', 'web'));
+    $user->assignRole($role);
+    Permission::findOrCreate('vaulter.edit', 'web');
+    $driver = app(SpatiePermissionDriver::class);
+    $reads = 0;
+    $user->getConnection()->listen(static function (QueryExecuted $event) use (&$reads): void {
+        if (str_contains($event->sql, 'model_has_roles') && str_starts_with($event->sql, 'select')) {
+            $reads++;
+        }
+    });
+
+    foreach ([1, 2, 1, 2] as $id) {
+        $scope = new AccessScope(profile: 'default', driveOwner: new OwnerRef(type: 'team', id: $id), driveId: $id);
+        $driver->subjectsForIn($user, $scope);
+        $driver->override($user, $scope);
+        $decision = $driver->resolve(Subject::ofModel($user), $user, $scope);
+        expect($decision !== null)->toBe($id === 1);
+    }
+    expect($reads)->toBe(2);
+
+    $user->removeRole($role);
+    $scope = new AccessScope(profile: 'default', driveOwner: new OwnerRef(type: 'team', id: 1), driveId: 1);
+    expect($driver->resolve(Subject::ofModel($user), $user, $scope))->toBeNull();
+});
+
+it('drops cached role authorization after a savepoint rollback', function (): void {
+    $user = spatieUser();
+    setTeam(1);
+    $role = Role::findOrCreate('temporary-editor', 'web');
+    $role->givePermissionTo(Permission::findOrCreate('vaulter.edit', 'web'));
+    $driver = app(SpatiePermissionDriver::class);
+    $scope = new AccessScope(profile: 'default', driveOwner: new OwnerRef(type: 'team', id: 1), driveId: 1);
+    $subject = Subject::ofModel($user);
+
+    $connection = $user->getConnection();
+    $connection->beginTransaction();
+    try {
+        $user->assignRole($role);
+        expect($driver->resolve($subject, $user, $scope))->not->toBeNull();
+    } finally {
+        $connection->rollBack();
+    }
+
+    expect($driver->resolve($subject, $user, $scope))->toBeNull();
+});
+
+it('refreshes the super-permission when access options change within the scope', function (): void {
+    $user = spatieUser();
+    setTeam(1);
+    $user->givePermissionTo(Permission::findOrCreate('vaulter.super', 'web'));
+    Permission::findOrCreate('vaulter.replacement', 'web');
+    $manager = app(PermissionDriverManager::class);
+    $scope = new AccessScope(profile: 'default', driveOwner: new OwnerRef(type: 'team', id: 1), driveId: 1);
+
+    expect($manager->driver()->override($user, $scope))->not->toBeNull();
+
+    config()->set('vaulter-drive.access.spatie.super_permission', 'vaulter.replacement');
+
+    expect($manager->driver()->override($user, $scope))->toBeNull();
 });

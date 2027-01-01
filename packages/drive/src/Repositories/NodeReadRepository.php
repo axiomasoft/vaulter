@@ -16,19 +16,14 @@ use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Observability\MetricsRecorder;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Access\AccessResolver;
-use Vaulter\Drive\Access\PermissionDriverManager;
-use Vaulter\Drive\Access\ValueObjects\AccessScope;
-use Vaulter\Drive\Access\ValueObjects\Subject;
+use Vaulter\Drive\Access\DriveCandidates;
 use Vaulter\Drive\Configuration\DriveOptions;
-use Vaulter\Drive\Contracts\Access\GrantAuthoritativeDriver;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Enums\NodeKind;
 use Vaulter\Drive\Exceptions\Nodes\TreeTraversalIncompleteException;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
-use Vaulter\Drive\Profiles\ProfilePolicy;
 use Vaulter\Drive\Profiles\ProfileRegistry;
-use Vaulter\Drive\Repositories\Access\GrantReadRepository;
 use Vaulter\Drive\Support\NodeName;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Support\Identity;
@@ -58,10 +53,8 @@ final class NodeReadRepository
     public function __construct(
         private readonly DriveOptions $vaulterConfig,
         private readonly AccessResolver $access,
-        private readonly PermissionDriverManager $drivers,
-        private readonly GrantReadRepository $grants,
+        private readonly DriveCandidates $candidates,
         private readonly MetricsRecorder $metrics,
-        private readonly ProfilePolicy $profilePolicy,
     ) {}
 
     public function find(int|string $id): ?Node
@@ -594,13 +587,17 @@ final class NodeReadRepository
             return $query;
         }
 
-        $candidateIds = $this->candidateNodeIds($actor);
+        $anchors = $this->grantNodeIds($actor);
+        $roles = $this->candidates->roleDrives($actor)?->select('id');
 
-        if ($candidateIds === []) {
-            return $query->whereRaw('1 = 0');
+        if ($roles === null) {
+            return EscapedKeySet::whereKey($query, $anchors);
         }
 
-        return EscapedKeySet::whereKey($query, $candidateIds);
+        return $query->where(static function (Builder $either) use ($anchors, $roles): void {
+            EscapedKeySet::whereKey($either, $anchors)
+                ->orWhereIn($either->getModel()->qualifyColumn('drive_id'), $roles);
+        });
     }
 
     /**
@@ -656,26 +653,17 @@ final class NodeReadRepository
     }
 
     /**
-     * Whether any profile needs a grant candidate predicate. Mixed installations
+     * Whether a profile can narrow candidates by grants or enumerated drives. Mixed installations
      * must keep that predicate: an open host lane only opens its own drives.
      * Candidate ids are an optimization; Node listings still exact-filter access.
      */
     public function grantFilteringApplies(): bool
     {
-        foreach ($this->profiles()->all() as $profile) {
-            $driver = $this->drivers->forProfile($profile->getKey());
-            if ($this->profilePolicy->featureEnabledForKey($profile->getKey(), 'grants')
-                && $driver instanceof GrantAuthoritativeDriver
-                && $driver->isGrantAuthoritative()) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->candidates->filtersNodes();
     }
 
     /**
-     * The actor's candidate accessible node ids: the grant anchors UNION the
+     * Candidate IDs include nodes on role candidate drives, grant anchors and the
      * descendants of every SUBTREE-scoped anchor. Item-scoped anchors contribute
      * only their own node. A SUPERSET — see {@see queryForUser()}.
      *
@@ -690,80 +678,40 @@ final class NodeReadRepository
      */
     public function candidateNodeIds(Authorizable $actor): array
     {
-        $driveModel = $this->vaulterConfig->model('drive');
-        $openIds = [];
-        // Grant-authoritative drives whose driver expands the actor into the same subjects share one grant read: the
-        // subject index is not drive-bound, so reading it per drive loaded every grant of the actor once per drive.
-        /** @var array<string, array{subjects: list<Subject>, drives: array<string, true>}> $groups */
-        $groups = [];
-        foreach (app(TenancyBoundary::class)->constrain($driveModel::query())->cursor() as $drive) {
-            $driver = $this->drivers->forProfile($drive->profile);
-            if (!$this->profilePolicy->featureEnabledForKey($drive->profile, 'grants')
-                || !$driver instanceof GrantAuthoritativeDriver
-                || !$driver->isGrantAuthoritative()) {
-                foreach ($this->query()->where('drive_id', $drive->id)->pluck('id') as $id) {
-                    if (!is_int($id) && !is_string($id)) {
-                        throw new LogicException('Invalid candidate node identity.');
-                    }
-                    $openIds[] = $id;
-                }
-
-                continue;
-            }
-            $subjects = $this->drivers->subjectsFor($driver, $actor, AccessScope::forDrive($drive));
-            if ($subjects === []) {
-                continue;
-            }
-            $signatures = array_map(static fn (Subject $subject): string => $subject->signature(), $subjects);
-            sort($signatures);
-            $key = implode("\n", $signatures);
-            $groups[$key] ??= ['subjects' => $subjects, 'drives' => []];
-            $groups[$key]['drives'][(string) $drive->id] = true;
+        $ids = $this->grantNodeIds($actor);
+        $roles = $this->candidates->roleDrives($actor)?->select('id');
+        if ($roles === null) {
+            return $ids;
         }
 
-        $anchors = [];
-        $now = Carbon::now();
-        foreach ($groups as $group) {
-            $rows = $this->grants->allowAnchorsFor(subjects: $group['subjects'], now: $now);
-            $keys = [];
-            foreach (array_chunk(array_values(array_unique(array_map(Identity::stringify(...), $rows->pluck('node_id')->all()))), 500) as $chunk) {
-                foreach ($this->query()->whereKey($chunk)->toBase()->get(['id', 'drive_id']) as $node) {
-                    $id = $node->id ?? null;
-                    $driveId = $node->drive_id ?? null;
-                    if ((!is_int($id) && !is_string($id)) || (!is_int($driveId) && !is_string($driveId))) {
-                        throw new LogicException('Invalid candidate node identity.');
-                    }
-                    if (isset($group['drives'][(string) $driveId])) {
-                        $keys[Identity::stringify($id)] = true;
-                    }
-                }
+        foreach ($this->query()->whereIn('drive_id', $roles)->select('id')->toBase()->cursor() as $node) {
+            $id = $node->id ?? null;
+            if (!is_int($id) && !is_string($id)) {
+                throw new LogicException('Invalid candidate node identity.');
             }
-            foreach ($rows as $row) {
-                if (isset($keys[Identity::stringify($row->node_id)])) {
-                    $anchors[] = $row;
-                }
-            }
+            $ids[] = $id;
         }
 
-        if ($anchors === []) {
-            return $openIds;
-        }
+        return $ids;
+    }
 
+    /** @return list<int|string> */
+    private function grantNodeIds(Authorizable $actor): array
+    {
         /** @var array<string, int|string> $ids */
         $ids = [];
-        foreach ($openIds as $id) {
-            $ids[Identity::stringify($id)] = $id;
-        }
         /** @var array<string, int|string> $subtreeAnchorIds */
         $subtreeAnchorIds = [];
 
-        foreach ($anchors as $anchor) {
-            $ids[Identity::stringify($anchor->node_id)] = $anchor->node_id;
+        foreach ($this->candidates->anchors($actor, authoritativeOnly: true) as $query) {
+            foreach ($query->get(['node_id', 'scope']) as $anchor) {
+                $ids[Identity::stringify($anchor->node_id)] = $anchor->node_id;
 
-            if ($anchor->scope === GrantScope::Subtree) {
-                // Dedup by stringified key: the same subtree anchor can appear under
-                // several subjects, but it seeds the descent exactly once.
-                $subtreeAnchorIds[Identity::stringify($anchor->node_id)] = $anchor->node_id;
+                if ($anchor->scope === GrantScope::Subtree) {
+                    // Dedup by stringified key: the same subtree anchor can appear under
+                    // several subjects, but it seeds the descent exactly once.
+                    $subtreeAnchorIds[Identity::stringify($anchor->node_id)] = $anchor->node_id;
+                }
             }
         }
 

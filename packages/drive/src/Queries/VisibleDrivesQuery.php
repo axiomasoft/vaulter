@@ -9,27 +9,29 @@ use InvalidArgumentException;
 use JsonException;
 use Packman\Attributes\Internal;
 use Vaulter\Data\Page;
+use Vaulter\Drive\Access\DriveCandidates;
+use Vaulter\Drive\Access\ExactListing;
+use Vaulter\Drive\Configuration\ListingOptions;
 use Vaulter\Drive\Contracts\DriveHandleFactory;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\Snapshots\DriveSnapshot;
 use Vaulter\Drive\Enums\NodeSort;
 use Vaulter\Drive\Exceptions\Nodes\InvalidCursorException;
 use Vaulter\Drive\Models\Drive;
-use Vaulter\Drive\Repositories\DriveReadRepository;
 use Vaulter\Exceptions\VaulterException;
+use Vaulter\ValueObjects\Access\Actor;
 
 /**
  * The drives an actor may open: a drive is listed only when the actor's own handle
  * answers View on its root, the same decision every operation of that drive makes. The
- * decision is made before a drive takes a slot of the page, so a hidden drive is neither
- * listed nor counted, and the cursor only ever names a drive the actor may see.
+ * cursor tracks the last examined candidate, including hidden drives.
  */
 #[Internal]
 final readonly class VisibleDrivesQuery
 {
     private const int CHUNK = 100;
 
-    public function __construct(private DriveReadRepository $drives) {}
+    public function __construct(private DriveCandidates $drives, private ListingOptions $listing, private ExactListing $cursors) {}
 
     /** @return Page<DriveSnapshot> */
     public function execute(DriveHandleFactory $factory, Authorizable $actor, ListOptions $options): Page
@@ -38,32 +40,34 @@ final readonly class VisibleDrivesQuery
             throw new InvalidArgumentException('Drive lists support perPage and cursor only.');
         }
 
-        $after = $this->decode($options->cursor);
+        $after = $this->decode($options->cursor, $actor);
         $items = [];
-        $lastKey = null;
-
+        $scanned = 0;
+        $query = $this->drives->query($actor)->orderBy('id');
         while (true) {
-            $chunk = $this->drives->after($after, self::CHUNK);
-
-            foreach ($chunk as $drive) {
-                $key = $drive->getKey();
-                if (!is_int($key) && !is_string($key)) {
-                    continue;
-                }
-                $after = $key;
+            $batch = clone $query;
+            if ($after !== null) {
+                $batch->where('id', '>', $after);
+            }
+            $limit = min(self::CHUNK, $this->listing->scanBudget - $scanned);
+            $chunk = $batch->limit($limit)->get();
+            foreach ($chunk as $index => $drive) {
+                $scanned++;
+                $after = $drive->id;
                 $snapshot = $this->visible($factory, $actor, $drive);
-                if ($snapshot === null) {
-                    continue;
+                if ($snapshot !== null) {
+                    $items[] = $snapshot;
                 }
-                if (count($items) === $options->perPage) {
-                    return new Page(items: $items, nextCursor: $this->encode($lastKey), scanned: 0);
+                if (count($items) === $options->perPage || $scanned >= $this->listing->scanBudget) {
+                    $more = $index + 1 < $chunk->count()
+                        || ($chunk->count() === $limit && $query->where('id', '>', $after)->exists());
+
+                    return new Page(items: $items, nextCursor: $more ? $this->cursors->seal('drive-list', [Actor::user($actor)->ref()], [$after]) : null, scanned: $scanned);
                 }
-                $items[] = $snapshot;
-                $lastKey = $key;
             }
 
-            if (count($chunk) < self::CHUNK) {
-                return new Page(items: $items, nextCursor: null, scanned: 0);
+            if ($chunk->count() < $limit) {
+                return new Page(items: $items, nextCursor: null, scanned: $scanned);
             }
         }
     }
@@ -80,28 +84,23 @@ final readonly class VisibleDrivesQuery
         }
     }
 
-    private function encode(int|string|null $key): ?string
-    {
-        if ($key === null) {
-            return null;
-        }
-
-        return rtrim(strtr(base64_encode(json_encode(['k' => $key], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
-    }
-
-    private function decode(?string $cursor): int|string|null
+    private function decode(?string $cursor, Authorizable $actor): int|string|null
     {
         if ($cursor === null) {
             return null;
         }
 
+        // Old cursors named visible drives. New positions can point at a hidden
+        // drive, so only emit sealed cursors while accepting existing bookmarks.
         try {
             $decoded = json_decode((string) base64_decode(strtr($cursor, '-_', '+/'), true), true, 4, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             throw InvalidCursorException::invalid();
         }
 
-        $key = is_array($decoded) ? ($decoded['k'] ?? null) : null;
+        $key = is_array($decoded) && isset($decoded['k'])
+            ? $decoded['k']
+            : ($this->cursors->open($cursor, 'drive-list', [Actor::user($actor)->ref()])[0] ?? null);
 
         return is_int($key) || (is_string($key) && $key !== '') ? $key : throw InvalidCursorException::invalid();
     }
