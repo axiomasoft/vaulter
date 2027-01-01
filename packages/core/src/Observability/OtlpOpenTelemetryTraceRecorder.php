@@ -18,12 +18,11 @@ use Vaulter\Contracts\Observability\TraceRecorder;
  * with short bounded HTTP timeouts, failing open so telemetry never blocks or
  * breaks business operations.
  *
- * @phpstan-type ParsedTraceparent array{traceId: string, spanId: string, flags: int}
- *
+ * @phpstan-import-type ParsedTraceparent from Traceparent
  * @phpstan-import-type RecordedSpan from OtlpSpanEncoder
  */
 #[Internal]
-final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
+final class OtlpOpenTelemetryTraceRecorder implements TraceparentProvider, TraceRecorder
 {
     public const string DEFAULT_ENDPOINT = 'http://127.0.0.1:4318/v1/traces';
 
@@ -146,7 +145,7 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
 
         $parsedLinks = [];
         foreach ($links as $candidate) {
-            $parsed = self::parseTraceparent($candidate);
+            $parsed = Traceparent::parse($candidate);
             if ($parsed !== null) {
                 $parsedLinks[] = $parsed;
             }
@@ -202,7 +201,7 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
     public function withTraceparent(?string $traceparent, callable $operation): mixed
     {
         $previous = $this->inboundContext;
-        $this->inboundContext = self::parseTraceparent($traceparent);
+        $this->inboundContext = Traceparent::parse($traceparent);
 
         try {
             return $operation();
@@ -220,7 +219,7 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
             return null;
         }
 
-        return self::formatTraceparent($context['traceId'], $context['spanId'], (($context['flags'] ?? 1) & 1) === 1);
+        return Traceparent::format($context['traceId'], $context['spanId'], (($context['flags'] ?? 1) & 1) === 1);
     }
 
     public function bufferedCount(): int
@@ -256,29 +255,12 @@ final class OtlpOpenTelemetryTraceRecorder implements TraceRecorder
     /** @return ?ParsedTraceparent */
     public static function parseTraceparent(?string $traceparent): ?array
     {
-        if ($traceparent === null) {
-            return null;
-        }
-
-        $normalized = strtolower(trim($traceparent));
-        if (preg_match('/^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/', $normalized, $matches) !== 1) {
-            return null;
-        }
-
-        $traceId = $matches[1];
-        $spanId = $matches[2];
-        $flags = hexdec($matches[3]);
-
-        if ($traceId === str_repeat('0', 32) || $spanId === str_repeat('0', 16)) {
-            return null;
-        }
-
-        return ['traceId' => $traceId, 'spanId' => $spanId, 'flags' => (int) $flags];
+        return Traceparent::parse($traceparent);
     }
 
     public static function formatTraceparent(string $traceId, string $spanId, bool $sampled = true): string
     {
-        return '00-'.strtolower($traceId).'-'.strtolower($spanId).'-'.($sampled ? '01' : '00');
+        return Traceparent::format($traceId, $spanId, $sampled);
     }
 
     /**

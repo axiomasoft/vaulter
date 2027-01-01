@@ -707,6 +707,10 @@ Vaulter\Documents\Providers\DocumentsPackageRegistrar spi:call since 1.0 final c
   public function boot(Illuminate\Contracts\Foundation\Application $app): void
   public function register(Illuminate\Contracts\Foundation\Application $app): void
 
+Vaulter\Documents\Rules\CommentAnchorBounds api since 1.0 final class implements Illuminate\Contracts\Validation\ValidationRule
+  public static function error(?array $anchor): ?string
+  public function validate(string $attribute, mixed $value, Closure $fail): void
+
 Vaulter\Documents\Schema\DocumentsSchemaSets spi:call since 1.0 final class implements Packman\Schema\Contracts\Migration\SchemaSetProvider
   public function sets(): array
 

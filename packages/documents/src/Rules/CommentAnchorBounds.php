@@ -8,10 +8,10 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use JsonException;
-use Packman\Attributes\Internal;
+use Packman\Attributes\Api;
 
 /** The size and nesting bound shared by nullable HTTP array anchors and the PHP input. */
-#[Internal]
+#[Api(since: '1.0')]
 final class CommentAnchorBounds implements ValidationRule
 {
     private const int MAX_BYTES = 16384;

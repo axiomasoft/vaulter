@@ -31,6 +31,7 @@
             "packages/core/tests/Modules/CapabilitiesTest.php",
             "packages/core/tests/Modules/ExtensionRegistryTest.php",
             "packages/core/tests/Modules/SealTest.php",
+            "packages/core/tests/Observability/TraceparentTest.php",
             "packages/core/tests/Security/ProductionInvariantsTest.php",
             "packages/core/tests/Unit/StorageAdapterRemovedGuardTest.php"
           ]
@@ -1804,6 +1805,8 @@
             "packages/documents/tests/Schema/DocumentsKeyColumnsTest.php",
             "packages/documents/tests/Schema/NodeCommentSchemaTest.php",
             "packages/documents/tests/Unit/BlockIdentityTest.php",
+            "packages/documents/tests/Unit/CommentAnchorBoundsTest.php",
+            "packages/documents/tests/Unit/CommitSnapshotMergeTest.php",
             "packages/documents/tests/Unit/ContentHasherTest.php",
             "packages/documents/tests/Unit/DocumentsConfigMergeTest.php",
             "packages/documents/tests/Unit/MutationContractTest.php",
