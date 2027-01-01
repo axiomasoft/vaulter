@@ -1055,7 +1055,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         if ($syncSpecs !== []) {
             $attachment->loadMissing('blob');
             if ($attachment->blob instanceof Blob) {
-                $this->conversionGenerator->generate($attachment, $attachment->blob, $syncSpecs);
+                $this->conversionGenerator->generate($attachment, $attachment->blob, $syncSpecs, tolerant: true);
             }
         }
 
