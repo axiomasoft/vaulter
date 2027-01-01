@@ -26,7 +26,7 @@ final class SchedulingRegistrar implements ModuleSchedule
     {
         foreach (self::frequencies($config) as $key => $frequency) {
             if ($frequency !== null) {
-                CoreSchedulingRegistrar::task($schedule, self::COMMANDS[$key], $frequency, CoreSchedulingRegistrar::DEFAULT_EXPIRY);
+                CoreSchedulingRegistrar::task($schedule, self::COMMANDS[$key], $frequency, CoreSchedulingRegistrar::DEFAULT_EXPIRY, $key === 'blobs_gc' ? ['--pending'] : []);
             }
         }
     }

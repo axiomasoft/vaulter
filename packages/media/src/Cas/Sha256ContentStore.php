@@ -174,7 +174,7 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
         $keys = $created || $blob->wrapped_dek !== null ? $this->resolveKeys?->__invoke() : null;
         if ($blob->wrapped_dek === null && $keys === null) {
             $promotion = $this->promoteObject($staged, $blob->storage_key, $blob->disk);
-            $this->recordVersion($blob, $promotion['identity']);
+            $this->applyVersion($blob, $promotion['identity']);
 
             return $promotion['adopted'];
         }
@@ -221,7 +221,7 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
                 [$keyId, $envelope] = $this->recoverEnvelope($blob, $identity, $tenant);
             }
             $blob->forceFill(['wrapped_dek' => $envelope, 'encryption_key_id' => $keyId]);
-            $this->recordVersion($blob, $identity);
+            $this->applyVersion($blob, $identity);
 
             return !$written;
         } finally {
@@ -236,7 +236,7 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
     }
 
     /** @param array{version:string,etag:string}|null $identity */
-    public function recordVersion(Blob $blob, ?array $identity = null): void
+    private function applyVersion(Blob $blob, ?array $identity = null): void
     {
         if ($identity === null && $this->driver instanceof FlysystemStorageDriver) {
             $identity = $this->driver->identify($blob->storage_key, $blob->disk);
@@ -244,9 +244,39 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
         if ($identity !== null) {
             $blob->forceFill(['storage_version' => $identity['version'], 'etag' => $identity['etag']]);
         }
-        if ($blob->isDirty(['wrapped_dek', 'encryption_key_id', 'storage_version', 'etag'])) {
-            $blob->save();
+    }
+
+    /** Null means missing. False requires a digest check before trusting the new identity. */
+    public function matchesMetadata(Blob $blob): ?bool
+    {
+        $matches = false;
+        if ($this->driver instanceof FlysystemStorageDriver && $this->driver->s3Disk($blob->disk) !== null) {
+            $head = $this->driver->identify($blob->storage_key, $blob->disk);
+            if ($head === null) {
+                return null;
+            }
+            $matches = ($blob->storage_version !== null || $blob->etag !== null)
+                && ($blob->storage_version === null || $blob->storage_version === $head['version'])
+                && ($blob->etag === null || $blob->etag === $head['etag']);
+            $this->applyVersion($blob, $head);
+            $size = $head['size'];
+        } else {
+            if (!$this->exists($blob->storage_key, $blob->disk)) {
+                return null;
+            }
+            $size = $this->driver->disk($blob->disk)->size($blob->storage_key);
         }
+
+        $expected = $blob->size_bytes;
+        if ($blob->wrapped_dek !== null) {
+            $segments = max(1, (int) ceil($expected / SegmentedSecretStreamCipher::SEGMENT_BYTES));
+            $expected += strlen($this->prefix($blob->wrapped_dek)) + $segments * SegmentedSecretStreamCipher::OVERHEAD;
+        }
+        if ($size !== null && $size !== $expected) {
+            throw new RuntimeException('Stored object size differs from the staged content. Refusing to overwrite.');
+        }
+
+        return $matches && $size !== null;
     }
 
     /** @return resource|null */
@@ -405,11 +435,11 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
         $this->driver->delete($key, $disk);
     }
 
-    public function deleteBlob(Blob $blob): void
+    public function deleteBlob(Blob $blob, bool $leaveMarker = true): void
     {
         if ($this->driver instanceof FlysystemStorageDriver && $blob->storage_version !== null && $blob->storage_version !== $blob->etag
             && $this->driver->s3Disk($blob->disk) !== null) {
-            $this->driver->deleteTrackedObject($blob->storage_key, $blob->disk, $blob->storage_version);
+            $this->driver->deleteTrackedObject($blob->storage_key, $blob->disk, $blob->storage_version, $leaveMarker);
 
             return;
         }

@@ -1906,6 +1906,16 @@
                     "doc": [],
                     "hooks": []
                 },
+                "integrityCheckIntervalSeconds": {
+                    "flags": 1,
+                    "type": "int",
+                    "readonly": true,
+                    "visibility": "public",
+                    "static": false,
+                    "default": null,
+                    "doc": [],
+                    "hooks": []
+                },
                 "orphanGraceHours": {
                     "flags": 1,
                     "type": "int",

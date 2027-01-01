@@ -79,7 +79,7 @@ it('converges on a peer insert after acquiring a repeatable read snapshot', func
         }
 
         expect($attempts)->toBeGreaterThan(1)
-            ->and($lockAttempts)->toBe(2)
+            ->and($lockAttempts)->toBe(3) // Failed reservation, retry, publication.
             ->and($result->id)->toBe((string) $winner->id)
             ->and(Blob::query()->where('sha256', $winner->sha256)->count())->toBe(1)
             ->and(stream_get_contents($store->read($result)))->toBe($bytes);

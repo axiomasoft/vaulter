@@ -125,6 +125,11 @@ it('fetches just the requested encrypted segment from the committed S3 version',
 
             return new Result(['VersionId' => 'stored-version', 'ETag' => '"etag"']);
         },
+        static function (CommandInterface $command) use (&$object): Result {
+            expect($command->getName())->toBe('HeadObject');
+
+            return new Result(['VersionId' => 'stored-version', 'ETag' => '"etag"', 'ContentLength' => strlen($object)]);
+        },
         new Result(['VersionId' => 'stored-version', 'ETag' => '"etag"']),
         static function (CommandInterface $command) use (&$ranges, &$object): Result {
             $ranges[] = [$command['VersionId'], $command['Range']];
@@ -153,6 +158,8 @@ it('fetches just the requested encrypted segment from the committed S3 version',
     $bytes = str_repeat('a', 4_194_304).str_repeat('b', 4_194_304).str_repeat('c', 3_000_000);
     $store = app(BlobStore::class);
     $row = CasTestHelpers::row($store->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant('1'), 'versioned-s3'));
+    $again = $store->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant('1'), 'versioned-s3');
+    expect($again->id)->toBe((string) $row->id);
     $stream = $store->read((string) $row->id);
     expect(fseek($stream, 8_389_000))->toBe(0)
         ->and(stream_get_contents($stream, 19))->toBe(str_repeat('c', 19));
@@ -262,3 +269,49 @@ it('answers a commit with an immutable snapshot of the committed row: its id, ne
     $row->forceDelete();
     expect($store->read($first))->toBeNull();
 });
+
+it('tracks the exact failed S3 promotion for a pending sweep or deletes it without masking a winner', function (bool $winner): void {
+    if (!class_exists(MockHandler::class) || !class_exists(PortableVisibilityConverter::class)) {
+        test()->markTestSkipped('aws/aws-sdk-php or league/flysystem-aws-s3-v3 is not installed.');
+    }
+    $mock = new MockHandler;
+    $deletions = [];
+    $mock->append(
+        static function (CommandInterface $command) use ($winner): Result {
+            expect($command->getName())->toBe('PutObject');
+            if ($winner) {
+                CasTestHelpers::write(static fn () => Blob::query()->sole()->forceFill([
+                    'status' => BlobStatus::Committed, 'committed_at' => now(),
+                    'storage_version' => 'winner', 'etag' => 'winner-etag',
+                ])->save());
+            } else {
+                Blob::updating(static function (Blob $blob): void {
+                    if ($blob->status === BlobStatus::Committed) {
+                        throw new RuntimeException('publication failed');
+                    }
+                });
+            }
+
+            return new Result(['VersionId' => 'our-version', 'ETag' => 'our-etag']);
+        },
+        static function (CommandInterface $command) use (&$deletions): Result {
+            $deletions[] = [$command->getName(), $command['VersionId']];
+
+            return new Result;
+        },
+    );
+    Storage::set('versioned-s3', Storage::build([
+        'driver' => 's3', 'region' => 'us-east-1', 'bucket' => 'cas-bucket',
+        'credentials' => ['key' => 'test-access-key', 'secret' => 'test-secret'], 'handler' => $mock,
+    ]));
+    $commit = fn () => app(BlobStore::class)->commit(CasTestHelpers::streamFor('bytes'), BlobScope::tenant('1'), 'versioned-s3');
+    if ($winner) {
+        expect(CasTestHelpers::row($commit())->storage_version)->toBe('winner')
+            ->and($deletions)->toBe([['DeleteObject', 'our-version']]);
+
+        return;
+    }
+    expect($commit)->toThrow(RuntimeException::class, 'publication failed')
+        ->and(Blob::query()->sole()->status)->toBe(BlobStatus::Pending)
+        ->and(Blob::query()->sole()->storage_version)->toBe('our-version');
+})->with([false, true]);

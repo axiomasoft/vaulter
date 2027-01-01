@@ -85,9 +85,8 @@ it('refuses a pin of a pending row, loses nothing, and lands the commit after th
     $pending = CasTestHelpers::seedBlobRow('pending bytes', BlobStatus::Pending);
     $pending->forceFill(['first_seen_at' => now()])->save();
 
-    // The pending row belongs to its commit: a reference-only pin and a re-commit + pin are both refused.
+    // A pin alone cannot publish the pending bytes.
     expect(fn () => CasTestHelpers::pin($pending, 'reference'))->toThrow(BlobUnavailableException::class)
-        ->and(fn (): Blob => gcCriteriaIngest('pending bytes', $scope, 'ingest'))->toThrow(BlobUnavailableException::class)
         ->and(CasTestHelpers::pins($pending))->toBe(0)
         ->and($pending->fresh()->status)->toBe(BlobStatus::Pending)
         ->and(gcCriteriaContents($pending))->toBe('pending bytes');

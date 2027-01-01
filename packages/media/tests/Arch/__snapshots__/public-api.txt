@@ -18,7 +18,7 @@ Vaulter\Media\Configuration\MediaOptions
    'defaultTemporaryTtlSeconds' => 900,
    'preferTemporary' => false,
    'routeName' => NULL,
-)), ?string $scanScanner = NULL)
+)), ?string $scanScanner = NULL, int $integrityCheckIntervalSeconds = 3600)
   blobModel(): string
   blobStore(): string
   contentStore(): string

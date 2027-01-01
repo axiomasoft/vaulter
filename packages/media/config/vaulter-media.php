@@ -16,6 +16,8 @@ return [
     'gc' => [
         'grace_hours' => env('VAULTER_GC_GRACE_HOURS', 24),
         'orphan_grace_hours' => env('VAULTER_ORPHAN_GRACE_HOURS', env('VAULTER_GC_GRACE_HOURS', 24)),
+        // Maximum age of a verified digest for metadata-only dedup. Zero always reads the body.
+        'integrity_check_interval_seconds' => 3600,
     ],
     // The integrity scrub (vaulter:blobs:scrub): the sample and budget of one run — the first one used up ends it.
     // Reading a whole object store is expensive, so a run covers a sample; null: no byte or time budget. Not scheduled.

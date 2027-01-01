@@ -53,6 +53,7 @@ final readonly class MediaOptions implements OptionsFactory
         public ConversionsOptions $conversions = new ConversionsOptions,
         public UrlsOptions $urls = new UrlsOptions,
         public ?string $scanScanner = null,
+        public int $integrityCheckIntervalSeconds = 3600,
     ) {}
 
     /** @param array<array-key, mixed> $config */
@@ -70,7 +71,7 @@ final readonly class MediaOptions implements OptionsFactory
         $disk = is_string($rawDisk) && $rawDisk !== '' ? $rawDisk : 'local';
 
         $dedupScope = self::parseDedupScope($validator, $config['dedup'] ?? [], $path.'.dedup');
-        [$gcGraceHours, $orphanGraceHours] = self::parseGc($validator, $config['gc'] ?? [], $path.'.gc');
+        [$gcGraceHours, $orphanGraceHours, $interval] = self::parseGc($validator, $config['gc'] ?? [], $path.'.gc');
         [$scrubLimit, $scrubMaxBytes, $scrubMaxSeconds] = self::parseScrub($validator, $config['scrub'] ?? [], $path.'.scrub');
         [$scheduleGc, $scheduleReconcile] = self::parseSchedule($validator, $config['schedule'] ?? [], $path.'.schedule');
 
@@ -111,6 +112,7 @@ final readonly class MediaOptions implements OptionsFactory
             dedupScope: $dedupScope,
             gcGraceHours: $gcGraceHours,
             orphanGraceHours: $orphanGraceHours,
+            integrityCheckIntervalSeconds: $interval,
             scrubLimit: $scrubLimit,
             scrubMaxBytes: $scrubMaxBytes,
             scrubMaxSeconds: $scrubMaxSeconds,
@@ -225,15 +227,15 @@ final readonly class MediaOptions implements OptionsFactory
         return $parsed;
     }
 
-    /** @return array{0: int, 1: int} */
+    /** @return array{0: int, 1: int, 2: int} */
     private static function parseGc(ConfigurationValidator $validator, mixed $raw, string $path): array
     {
         if (!is_array($raw)) {
             $validator->add(path: $path, message: 'must be an array');
 
-            return [24, 24];
+            return [24, 24, 3600];
         }
-        $validator->rejectUnknownKeys($raw, ['grace_hours', 'orphan_grace_hours'], $path);
+        $validator->rejectUnknownKeys($raw, ['grace_hours', 'orphan_grace_hours', 'integrity_check_interval_seconds'], $path);
 
         $rawGrace = $raw['grace_hours'] ?? 24;
         $grace = max(is_numeric($rawGrace) ? (int) $rawGrace : 24, 1);
@@ -241,7 +243,9 @@ final readonly class MediaOptions implements OptionsFactory
         $rawOrphan = array_key_exists('orphan_grace_hours', $raw) ? $raw['orphan_grace_hours'] : $rawGrace;
         $orphan = max(is_numeric($rawOrphan) ? (int) $rawOrphan : 24, 1);
 
-        return [$grace, $orphan];
+        $interval = $raw['integrity_check_interval_seconds'] ?? 3600;
+
+        return [$grace, $orphan, is_numeric($interval) ? max(0, (int) $interval) : 3600];
     }
 
     /** @return array{0: int, 1: int|null, 2: int|null} */

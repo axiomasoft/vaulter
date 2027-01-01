@@ -32,11 +32,7 @@ final readonly class BlobStoreRepository
     ) {}
 
     /**
-     * Find-or-create the committed blob for a content address inside the caller's
-     * already-locked transaction. Returns the existing row on a dedup hit
-     * (resurrecting it if tombstoned) or a freshly created committed row, plus a
-     * flag telling BlobStore whether bytes must be promoted (true ⇒ newly created,
-     * promote; false ⇒ dedup hit, skip the physical write).
+     * Reserve a pending address or resurrect a tombstone under the caller's lock.
      *
      * UNIQUE (scope_key, sha256) is NULL-free. A savepoint around the INSERT
      * keeps PostgreSQL usable for the loser lookup after a unique violation.
@@ -55,13 +51,13 @@ final readonly class BlobStoreRepository
         $existing = $this->lockedLookup(sha256: $sha256, scope: $scope);
 
         if ($existing !== null) {
-            $this->resurrect($existing);
+            $this->reserve($existing);
 
             return ['blob' => $existing, 'created' => false];
         }
 
         try {
-            $blob = $this->database->transaction(fn (): Blob => $this->insertCommitted(
+            $blob = $this->database->transaction(fn (): Blob => $this->insertPending(
                 sha256: $sha256,
                 sizeBytes: $sizeBytes,
                 storageKey: $storageKey,
@@ -87,7 +83,7 @@ final readonly class BlobStoreRepository
                 throw $exception;
             }
 
-            $this->resurrect($winner);
+            $this->reserve($winner);
 
             return ['blob' => $winner, 'created' => false];
         }
@@ -132,7 +128,7 @@ final readonly class BlobStoreRepository
     /**
      * Record one integrity check of the bytes (the scrub). The check time always moves, so the blob goes to the
      * back of the scrub queue; a failure also sets integrity_failed_at, keeping the first one of a blob that stays bad.
-     * Only the ingest heals (clearIntegrity()): a later clean check never clears the mark. Caller holds the lock.
+     * Only the ingest heals: a later clean check never clears the mark. Caller holds the lock.
      */
     public function recordIntegrity(Blob $blob, bool $intact): void
     {
@@ -144,31 +140,6 @@ final readonly class BlobStoreRepository
         }
 
         $blob->forceFill($attributes)->save();
-    }
-
-    /**
-     * Claim the heal of a marked blob before its object is touched: a write that lands only while the mark is
-     * still set, then the row is read again and decides. On SQLite the write takes the single-writer lock, and a
-     * transaction whose snapshot predates another heal's commit fails here (and is retried) instead of deleting the
-     * object that heal restored. The affected-row count is not trusted (MySQL counts changed rows, not matched ones).
-     * False: the mark is gone. Caller holds the lock.
-     */
-    public function claimHeal(Blob $blob): bool
-    {
-        $this->query()->whereKey($blob->getKey())->whereNotNull('integrity_failed_at')->update(['integrity_checked_at' => null]);
-
-        $blob->refresh();
-
-        return $blob->integrity_failed_at !== null;
-    }
-
-    /**
-     * Lift the integrity mark after the ingest rewrote the object. The check time is cleared too, so the next
-     * scrub verifies the rewritten bytes first. Caller holds the lock.
-     */
-    public function clearIntegrity(Blob $blob): void
-    {
-        $blob->forceFill(['integrity_failed_at' => null, 'integrity_checked_at' => null])->save();
     }
 
     /**
@@ -275,7 +246,7 @@ final readonly class BlobStoreRepository
         return preg_match('/(?<![\w$])'.$table.'_(?:scope_sha_uniq|storage_key_uniq)(?![\w$])/u', $headline) === 1;
     }
 
-    private function insertCommitted(
+    private function insertPending(
         string $sha256,
         int $sizeBytes,
         string $storageKey,
@@ -296,24 +267,37 @@ final readonly class BlobStoreRepository
             'size_bytes' => $sizeBytes,
             'disk' => $disk,
             'storage_key' => $storageKey,
-            'status' => BlobStatus::Committed,
+            'status' => BlobStatus::Pending,
             'ref_count' => 0,
             'dedup_scope' => $scope->dedupScope(),
             'scope_key' => $scope->key(),
-            'committed_at' => now(),
+            'first_seen_at' => now(),
         ]);
         $blob->save();
 
         return $blob;
     }
 
-    /**
-     * Resurrection: a commit that finds a tombstoned blob un-tombstones it
-     * (→ committed, clear delete_after_at) in the same locked transaction. A
-     * deleting/deleted row is also resurrected — its bytes will be re-promoted by
-     * BlobStore since the canonical object may already be gone. A pending row is left
-     * to its commit; a pin that found its bytes asks for $pending.
-     */
+    private function reserve(Blob $blob): void
+    {
+        if (in_array($blob->status, [BlobStatus::Deleted, BlobStatus::Deleting], true)) {
+            $blob->forceFill([
+                'status' => BlobStatus::Pending,
+                'committed_at' => null,
+                'delete_after_at' => null,
+                'first_seen_at' => now(),
+                'storage_version' => null,
+                'etag' => null,
+                'integrity_checked_at' => null,
+            ])->save();
+        } elseif ($blob->status === BlobStatus::Pending && $blob->first_seen_at?->lt(now()->subHours($this->mediaConfig->orphanGraceHours())) === true) {
+            // Restart orphan grace for a retry of an interrupted promotion.
+            $blob->forceFill(['first_seen_at' => now()])->save();
+        } else {
+            $this->resurrect($blob);
+        }
+    }
+
     public function resurrect(Blob $blob, bool $pending = false): void
     {
         if ($blob->status === BlobStatus::Committed || ($blob->status === BlobStatus::Pending && !$pending)) {
