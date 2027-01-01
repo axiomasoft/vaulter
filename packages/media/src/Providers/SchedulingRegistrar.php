@@ -15,18 +15,23 @@ use Vaulter\Providers\SchedulingRegistrar as CoreSchedulingRegistrar;
 #[Internal]
 final class SchedulingRegistrar implements ModuleSchedule
 {
-    public const array KEYS = ['blobs_gc', 'blobs_reconcile'];
+    public const array KEYS = ['blobs_gc', 'blobs_reconcile', 'blobs_orphans'];
 
     private const array COMMANDS = [
-        'blobs_gc' => 'vaulter:blobs:gc',
-        'blobs_reconcile' => 'vaulter:blobs:reconcile',
+        'blobs_gc' => ['vaulter:blobs:gc', ['--pending']],
+        'blobs_reconcile' => ['vaulter:blobs:reconcile', []],
+        'blobs_orphans' => ['vaulter:blobs:reconcile', ['--orphans']],
     ];
 
     public function define(Schedule $schedule, Repository $config): void
     {
         foreach (self::frequencies($config) as $key => $frequency) {
             if ($frequency !== null) {
-                CoreSchedulingRegistrar::task($schedule, self::COMMANDS[$key], $frequency, CoreSchedulingRegistrar::DEFAULT_EXPIRY, $key === 'blobs_gc' ? ['--pending'] : []);
+                [$command, $arguments] = self::COMMANDS[$key];
+                $event = CoreSchedulingRegistrar::task($schedule, $command, $frequency, CoreSchedulingRegistrar::DEFAULT_EXPIRY, $arguments);
+                if ($key === 'blobs_orphans') {
+                    $event->name('vaulter:blobs:reconcile --orphans');
+                }
             }
         }
     }

@@ -34,27 +34,11 @@ use Vaulter\Support\Identity;
  *    sweepOrphans() walking the DISK side.
  *
  * reconcile() never deletes — it rewrites the ref_count cache and reports.
- * sweepOrphans() is report-only by default; with $prune it physically deletes true
- * orphans under the SAME per-(scope,sha256) lock + grace discipline the GC uses, so
- * a concurrent commit can never have its in-flight bytes swept out from under it.
- *
- * Two capability gates make the destructive path safe and BC-clean:
- *  - LISTING. The disk-walk needs the CAS driver to enumerate the disk. That seam
- *    lives on the optional {@see ListableContentStore} capability (NOT the base
- *    ContentStore contract — adding to it would break every external driver). When
- *    the active store is not listable, sweepOrphans() refuses cleanly (reports
- *    listingSupported=false) instead of failing; this also surfaces the S3 /
- *    non-FilesystemAdapter "cannot enumerate" case rather than silently skipping.
- *  - PRUNE SERIALISATION. The prune re-reads under the lock then deletes BYTES with
- *    NO row write, so it is ordered against a concurrent commit ONLY on drivers
- *    whose lock serialises a write-less section (PG advisory xact lock; MySQL FOR
- *    UPDATE). On SQLite that ordering never engages (acquire() is a no-op, FOR
- *    UPDATE is ignored) so a concurrent commit could INSERT the owning row between
- *    the recheck and the delete and we would delete LIVE bytes — therefore prune is
- *    REFUSED on SQLite (pruneSupported=false): detection still runs, deletion does
- *    not. Report-only works on EVERY driver. (The GC is immune: it writes a real
- *    markDeleting() that forces SQLite's write lock; the prune deliberately writes
- *    nothing, so it cannot lean on that.)
+ * sweepOrphans() requires a listable store and defaults to reporting only.
+ * Pruning a canonical orphan requires the same per-(scope,sha256) lock as GC.
+ * Unlike GC, this transaction has no row write to force a SQLite write lock.
+ * Only PostgreSQL and MySQL serialize the ownership recheck against a commit.
+ * Temporary siblings have single-use names and need only the grace check.
  */
 #[Internal]
 final readonly class BlobReconciler
@@ -62,7 +46,7 @@ final readonly class BlobReconciler
     private const int BATCH_SIZE = 1000;
 
     /** Both historical two-shard keys and lossless single-shard keys. */
-    private const string KEY_PATTERN = '#^(?<scope>global|[ts](?:\d+|null|[0-9A-HJKMNP-TV-Z]{26})|g|[tdo]-~?[A-Za-z0-9_-]{1,128})/[0-9a-f]{2}/(?:[0-9a-f]{2}/)?(?<sha256>[0-9a-f]{64})$#';
+    private const string KEY_PATTERN = '#^(?<canonical>(?<scope>global|[ts](?:\d+|null|[0-9A-HJKMNP-TV-Z]{26})|g|[tdo]-~?[A-Za-z0-9_-]{1,128})/[0-9a-f]{2}/(?:[0-9a-f]{2}/)?(?<sha256>[0-9a-f]{64}))(?<temporary>\.(?:tmp|swap)-[0-9a-f]{16})?\z#';
 
     public function __construct(
         private ContentStore $content,
@@ -201,37 +185,12 @@ final readonly class BlobReconciler
     }
 
     /**
-     * Walk the DISK for orphan objects — bytes that match the committed CAS key
-     * layout but have NO blob row — and, when $prune AND the driver serialises the
-     * write-less prune section, physically delete the true orphans.
-     * Report-only by default (a safe dry run on EVERY driver).
+     * Report expired canonical orphans and single-use promotion/replace siblings.
+     * A non-listable store cannot be swept. Unknown ages always fail the grace check.
      *
-     * CAPABILITY GATES:
-     *  - If the active store cannot enumerate the disk (not a {@see ListableContentStore},
-     *    e.g. a streaming-only or non-FilesystemAdapter driver) the walk is REFUSED:
-     *    returns listingSupported=false, scanned 0, no deletion — the command reports
-     *    "listing unsupported", not a fatal error.
-     *  - If $prune is requested but the driver does NOT serialise a write-less
-     *    critical section (SQLite — see {@see BlobLock::serializesCriticalSection()}),
-     *    pruning is REFUSED: detection still runs and orphans are reported, but
-     *    pruneSupported=false and nothing is deleted (deleting under SQLite would
-     *    race a concurrent commit and could destroy live bytes). Run report-only, or
-     *    prune on the production PostgreSQL/MySQL.
-     *
-     * SAFETY (this deletes bytes when it does prune):
-     *  1. A path is a candidate ONLY if it EXACTLY matches the committed key layout
-     *     (KEY_PATTERN) AND keyFor(scope, sha256) re-derives the SAME path — so the
-     *     shard bytes are the real shard of that sha256. Staging/tmp, resumable
-     *     parts and foreign files never match and are skipped untouched.
-     *  2. A matching path with ANY blob row (looked up DISK-AGNOSTICALLY, since
-     *     storage_key is globally unique) is owned, not an orphan.
-     *  3. A row-less object is a deletable orphan only once it is OLDER than the
-     *     orphan grace — a just-promoted object may be a commit whose row is not yet
-     *     durable; a fresher one is skipped.
-     *  4. Pruning happens under the per-(scope,sha256) lock inside a transaction,
-     *     RE-checking both the row-absence (under the MySQL row lock) and the grace
-     *     AFTER taking the lock (a concurrent commit may have just created the row /
-     *     re-touched the bytes), then deletes idempotently.
+     * With $prune, temporary siblings can be deleted on every driver because their
+     * random names are never reused. pruneSupported describes canonical deletion,
+     * which requires a serializing lock and a second ownership and grace check.
      *
      * @return array{scanned: int, orphans: list<string>, pruned: int, skipped: int, listingSupported: bool, pruneSupported: bool}
      */
@@ -248,11 +207,8 @@ final readonly class BlobReconciler
         $disk ??= $this->mediaConfig->disk();
         $grace = $this->mediaConfig->orphanGraceHours($graceHours);
 
-        // The prune deletes bytes with NO row write, so it is only safe on a driver
-        // whose lock serialises a write-less section. On SQLite we still DETECT and
-        // REPORT, but never delete.
         $pruneSupported = $this->lock->serializesCriticalSection();
-        $doPrune = $prune && $pruneSupported;
+        $pruneCanonical = $prune && $pruneSupported;
 
         $scanned = 0;
         $orphans = [];
@@ -264,7 +220,7 @@ final readonly class BlobReconciler
 
             $parsed = $this->parseManagedKey($path);
 
-            // Not a committed CAS object (staging/tmp, resumable part, foreign file,
+            // Outside the managed layout (staging, resumable part, foreign file,
             // or a mis-sharded path that does not round-trip) — never touch it.
             if ($parsed === null) {
                 $skipped++;
@@ -274,7 +230,7 @@ final readonly class BlobReconciler
 
             // An object owned by a blob row (any status, ANY disk — storage_key is
             // globally unique) is not an orphan.
-            if ($this->blobs->findByStorageKey(storageKey: $path) !== null) {
+            if (!$parsed['temporary'] && $this->blobs->findByStorageKey(storageKey: $path) !== null) {
                 $skipped++;
 
                 continue;
@@ -290,7 +246,16 @@ final readonly class BlobReconciler
 
             $orphans[] = $path;
 
-            if (!$doPrune) {
+            if ($parsed['temporary']) {
+                if ($prune) {
+                    $content->delete($path, $disk);
+                    $pruned++;
+                }
+
+                continue;
+            }
+
+            if (!$pruneCanonical) {
                 continue;
             }
 
@@ -386,14 +351,9 @@ final readonly class BlobReconciler
     }
 
     /**
-     * Classify a disk path as a committed CAS object and extract its (scope, sha256),
-     * or null when it is not one. The match is exact AND verified by round-tripping
-     * keyFor(scope, sha256) === $path, so the shard bytes in the path are guaranteed
-     * to be the real shard of that sha256 (a mis-sharded or scope-spoofed path is
-     * rejected). This is the primary guard that the sweep only ever touches genuine
-     * canonical objects.
+     * Verify the canonical base of both committed keys and single-use siblings.
      *
-     * @return array{scope: string, sha256: string}|null
+     * @return array{scope: string, sha256: string, temporary: bool}|null
      */
     private function parseManagedKey(string $path): ?array
     {
@@ -410,11 +370,11 @@ final readonly class BlobReconciler
 
         // Re-derive the canonical key from the parsed parts; the shard bytes must be
         // the real shard of this sha256 for the path to round-trip.
-        if ($this->content->keyFor(scope: $scope, sha256: $sha256) !== $path) {
+        if ($this->content->keyFor(scope: $scope, sha256: $sha256) !== $matches['canonical']) {
             return null;
         }
 
-        return ['scope' => $scope->key(), 'sha256' => $sha256];
+        return ['scope' => $scope->key(), 'sha256' => $sha256, 'temporary' => isset($matches['temporary'])];
     }
 
     /**

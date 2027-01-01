@@ -228,3 +228,34 @@ it('listing unsupported: a non-listable store gives listingSupported=false, scan
         ->and($report['pruned'])->toBe(0);
     Storage::disk('local')->assertExists($orphanKey); // nothing deleted
 });
+
+it('reports and prunes only expired single-use siblings and preserves the fresh canonical object', function (): void {
+    $key = CasTestHelpers::seedOrphan('fresh canonical', 't-1', 1);
+    $expired = [$key.'.swap-0123456789abcdef', $key.'.tmp-fedcba9876543210'];
+    $fresh = $key.'.tmp-0123456789abcdef';
+    $wrongHash = $key;
+    $wrongHash[-64] = $key[-64] === '0' ? '1' : '0';
+    $foreign = [
+        $wrongHash.'.tmp-0123456789abcdef',
+        $key.'.tmp-0123456789abcde',
+        $key.'.swap-0123456789abcdef0',
+        $key.'.tmp-0123456789abcdeF',
+        $key.'.other-0123456789abcdef',
+    ];
+    $disk = Storage::disk('local');
+    foreach ([...$expired, ...$foreign, $fresh] as $path) {
+        $disk->put($path, 'bytes');
+        CasTestHelpers::ageObject($path, $path === $fresh ? 24 : 48);
+    }
+
+    $reconciler = app(BlobReconciler::class);
+    $report = $reconciler->sweepOrphans('local', 24);
+    expect($report['orphans'])->toBe($expired)->and($report['pruned'])->toBe(0);
+    $disk->assertExists($expired);
+
+    $report = $reconciler->sweepOrphans('local', 24, true);
+    expect($report['orphans'])->toBe($expired)->and($report['pruned'])->toBe(2);
+    $disk->assertMissing($expired);
+    $disk->assertExists([$key, $fresh, ...$foreign]);
+    expect($reconciler->sweepOrphans('local', 24, true)['orphans'])->toBe([]);
+});

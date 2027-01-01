@@ -52,3 +52,20 @@ it('rejects an invalid frequency at boot', function (): void {
 
     (new BindingsRegistrar)->boot(app());
 })->throws(InvalidConfiguration::class);
+
+it('opts into a separate report-only orphan walk', function (): void {
+    $tasks = bootMediaSchedule(['vaulter-media.schedule.blobs_orphans' => 'dailyAt:05:15']);
+    $walk = $tasks['vaulter:blobs:reconcile --orphans'];
+
+    expect($walk->command)->toContain('vaulter:blobs:reconcile', '--orphans')->not->toContain('--prune')
+        ->and($walk->expression)->toBe('15 5 * * *')
+        ->and($walk->withoutOverlapping)->toBeTrue()
+        ->and($walk->onOneServer)->toBeTrue()
+        ->and($tasks['vaulter:blobs:reconcile']->command)->not->toContain('--orphans');
+});
+
+it('rejects an invalid orphan schedule at boot', function (): void {
+    config(['vaulter-media.schedule.blobs_orphans' => 'whenever']);
+
+    (new BindingsRegistrar)->boot(app());
+})->throws(InvalidConfiguration::class);

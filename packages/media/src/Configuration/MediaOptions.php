@@ -288,7 +288,8 @@ final readonly class MediaOptions implements OptionsFactory
 
             return ['dailyAt:04:00', 'weeklyOn:0,04:30'];
         }
-        $validator->rejectUnknownKeys($raw, ['blobs_gc', 'blobs_reconcile'], $path);
+        $validator->rejectUnknownKeys($raw, ['blobs_gc', 'blobs_reconcile', 'blobs_orphans'], $path);
+        self::validateFrequency($validator, $path.'.blobs_orphans', $raw['blobs_orphans'] ?? null);
 
         $gcRaw = array_key_exists('blobs_gc', $raw) ? $raw['blobs_gc'] : 'dailyAt:04:00';
         $reconcileRaw = array_key_exists('blobs_reconcile', $raw) ? $raw['blobs_reconcile'] : 'weeklyOn:0,04:30';

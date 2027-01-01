@@ -207,6 +207,11 @@ existing ones to avoid double runs). A host still has to run `schedule:run` ever
 | `vaulter-drive.schedule.drives_recount` | `vaulter:drives:recount --dry-run` | `null` (off) |
 | `vaulter-media.schedule.blobs_gc` | `vaulter:blobs:gc` | `dailyAt:04:00` |
 | `vaulter-media.schedule.blobs_reconcile` | `vaulter:blobs:reconcile` | `weeklyOn:0,04:30` |
+| `vaulter-media.schedule.blobs_orphans` | `vaulter:blobs:reconcile --orphans` | `null` (off) |
+
+The orphan walk reports objects older than the orphan grace period. Run
+`vaulter:blobs:reconcile --orphans --prune` to remove expired `.tmp-` and `.swap-`
+siblings. PostgreSQL and MySQL also support pruning canonical orphans.
 
 A value is `null` (task off), a frequency name without arguments (`everyMinute`,
 `everyFiveMinutes`, `hourly`, `daily`, `weekly`, …), `dailyAt:HH:MM`, `hourlyAt:M`,
