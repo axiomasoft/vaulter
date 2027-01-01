@@ -96,7 +96,7 @@ final class AzGuardModule implements ExtensionPlugin, WithCapabilities, WithConf
     {
         return [
             AzGuardGuard::class => ['config' => 'vaulter-azguard.guard'],
-            SubjectEnumerator::class => ['config' => 'vaulter-drive.access.subject_enumerator', 'default' => NullSubjectEnumerator::class],
+            SubjectEnumerator::class => ['config' => AzGuardOptions::SUBJECT_ENUMERATOR, 'default' => NullSubjectEnumerator::class],
         ];
     }
 }
