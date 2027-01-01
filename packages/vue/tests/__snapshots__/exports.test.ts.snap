@@ -56,6 +56,5 @@ exports[`public exports > matches the export snapshot 1`] = `
   "useVaulterI18n",
   "useViewerRegistry",
   "vaulterHostContextKey",
-  "vaulterHostKey",
 ]
 `;

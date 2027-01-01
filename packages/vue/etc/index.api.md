@@ -6300,11 +6300,6 @@ export interface VaulterHostContext {
 // @public (undocumented)
 export const vaulterHostContextKey: InjectionKey<VaulterHostContext>;
 
-// Warning: (ae-forgotten-export) The symbol "HostAdapter" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const vaulterHostKey: InjectionKey<HostAdapter>;
-
 // @public (undocumented)
 export interface VaulterI18n {
     // (undocumented)
@@ -6351,7 +6346,6 @@ export interface VaulterPluginOptions extends VaulterClientOptions {
     abilities?: string[];
     client?: VaulterClient;
     collaboration?: CollaborationAdapter;
-    host?: HostAdapter;
     i18n?: VaulterI18nOptions;
     instanceId?: string;
     theme?: string;

@@ -21,7 +21,6 @@ export {
   provideViewerRegistry,
   useVaulterHostContext,
   vaulterHostContextKey,
-  vaulterHostKey,
 } from './plugin'
 export type { VaulterHostContext, VaulterPluginOptions } from './plugin'
 export { createVaulterI18n, useVaulterI18n } from './i18n'

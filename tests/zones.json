@@ -314,8 +314,7 @@
         "vue": {
             "suite": "vue",
             "src": [
-                "packages/vue",
-                "packages/host/src"
+                "packages/vue"
             ],
             "tests": [],
             "uses": []
