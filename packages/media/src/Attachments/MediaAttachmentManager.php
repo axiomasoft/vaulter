@@ -147,7 +147,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 customProperties: $customProperties,
             );
 
-            $this->blobPins->pin($prepared['blob']->id, self::PIN_OWNER_TYPE, self::pinReferenceKey($row->id));
+            $this->pinAttachment($prepared['blob']->id, $row->id);
 
             return $row;
         });
@@ -215,7 +215,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 customProperties: $customProperties,
             );
 
-            $this->blobPins->pin($meta['blob']->id, self::PIN_OWNER_TYPE, self::pinReferenceKey($row->id));
+            $this->pinAttachment($meta['blob']->id, $row->id);
 
             return $row;
         });
@@ -236,7 +236,11 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             disk: $disk ?? $this->mediaOptions->disk(),
         );
 
-        return $prepared['blob'];
+        return $this->database->transaction(function () use ($prepared): BlobSnapshot {
+            $this->assertBlobAvailable($prepared['blob']->id);
+
+            return $prepared['blob'];
+        });
     }
 
     public function collectionDefinition(Model $owner, string $collection): ?MediaCollectionDefinition
@@ -473,7 +477,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                         customProperties: $item->customProperties ?? [],
                     );
 
-                    $this->blobPins->pin($meta['blob']->id, self::PIN_OWNER_TYPE, self::pinReferenceKey($row->id));
+                    $this->pinAttachment($meta['blob']->id, $row->id);
                     $newlyCreated[] = $row;
 
                     continue;
@@ -502,7 +506,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                         customProperties: $item->customProperties ?? [],
                     );
 
-                    $this->blobPins->pin($prepared['blob']->id, self::PIN_OWNER_TYPE, self::pinReferenceKey($row->id));
+                    $this->pinAttachment($prepared['blob']->id, $row->id);
                     $newlyCreated[] = $row;
                 }
             }
@@ -654,7 +658,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             enforceTenant: $this->shouldEnforceTenant(),
         );
 
-        if ($attachment === null) {
+        if ($attachment === null || $attachment->blob?->isQuarantined() === true) {
             return new ResponsiveImageSet(src: null, urlsByWidth: []);
         }
 
@@ -668,7 +672,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 continue;
             }
             $width = $row->width ?? (int) substr($row->conversion, strlen($prefix));
-            if ($width < 1 || !$row->blob instanceof Blob) {
+            if ($width < 1 || !$row->blob instanceof Blob || $row->blob->isQuarantined()) {
                 continue;
             }
             $resolved = $this->urlResolver->url(new MediaUrlContext(
@@ -749,7 +753,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         /** @var array<string, array{attachment: MediaAttachment, count: int}> $grouped */
         $grouped = [];
         foreach ($rows as $row) {
-            if (!$row->blob instanceof Blob || !$row->blob->isIntact() || $row->blob->status !== BlobStatus::Committed) {
+            if (!$row->blob instanceof Blob || $row->blob->isQuarantined() || !$row->blob->isIntact() || $row->blob->status !== BlobStatus::Committed) {
                 continue;
             }
             $blobKey = Identity::stringify($row->blob_id);
@@ -779,13 +783,13 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $tenantId = $this->currentTenantId();
         $enforce = $this->shouldEnforceTenant();
         $latest = $this->attachments->latestForBlob($blobId, $tenantId, $enforce);
-        if ($latest !== null && $latest->blob instanceof Blob && $latest->blob->isIntact()) {
+        if ($latest !== null && $latest->blob instanceof Blob && !$latest->blob->isQuarantined() && $latest->blob->isIntact()) {
             return $this->toAssetSnapshot($latest, 1);
         }
 
         $blobModel = $this->mediaOptions->blobModel();
         $blob = $blobModel::query()->whereKey($blobId)->first();
-        if (!$blob instanceof Blob || !$blob->isIntact() || $blob->status !== BlobStatus::Committed) {
+        if (!$blob instanceof Blob || $blob->isQuarantined() || !$blob->isIntact() || $blob->status !== BlobStatus::Committed) {
             return null;
         }
         if ($enforce && !$this->blobMatchesTenant($blob, $tenantId)) {
@@ -856,6 +860,9 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             $this->scanStagedIfEnabled($staged->path(), $staged->sha256(), $staged->sizeBytes(), $inspected['mime'], $tenantId, $scope);
 
             $committed = $this->blobStore->commitStaged($staged, $scope, $disk);
+            if ($committed->quarantined) {
+                throw BlobUnavailableException::quarantined($committed->id);
+            }
 
             return [
                 'blob' => $committed,
@@ -907,6 +914,10 @@ final readonly class MediaAttachmentManager implements MediaLibrary
 
         if ($this->shouldEnforceTenant() && !$this->blobMatchesTenant($blob, $tenantId)) {
             throw AttachmentNotFoundException::forBlob($blobId);
+        }
+
+        if ($blob->isQuarantined()) {
+            throw BlobUnavailableException::quarantined($blob->id);
         }
 
         if (!$blob->isIntact() || !in_array($blob->status, [BlobStatus::Committed, BlobStatus::Tombstoned], true)) {
@@ -1111,6 +1122,21 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         return count($rows);
     }
 
+    private function pinAttachment(int|string $blobId, int|string $attachmentId): void
+    {
+        $this->blobPins->pin($blobId, self::PIN_OWNER_TYPE, self::pinReferenceKey($attachmentId));
+        $this->assertBlobAvailable($blobId);
+    }
+
+    private function assertBlobAvailable(int|string $blobId): void
+    {
+        $blobModel = $this->mediaOptions->blobModel();
+        $blob = $blobModel::query()->whereKey($blobId)->lockForUpdate()->firstOrFail();
+        if ($blob->isQuarantined()) {
+            throw BlobUnavailableException::quarantined($blobId);
+        }
+    }
+
     private function detachModelInTransaction(MediaAttachment $row): void
     {
         $this->conversionGenerator->deleteAllForAttachment($row);
@@ -1129,7 +1155,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
     {
         $focal = FocalPoint::fromNullable($attachment->focal_x, $attachment->focal_y);
         $url = null;
-        if ($attachment->blob instanceof Blob) {
+        if ($attachment->blob instanceof Blob && !$attachment->blob->isQuarantined()) {
             $url = $this->urlResolver->url(new MediaUrlContext(
                 blob: BlobSnapshot::fromModel($attachment->blob),
                 attachmentId: Identity::stringify($attachment->getKey()),
@@ -1200,6 +1226,10 @@ final readonly class MediaAttachmentManager implements MediaLibrary
 
     private function buildUrlContext(MediaAttachment $attachment, ?string $conversion): ?MediaUrlContext
     {
+        if ($attachment->blob?->isQuarantined() === true) {
+            return null;
+        }
+
         $focal = FocalPoint::fromNullable($attachment->focal_x, $attachment->focal_y);
 
         if ($conversion !== null && $conversion !== '') {
@@ -1207,6 +1237,10 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 static fn (MediaConversion $row): bool => $row->conversion === $conversion,
             );
             if ($matched instanceof MediaConversion && $matched->blob instanceof Blob) {
+                if ($matched->blob->isQuarantined()) {
+                    return null;
+                }
+
                 return new MediaUrlContext(
                     blob: BlobSnapshot::fromModel($matched->blob),
                     attachmentId: Identity::stringify($attachment->getKey()),

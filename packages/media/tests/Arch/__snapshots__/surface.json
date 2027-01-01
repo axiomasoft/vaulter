@@ -7805,6 +7805,25 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "property:quarantined": {
+                    "kind": "property",
+                    "name": "quarantined",
+                    "visibility": "public",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": true,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "bool",
+                    "default": null,
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "property:scopeKey": {
                     "kind": "property",
                     "name": "scopeKey",
@@ -10627,6 +10646,32 @@
                     "by_ref": false,
                     "params": [],
                     "return": "string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:quarantined": {
+                    "kind": "method",
+                    "name": "quarantined",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": true,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "blobId",
+                            "type": "int|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Media\\Exceptions\\Cas\\BlobUnavailableException",
                     "attributes": [],
                     "deprecated": false,
                     "doc_internal": false,

@@ -50,6 +50,10 @@ final readonly class MediaConversionGenerator
      */
     public function generate(MediaAttachment $attachment, Blob $sourceBlob, array $specs): array
     {
+        if ($sourceBlob->isQuarantined()) {
+            throw BlobUnavailableException::quarantined($sourceBlob->id);
+        }
+
         $expanded = $this->expandSpecs($specs);
         if ($expanded === []) {
             return [];
@@ -102,7 +106,7 @@ final readonly class MediaConversionGenerator
         $resolvedBlob = $blob ?? $conversion->blob;
         $url = null;
 
-        if ($resolvedBlob instanceof Blob) {
+        if ($resolvedBlob instanceof Blob && !$resolvedBlob->isQuarantined() && $attachment->blob?->isQuarantined() !== true) {
             $url = $this->urlResolver->url(new MediaUrlContext(
                 blob: BlobSnapshot::fromModel($resolvedBlob),
                 attachmentId: Identity::stringify($attachment->id),
@@ -148,18 +152,23 @@ final readonly class MediaConversionGenerator
         // 1. Already up to date on this attachment.
         $existing = $this->conversions->findForAttachment($attachment->id, $spec->name());
         if ($existing !== null && $existing->spec_hash === $specHash && $existing->blob instanceof Blob
-            && $existing->blob->isIntact() && $existing->blob->status === BlobStatus::Committed) {
-            return $this->snapshotConversion($existing, $attachment, $existing->blob);
+            && !$existing->blob->isQuarantined() && $existing->blob->isIntact() && $existing->blob->status === BlobStatus::Committed) {
+            return $this->database->transaction(function () use ($existing, $attachment): MediaConversionSnapshot {
+                $this->lockSource($attachment);
+
+                return $this->checkedSnapshot($existing, $attachment);
+            });
         }
 
         // 2. Zero-reencode CAS reuse: another attachment in the same scope already produced this exact spec_hash.
         $reusable = $this->conversions->findReusableBySpecHash($specHash);
         if ($reusable !== null && $reusable->blob instanceof Blob
+            && !$reusable->blob->isQuarantined()
             && $reusable->blob->isIntact()
             && $reusable->blob->scope_key === $sourceBlob->scope_key
             && $reusable->blob->status === BlobStatus::Committed) {
             try {
-                $row = $this->persistConversionRow(
+                return $this->persistConversionRow(
                     attachment: $attachment,
                     conversionName: $spec->name(),
                     blobId: $reusable->blob->id,
@@ -169,9 +178,11 @@ final readonly class MediaConversionGenerator
                     width: $reusable->width,
                     height: $reusable->height,
                 );
+            } catch (BlobUnavailableException $exception) {
+                if ($exception->problemCode() === 'content_unavailable') {
+                    throw $exception;
+                }
 
-                return $this->snapshotConversion($row, $attachment, $reusable->blob);
-            } catch (BlobUnavailableException) {
                 // Fall through and regenerate if a concurrent sweep removed the candidate.
             }
         }
@@ -196,6 +207,9 @@ final readonly class MediaConversionGenerator
         try {
             $scope = $this->scopeFromBlob($sourceBlob);
             $committed = $this->blobStore->commit($output->stream, $scope, $sourceBlob->disk);
+            if ($committed->quarantined) {
+                return null;
+            }
             $mime = $output->mimeType;
             $width = $output->width;
             $height = $output->height;
@@ -203,7 +217,7 @@ final readonly class MediaConversionGenerator
             $output->close();
         }
 
-        $row = $this->persistConversionRow(
+        return $this->persistConversionRow(
             attachment: $attachment,
             conversionName: $spec->name(),
             blobId: $committed->id,
@@ -213,10 +227,24 @@ final readonly class MediaConversionGenerator
             width: $width,
             height: $height,
         );
+    }
 
-        $row->load('blob');
+    private function lockSource(MediaAttachment $attachment): void
+    {
+        $source = $attachment->blob()->lockForUpdate()->firstOrFail();
+        if ($source->isQuarantined()) {
+            throw BlobUnavailableException::quarantined($source->id);
+        }
+    }
 
-        return $this->snapshotConversion($row, $attachment, $row->blob);
+    private function checkedSnapshot(MediaConversion $conversion, MediaAttachment $attachment): MediaConversionSnapshot
+    {
+        $output = $conversion->blob()->lockForUpdate()->firstOrFail();
+        if ($output->isQuarantined()) {
+            throw BlobUnavailableException::quarantined($output->id);
+        }
+
+        return $this->snapshotConversion($conversion, $attachment, $output);
     }
 
     private function persistConversionRow(
@@ -228,7 +256,7 @@ final readonly class MediaConversionGenerator
         int $sizeBytes,
         ?int $width,
         ?int $height,
-    ): MediaConversion {
+    ): MediaConversionSnapshot {
         return $this->database->transaction(function () use (
             $attachment,
             $conversionName,
@@ -238,7 +266,8 @@ final readonly class MediaConversionGenerator
             $sizeBytes,
             $width,
             $height,
-        ): MediaConversion {
+        ): MediaConversionSnapshot {
+            $this->lockSource($attachment);
             $existing = $this->conversions->findForAttachment($attachment->id, $conversionName);
             if ($existing !== null) {
                 $this->unpinAndDelete($existing);
@@ -257,7 +286,7 @@ final readonly class MediaConversionGenerator
 
             $this->blobPins->pin($blobId, self::PIN_OWNER_TYPE, self::pinReferenceKey($created->id));
 
-            return $created;
+            return $this->checkedSnapshot($created, $attachment);
         });
     }
 
