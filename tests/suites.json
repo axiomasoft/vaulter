@@ -2221,6 +2221,7 @@
             "tests/Repo/Arch/IdentitiesTest.php",
             "tests/Repo/Arch/InventoryHarnessTest.php",
             "tests/Repo/Arch/KernelBudgetTest.php",
+            "tests/Repo/Arch/MigrationPrefixesTest.php",
             "tests/Repo/Arch/MoveTypesTest.php",
             "tests/Repo/Arch/MutationContractCoverageTest.php",
             "tests/Repo/Arch/OperationsBoundaryTest.php",
