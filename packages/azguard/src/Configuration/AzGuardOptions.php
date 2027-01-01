@@ -4,31 +4,65 @@ declare(strict_types=1);
 
 namespace Vaulter\AzGuard\Configuration;
 
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Arr;
 use Override;
 use Packman\Attributes\Api;
+use Packman\Attributes\Internal;
 use Packman\Config\Contracts\OptionsFactory;
 use Packman\Config\Exceptions\InvalidConfiguration;
 use Packman\Config\Laravel\ConfigurationValidator;
 use Vaulter\AzGuard\Contracts\AzGuardGuard;
 use Vaulter\AzGuard\Contracts\SubjectEnumerator;
+use Vaulter\Exceptions\Configuration\InvalidConfigurationException;
 
 #[Api]
 final readonly class AzGuardOptions implements OptionsFactory
 {
-    /** @param array<array-key, mixed> $values */
-    private function __construct(private array $values) {}
+    #[Internal]
+    public const string SUBJECT_ENUMERATOR = 'vaulter-drive.access.subject_enumerator';
+
+    /**
+     * @param array<array-key, mixed>              $values
+     * @param class-string<SubjectEnumerator>|null $enumerator
+     */
+    private function __construct(private array $values, private ?string $enumerator) {}
+
+    #[Internal]
+    public static function fromRepository(Repository $repository): self
+    {
+        $raw = $repository->get('vaulter-azguard', []);
+
+        return self::compile(is_array($raw) ? $raw : ['__invalid_root' => $raw], 'vaulter-azguard', $repository->get(self::SUBJECT_ENUMERATOR));
+    }
 
     /** @param array<array-key, mixed> $config */
     #[Override]
     public static function fromArray(array $config, string $path = 'vaulter-azguard'): self
     {
+        return self::compile($config, $path, null);
+    }
+
+    /** @param array<array-key, mixed> $config */
+    private static function compile(array $config, string $path, mixed $enumerator): self
+    {
         $validator = new ConfigurationValidator;
         $validator->rejectUnknownKeys($config, ['panel_id', 'guard', 'permissions', 'create_permission', 'subject_enumerator'], $path);
         $validator->failIfAny();
-        $options = new self($config);
+        $key = self::SUBJECT_ENUMERATOR;
+        if ($enumerator === null || $enumerator === '') {
+            $key = $path.'.subject_enumerator';
+            $enumerator = $config['subject_enumerator'] ?? null;
+        }
+        if ($enumerator === '') {
+            $enumerator = null;
+        }
+        if ($enumerator !== null && (!is_string($enumerator) || !is_subclass_of($enumerator, SubjectEnumerator::class))) {
+            throw new InvalidConfigurationException('[Vaulter] '.$key.' must implement '.SubjectEnumerator::class);
+        }
+
+        $options = new self($config, $enumerator);
         $options->guard();
-        $options->subjectEnumerator();
 
         return $options;
     }
@@ -64,16 +98,7 @@ final readonly class AzGuardOptions implements OptionsFactory
     /** @return class-string<SubjectEnumerator>|null */
     public function subjectEnumerator(): ?string
     {
-        $value = $this->value('vaulter-azguard.subject_enumerator');
-        if ($value === null || $value === '') {
-            return null;
-        }
-        if (!is_string($value) || !is_a($value, SubjectEnumerator::class, true)) {
-            throw InvalidConfiguration::forMessage('[Vaulter] vaulter-azguard.subject_enumerator must implement '.SubjectEnumerator::class);
-        }
-
-        /** @var class-string<SubjectEnumerator> $value */
-        return $value;
+        return $this->enumerator;
     }
 
     /** @return array<string, string> */

@@ -34,8 +34,8 @@ it('reports a configured guard that cannot be built as an error in both modes', 
     }
 });
 
-it('notes whether the azguard driver is the selected one', function (): void {
-    config(['vaulter-drive.access.permission_driver' => 'database']);
+it('notes whether the azguard driver is the selected one', function (string $driver, bool $selected): void {
+    config(['vaulter-drive.access.permission_driver' => $driver]);
 
-    expect(azguardFindings()[0]->evidence['driver_selected'])->toBeFalse();
-});
+    expect(azguardFindings()[0]->evidence['driver_selected'])->toBe($selected);
+})->with([['azguard', true], ['azguard_enumerating', true], ['database', false]]);
