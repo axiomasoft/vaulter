@@ -501,6 +501,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/webhooks/database/migrations/0001_01_01_000406_add_long_url_support_to_v_webhook_endpoints_table.php",
+            "note": null,
+            "owner": "webhooks",
+            "package": "webhooks",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/webhooks/routes/webhooks.php",
             "note": null,
             "owner": "webhooks",
@@ -19478,6 +19487,20 @@
             "rule": "other-packages:prefix:Vaulter\\Webhooks\\",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Webhooks\\VaulterWebhooksServiceProvider"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/webhooks/src/WebhookEndpointUrl.php",
+            "fqcn": "Vaulter\\Webhooks\\WebhookEndpointUrl",
+            "kind": "final-class",
+            "note": null,
+            "owner": "webhooks",
+            "package": "webhooks",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Webhooks\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Webhooks\\WebhookEndpointUrl"
         },
         {
             "action": "keep",

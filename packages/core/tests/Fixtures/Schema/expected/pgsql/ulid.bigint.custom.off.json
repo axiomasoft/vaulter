@@ -7574,7 +7574,7 @@
                 },
                 {
                     "name": "url",
-                    "type": "character varying(255)",
+                    "type": "character varying(2048)",
                     "not_null": true,
                     "default": null,
                     "identity": "",

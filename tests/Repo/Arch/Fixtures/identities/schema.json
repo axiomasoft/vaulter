@@ -21174,13 +21174,13 @@
                     "collation": "utf8mb4_unicode_ci",
                     "default": null,
                     "nullable": false,
-                    "type": "varchar(255)"
+                    "type": "varchar(2048)"
                 },
                 "pgsql": {
                     "collation": "default",
                     "default": null,
                     "nullable": false,
-                    "type": "character varying(255)"
+                    "type": "character varying(2048)"
                 },
                 "sqlite": {
                     "default": null,
@@ -36299,6 +36299,17 @@
             },
             "tables": [
                 "v_webhook_deliveries"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000406_add_long_url_support_to_v_webhook_endpoints_table.php",
+            "owner": "webhooks",
+            "source": {
+                "file": "packages/webhooks/database/migrations/0001_01_01_000406_add_long_url_support_to_v_webhook_endpoints_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_webhook_endpoints"
             ]
         },
         {

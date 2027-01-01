@@ -47,6 +47,7 @@ it('shows the schema migrations the database has not run', function (): void {
             '0001_01_01_000403_add_endpoint_feed_index_to_v_webhook_deliveries_table',
             '0001_01_01_000404_add_endpoint_foreign_key_index_to_v_webhook_deliveries_table',
             '0001_01_01_000405_add_dispatch_count_to_v_webhook_deliveries_table',
+            '0001_01_01_000406_add_long_url_support_to_v_webhook_endpoints_table',
         ]);
 });
 

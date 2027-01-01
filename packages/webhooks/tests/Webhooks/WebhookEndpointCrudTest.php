@@ -9,6 +9,9 @@ use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Testing\Fixtures\TestUser;
 use Vaulter\Testing\Tenancy\MutableTenantResolver;
+use Vaulter\Webhooks\Data\RegisterWebhookEndpointInput;
+use Vaulter\Webhooks\Data\UpdateWebhookEndpointInput;
+use Vaulter\Webhooks\Exceptions\BlockedOutboundUrlException;
 use Vaulter\Webhooks\Models\WebhookEndpoint;
 use Vaulter\Webhooks\Repositories\WebhookEndpointReadRepository;
 use Vaulter\Webhooks\Testing\WebhookTestHelpers;
@@ -55,6 +58,22 @@ it('registers an endpoint and returns the secret exactly once', function (): voi
     expect($list->json('data.0'))->not->toHaveKey('secret')
         ->and(array_keys($list->json('data.0')))->toBe(['id', 'url', 'drive_id', 'events', 'status', 'disabled_at', 'version', 'etag', 'created_at'])
         ->and($list->json('meta'))->toBe(['next_cursor' => null, 'per_page' => 50]);
+});
+
+it('accepts long URLs in PHP inputs by character count', function (int $length): void {
+    $url = str_pad('https://hooks.test/', $length - 1, 'a').'é';
+
+    expect((new RegisterWebhookEndpointInput($url, ['folder.created']))->url)->toBe($url)
+        ->and((new UpdateWebhookEndpointInput(url: $url))->url)->toBe($url);
+})->with([256, 2048]);
+
+it('rejects a 2049-character URL in both PHP inputs before persistence', function (): void {
+    $url = str_pad('https://hooks.test/', 2049, 'a');
+
+    expect(fn () => new RegisterWebhookEndpointInput($url, ['folder.created']))
+        ->toThrow(BlockedOutboundUrlException::class, '2048 characters')
+        ->and(fn () => new UpdateWebhookEndpointInput(url: $url))
+        ->toThrow(BlockedOutboundUrlException::class, '2048 characters');
 });
 
 it('rejects a registration with an unknown event name', function (): void {

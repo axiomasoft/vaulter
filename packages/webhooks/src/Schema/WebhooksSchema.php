@@ -12,6 +12,7 @@ use Vaulter\Contracts\IdStrategy;
 use Vaulter\Schema\ModuleSchema;
 use Vaulter\Schema\SchemaHelpers;
 use Vaulter\Schema\ValueObjects\KeyColumnExpectation;
+use Vaulter\Webhooks\WebhookEndpointUrl;
 
 /** The tables the webhooks module owns: subscriber endpoints and delivery attempts. */
 #[Internal]
@@ -68,7 +69,7 @@ final class WebhooksSchema implements ModuleSchema
     {
         $ids->key(table: $table);
 
-        $table->string('url');
+        $table->string('url', WebhookEndpointUrl::MAX_LENGTH);
         $table->json('events');
         // text, not string: the signing_secret is encrypted at rest and
         // the ciphertext is longer than the 64-char plaintext.
@@ -145,6 +146,28 @@ final class WebhooksSchema implements ModuleSchema
             ->references('id')
             ->on($this->helpers->table('webhook_endpoints'))
             ->cascadeOnDelete();
+    }
+
+    public function widenEndpointUrl(): void
+    {
+        // SQLite already stores unbounded varchar. Rebuilding the parent table would risk its deliveries.
+        if ($this->helpers->dbConnection()->getDriverName() === 'sqlite') {
+            return;
+        }
+
+        $schema = $this->helpers->schemaConnection();
+        $table = $this->helpers->table('webhook_endpoints');
+        $type = array_column($schema->getColumns($table), 'type', 'name')['url'] ?? '';
+
+        // Only widen a bounded varchar. Missing, unbounded and already wider columns need no DDL.
+        if (preg_match('/^(?:varchar|character varying)\((\d+)\)$/i', $type, $matches) !== 1
+            || (int) $matches[1] >= WebhookEndpointUrl::MAX_LENGTH) {
+            return;
+        }
+
+        $schema->table($table, static function (Blueprint $blueprint): void {
+            $blueprint->string('url', WebhookEndpointUrl::MAX_LENGTH)->change();
+        });
     }
 
     public function addDeliveriesDispatchCount(): void

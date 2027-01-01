@@ -1409,7 +1409,8 @@
           "files": [
             "packages/webhooks/tests/Concurrency/EndpointVersionRaceTest.php",
             "packages/webhooks/tests/Concurrency/WebhookAutoDisableRaceTest.php",
-            "packages/webhooks/tests/Events/WebhookAutoDisableCommitTest.php"
+            "packages/webhooks/tests/Events/WebhookAutoDisableCommitTest.php",
+            "packages/webhooks/tests/Migrations/EndpointUrlMigrationTest.php"
           ]
         },
         {

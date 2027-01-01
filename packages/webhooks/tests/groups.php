@@ -11,6 +11,7 @@ return [
         'Concurrency',
         'Events/WebhookAutoDisableCommitTest.php',
         'Feature/PruneWebhooksTest.php',
+        'Migrations/EndpointUrlMigrationTest.php',
         'Outbox/WebhookFanoutConsumerTest.php',
         'Schema/DeliveryForeignKeyMigrationTest.php',
         'Schema/WebhooksKeyColumnsTest.php',

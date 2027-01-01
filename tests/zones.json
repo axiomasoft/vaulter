@@ -792,6 +792,7 @@
         "packages/webhooks/tests/Concurrency",
         "packages/webhooks/tests/Events/WebhookAutoDisableCommitTest.php",
         "packages/webhooks/tests/Feature/PruneWebhooksTest.php",
+        "packages/webhooks/tests/Migrations/EndpointUrlMigrationTest.php",
         "packages/webhooks/tests/Outbox/WebhookFanoutConsumerTest.php",
         "packages/webhooks/tests/Schema/DeliveryForeignKeyMigrationTest.php",
         "packages/webhooks/tests/Schema/WebhooksKeyColumnsTest.php",

@@ -12,6 +12,7 @@ use Vaulter\Http\Requests\VaulterFormRequest;
 use Vaulter\Webhooks\Contracts\OutboundUrlGuard;
 use Vaulter\Webhooks\Data\RegisterWebhookEndpointInput;
 use Vaulter\Webhooks\Exceptions\BlockedOutboundUrlException;
+use Vaulter\Webhooks\WebhookEndpointUrl;
 
 /**
  * Validates a register-webhook-endpoint request and
@@ -35,7 +36,7 @@ final class RegisterWebhookEndpointRequest extends VaulterFormRequest
     public function rules(EventCatalog $catalog): array
     {
         return [
-            'url' => ['required', 'url', 'max:2048'],
+            'url' => ['required', 'url', 'max:'.WebhookEndpointUrl::MAX_LENGTH],
             'events' => ['required', 'array', 'min:1'],
             'events.*' => ['string', Rule::in($catalog->externalValues())],
             'is_active' => ['nullable', 'boolean'],
