@@ -733,7 +733,6 @@
         "packages/drive/tests/Changes/ReaderSyncIdentityTest.php",
         "packages/drive/tests/Changes/SyncLifecycleTest.php",
         "packages/drive/tests/Concurrency",
-        "packages/drive/tests/Concurrency/IngestTransactionTest.php",
         "packages/drive/tests/Content/ScanEvidenceBoundaryTest.php",
         "packages/drive/tests/Drive/DrivePurgeTest.php",
         "packages/drive/tests/Drive/PurgeDriveLegalHoldForceRlsTest.php",

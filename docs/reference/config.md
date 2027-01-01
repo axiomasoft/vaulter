@@ -624,6 +624,7 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-drive.uploads.allowed_mime_types` | — | `[]` | — |
 | `vaulter-drive.uploads.resumable.enabled` | `VAULTER_UPLOAD_TUS_ENABLED` | `true` | — |
 | `vaulter-drive.uploads.resumable.chunk_size` | `VAULTER_UPLOAD_CHUNK_SIZE` | `8_388_608` | — |
+| `vaulter-drive.uploads.resumable.min_chunk_size` | `VAULTER_UPLOAD_MIN_CHUNK_BYTES` | `262_144` | — |
 | `vaulter-drive.uploads.resumable.max_chunk_size` | `VAULTER_UPLOAD_MAX_CHUNK_BYTES` | `67_108_864` | — |
 | `vaulter-drive.uploads.resumable.session_ttl_hours` | `VAULTER_UPLOAD_SESSION_TTL_HOURS` | `24` | — |
 | `vaulter-drive.uploads.resumable.complete_timeout_seconds` | `VAULTER_UPLOAD_COMPLETE_TIMEOUT_SECONDS` | `60` | Finite monotonic budget of one completion request, DB retries included (1..300 s). |
@@ -676,6 +677,7 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-media.dedup.scope` | `VAULTER_DEDUP_SCOPE` | `'tenant'` | — |
 | `vaulter-media.gc.grace_hours` | `VAULTER_GC_GRACE_HOURS` | `24` | — |
 | `vaulter-media.gc.orphan_grace_hours` | `VAULTER_ORPHAN_GRACE_HOURS` | `env('VAULTER_GC_GRACE_HOURS', 24)` | — |
+| `vaulter-media.gc.integrity_check_interval_seconds` | — | `3600` | Maximum age of a verified digest for metadata-only dedup. Zero always reads the body. |
 | `vaulter-media.scrub` | — | — | The integrity scrub (vaulter:blobs:scrub): the sample and budget of one run — the first one used up ends it. Reading a whole object store is expensive, so a run covers a sample; null: no byte or time budget. Not scheduled. |
 | `vaulter-media.scrub.limit` | `VAULTER_SCRUB_LIMIT` | `100` | — |
 | `vaulter-media.scrub.max_bytes` | `VAULTER_SCRUB_MAX_BYTES` | `null` | — |

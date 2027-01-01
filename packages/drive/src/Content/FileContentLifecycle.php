@@ -92,7 +92,11 @@ final readonly class FileContentLifecycle implements NodeContentLifecycle
         $fileModel = $this->config->model('file');
         $pairs = [];
         foreach ($sources->chunk(500) as $chunk) {
-            $files = EscapedKeySet::whereIn($fileModel::query(), 'node_id', $chunk->pluck('id')->all())
+            $nodeIds = [];
+            foreach ($chunk as $source) {
+                $nodeIds[] = $source->id;
+            }
+            $files = EscapedKeySet::whereIn($fileModel::query(), 'node_id', $nodeIds)
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('node_id');
             foreach ($chunk as $source) {
                 $file = $files->get($source->id);
