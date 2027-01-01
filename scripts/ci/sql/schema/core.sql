@@ -85,6 +85,7 @@ CREATE TABLE v_outbox_deliveries (
 );
 
 CREATE INDEX v_idempotency_keys_expires_idx ON v_idempotency_keys USING btree (expires_at);
+CREATE INDEX v_idempotency_keys_request_hash_v2_idx ON v_idempotency_keys USING btree (request_hash_v2);
 CREATE INDEX v_outbox_created_idx ON v_outbox USING btree (created_at);
 CREATE INDEX v_outbox_staged_idx ON v_outbox USING btree (staged_at);
 CREATE INDEX v_outbox_tenant_id_index ON v_outbox USING btree (tenant_id);
