@@ -45,6 +45,7 @@ function tusPatch(TestCase $test, string $uploadId, int $offset, string $bytes, 
 }
 
 it('runs a tus upload end to end under v1', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     $created = $this->postJson(V1::url('drives/'.$this->driveId.'/uploads'), ['protocol' => 'tus', 'name' => 'tus.bin', 'total_size_bytes' => 10])
         ->assertCreated()
         ->assertHeader('Tus-Resumable', '1.0.0')

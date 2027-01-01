@@ -14,6 +14,7 @@ use Vaulter\Drive\Uploads\StagedUpload;
 use Vaulter\Drive\Uploads\TusUploadHandler;
 
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     Storage::fake('local');
 });
 
@@ -26,7 +27,7 @@ it('sweep marks stale open sessions expired and cleans the staged temp', functio
     // Force it past its TTL.
     app(VaulterDatabase::class)->write(fn () => $stale->forceFill(['expires_at' => Carbon::now()->subHour()])->save());
 
-    $stagedKey = app(StagedUpload::class)->keyFor($stale);
+    $stagedKey = app(StagedUpload::class)->keyFor($stale).'.parts';
     Storage::disk('local')->assertExists($stagedKey);
 
     $this->artisan('vaulter:uploads:sweep')->assertSuccessful();
@@ -105,7 +106,7 @@ it('sweep clears a stuck Assembled session past its TTL and cleans the staged by
     // Commit was interrupted after every byte landed: force Assembled, past TTL.
     app(VaulterDatabase::class)->write(fn () => $stuck->forceFill(['status' => UploadStatus::Assembled, 'expires_at' => Carbon::now()->subHour()])->save());
 
-    $stagedKey = app(StagedUpload::class)->keyFor($stuck);
+    $stagedKey = app(StagedUpload::class)->keyFor($stuck).'.parts';
     Storage::disk('local')->assertExists($stagedKey);
 
     $this->artisan('vaulter:uploads:sweep')->assertSuccessful();
@@ -122,7 +123,7 @@ it('sweep does NOT touch a fresh Assembled session within its TTL (control)', fu
     // Assembled but still well within its TTL — a valid in-flight commit, not stuck.
     app(VaulterDatabase::class)->write(fn () => $fresh->forceFill(['status' => UploadStatus::Assembled, 'expires_at' => Carbon::now()->addHour()])->save());
 
-    $stagedKey = app(StagedUpload::class)->keyFor($fresh);
+    $stagedKey = app(StagedUpload::class)->keyFor($fresh).'.parts';
 
     $this->artisan('vaulter:uploads:sweep')->assertSuccessful();
 

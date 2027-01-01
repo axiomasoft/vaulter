@@ -203,15 +203,13 @@ final readonly class UploadOperations
     #[Internal]
     public function patch(UploadSessionSnapshot|UploadSession|int|string $session, mixed $chunk, int $offset): array
     {
-        return $this->manager->withSession($this->find($session), function (UploadSession $locked) use ($chunk, $offset): array {
+        return $this->tus->patch($this->find($session), $chunk, $offset, function (UploadSession $locked): void {
             $this->completion->authorizeSession(context: $this->context, session: $locked);
             $this->assertResumable();
 
             if (!in_array($locked->protocol, [UploadProtocol::Tus, UploadProtocol::Direct], true)) {
                 throw UploadConflictException::forClosedSession($locked->upload_id);
             }
-
-            return $this->tus->patch(session: $locked, chunk: $chunk, offset: $offset);
         });
     }
 

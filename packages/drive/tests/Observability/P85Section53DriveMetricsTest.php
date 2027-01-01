@@ -15,6 +15,7 @@ use Vaulter\Testing\FakeMetricsRecorder;
 beforeEach(fn () => DriveTestHelpers::insideOperation());
 
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     Storage::fake('local');
     config()->set('vaulter.observability.enabled', true);
     config()->set('vaulter.observability.recorder', FakeMetricsRecorder::class);

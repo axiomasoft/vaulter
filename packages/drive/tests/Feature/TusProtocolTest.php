@@ -19,6 +19,7 @@ use Vaulter\Testing\Fixtures\TestUser;
  * five behaviours failed before the fix.
  */
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     StorageFacade::fake('local');
     $this->actingAs((new TestUser)->forceFill(['id' => 1]));
 });

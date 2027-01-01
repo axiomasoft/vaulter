@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Uploads;
 
+use Closure;
 use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Internal;
+use RuntimeException;
+use Throwable;
 use Vaulter\Contracts\Observability\MetricsRecorder;
-use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Contracts\Uploads\UploadProtocolHandler;
 use Vaulter\Drive\Data\Snapshots\UploadSessionSnapshot;
 use Vaulter\Drive\Enums\Uploads\UploadProtocol;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Exceptions\Uploads\OffsetMismatchException;
+use Vaulter\Drive\Exceptions\Uploads\StagedUploadMissingException;
 use Vaulter\Drive\Exceptions\Uploads\UploadConflictException;
 use Vaulter\Drive\Models\Uploads\UploadSession;
+use Vaulter\Drive\Repositories\Uploads\UploadPartStoreRepository;
 use Vaulter\Drive\Repositories\Uploads\UploadSessionReadRepository;
 use Vaulter\Drive\Repositories\Uploads\UploadSessionStoreRepository;
 use Vaulter\Support\LoadTier;
@@ -46,7 +50,8 @@ final readonly class TusUploadHandler implements UploadProtocolHandler
         private StagedUpload $staged,
         private UploadSessionStoreRepository $sessions,
         private MetricsRecorder $metrics,
-        private VaulterDatabase $database,
+        private UploadSessionManager $manager,
+        private UploadPartStoreRepository $parts,
         private DriveOptions $driveConfig,
         private UploadSessionReadRepository $reads,
     ) {}
@@ -88,21 +93,22 @@ final readonly class TusUploadHandler implements UploadProtocolHandler
      * match the server's current offset (a tus 409 Conflict otherwise) — the server,
      * not the client, decides where the bytes go.
      *
-     * @param  resource                           $chunk
+     * @param  (Closure(UploadSession): void)|null $authorize
+     * @param  resource                            $chunk
      * @return array{offset: int, complete: bool}
      */
-    public function patch(UploadSession $session, mixed $chunk, int $offset): array
+    public function patch(UploadSession $session, mixed $chunk, int $offset, ?Closure $authorize = null): array
     {
         try {
             return $this->metrics->timing(
                 name: 'vaulter_upload_chunk_duration_seconds',
-                operation: fn (): array => $this->patchChunk(session: $session, chunk: $chunk, offset: $offset),
+                operation: fn (): array => $this->patchChunk(session: $session, chunk: $chunk, offset: $offset, authorize: $authorize),
                 labels: [
                     'protocol' => 'tus',
                     'tier' => LoadTier::label(),
                 ],
             );
-        } catch (UploadConflictException $exception) {
+        } catch (UploadConflictException|OffsetMismatchException $exception) {
             $this->metrics->counter(
                 name: 'vaulter_upload_conflict_total',
                 labels: ['protocol' => 'tus'],
@@ -113,94 +119,126 @@ final readonly class TusUploadHandler implements UploadProtocolHandler
     }
 
     /**
-     * @param  resource                           $chunk
+     * @param  (Closure(UploadSession): void)|null $authorize
+     * @param  resource                            $chunk
      * @return array{offset: int, complete: bool}
      */
-    private function patchChunk(UploadSession $session, mixed $chunk, int $offset): array
+    private function patchChunk(UploadSession $session, mixed $chunk, int $offset, ?Closure $authorize = null): array
     {
-        // The whole read-modify-write of received_bytes runs inside ONE transaction
-        // that takes a row lock on the session as its FIRST statement.
-        // Without it two concurrent PATCH read the same server offset, both pass
-        // the offset check and both append — silently corrupting the assembled file.
-        // The lock is held until advanceReceived() so the window is indivisible; the
-        // acquire is NOWAIT so a concurrent PATCH is rejected as a conflict, never
-        // left to pile up waiting.
-        return $this->database->transaction(function () use ($session, $chunk, $offset): array {
-            $locked = $this->sessions->acquireForPatch($session);
-
+        // Snapshot only the metadata needed to decide this request. Never hold the
+        // session lock while consuming the request body or accessing storage.
+        [$locked, $last, $retry] = $this->manager->withSession($session, function (UploadSession $locked) use ($offset, $authorize): array {
+            $authorize?->__invoke($locked);
             if (!$locked->status->isOpen()) {
                 throw ValidationException::withMessages([
                     'status' => "Upload session {$locked->upload_id} is not accepting chunks (status {$locked->status->value}).",
                 ]);
             }
-
-            // The authoritative offset read from the LOCKED, fresh row — never the
-            // possibly-stale argument model (that would take the lock but act on old
-            // data, defeating it).
-            $serverOffset = $this->offset($locked);
-
-            if ($offset !== $serverOffset) {
-                // tus: offset < server is ONLY an idempotent retransmit when the
-                // resent bytes match what is already staged in that range — the client
-                // repeated a chunk it already sent (a retry after a lost response), not
-                // a genuine desync. Anything else (a byte mismatch, or offset > server —
-                // a "jump ahead") is a real 409 Conflict: no bytes are
-                // appended, no other state moves.
-                if ($offset < $serverOffset && $this->staged->rangeMatches($locked, $chunk, $offset)) {
-                    return [
-                        'offset' => $serverOffset,
-                        'complete' => $this->reachedTotal($locked, $serverOffset),
-                    ];
-                }
-
-                // tus 409 Conflict: the client's Upload-Offset does not match ours. The
-                // exception self-renders 409 + the authoritative Upload-Offset
-                // so the client re-reads HEAD and resumes — never a bare 302/422.
-                $this->metrics->counter(
-                    name: 'vaulter_upload_conflict_total',
-                    labels: ['protocol' => 'tus'],
-                );
-
-                throw new OffsetMismatchException($serverOffset);
+            if ($offset < 0 || $offset > $locked->received_bytes) {
+                throw new OffsetMismatchException($locked->received_bytes);
             }
-
-            $newSize = $this->staged->append(
-                session: $locked,
-                chunk: $chunk,
-                offset: $offset,
-                declaredTotal: $locked->total_size_bytes,
-                maxBytes: $this->driveConfig->uploads->maxFileSize,
-            );
-            $acceptedBytes = $newSize - $serverOffset;
-
-            if ($acceptedBytes > 0) {
-                $this->metrics->counter(
-                    name: 'vaulter_upload_bytes_total',
-                    amount: $acceptedBytes,
-                    labels: ['protocol' => 'tus'],
-                );
+            if ($locked->total_size_bytes !== null && $locked->received_bytes > $locked->total_size_bytes) {
+                throw UploadConflictException::forClosedSession($locked->upload_id);
             }
+            $last = $locked->parts()->orderByDesc('part_no')->first();
+            $retry = $offset < $locked->received_bytes && $last !== null
+                ? $locked->parts()->where('byte_offset', $offset)->first() : null;
 
-            $this->assertWithinMaxBytes(session: $locked, size: $newSize);
-
-            // No declared length can ever satisfy received >= total. A zero-length
-            // PATCH at this offset is the client's finish signal: record the bytes
-            // already staged so completion re-reads a total and can commit. A
-            // declared total is left untouched — an over-long PATCH was already
-            // refused in append(), before writeStream().
-            $finishesUnknownLength = $locked->total_size_bytes === null && $acceptedBytes === 0;
-
-            $this->sessions->advanceReceived(
-                session: $locked,
-                receivedBytes: $newSize,
-                totalSizeBytes: $finishesUnknownLength ? $newSize : null,
-            );
-
-            return [
-                'offset' => $newSize,
-                'complete' => $this->reachedTotal($locked, $newSize),
-            ];
+            return [$locked, $last, $retry];
         });
+
+        // Check the snapshot outside the lock. Only legacy objects may have an unacknowledged tail.
+        $disk = $this->staged->diskFor($locked);
+        $base = $this->staged->keyFor($locked);
+        if ($last?->etag !== null) {
+            $partKey = $base.'.parts/'.$last->etag;
+            if ($last->byte_offset + $last->size_bytes !== $locked->received_bytes
+                || !$disk->exists($partKey) || $disk->size($partKey) !== $last->size_bytes) {
+                throw StagedUploadMissingException::forSession($locked->upload_id, $locked->received_bytes);
+            }
+        } elseif ($locked->received_bytes > 0 && (!$disk->exists($base) || $disk->size($base) < $locked->received_bytes)) {
+            throw StagedUploadMissingException::forSession($locked->upload_id, $locked->received_bytes);
+        }
+
+        if ($offset < $locked->received_bytes) {
+            if ($last === null) {
+                $matches = $this->staged->rangeMatches($locked, $chunk, $offset);
+            } else {
+                [$length, $digest] = $this->staged->bufferChunk($chunk, null, $offset);
+                // A stale empty finish signal for a deferred upload is a no-op.
+                $matches = ($length === 0 && $locked->total_size_bytes === null)
+                    || ($retry?->size_bytes === $length && $retry->part_sha256 === $digest);
+            }
+            if (!$matches) {
+                throw new OffsetMismatchException($locked->received_bytes);
+            }
+
+            return ['offset' => $locked->received_bytes, 'complete' => $this->reachedTotal($locked, $locked->received_bytes)];
+        }
+
+        $buffer = fopen('php://temp', 'w+b');
+        if ($buffer === false) {
+            throw new RuntimeException('Unable to buffer upload chunk.');
+        }
+        try {
+            $total = $locked->total_size_bytes;
+            [$length, $digest] = $this->staged->bufferChunk($chunk, $buffer, $offset, $total);
+            $end = $offset + $length;
+            $minimum = $this->driveConfig->uploads->resumable->minChunkSize;
+            if ($total !== null && $end < $total && $length < $minimum) {
+                throw ValidationException::withMessages(['chunk' => "A non-final upload chunk must contain at least {$minimum} bytes."]);
+            }
+            if ($length === 0 && $total !== null && ($total > 0 || $last !== null)) {
+                return ['offset' => $offset, 'complete' => $this->reachedTotal($locked, $offset)];
+            }
+
+            // Adopt an existing single object as part 1 exactly once on resume.
+            $legacy = $last === null && $offset > 0 ? $this->staged->legacyDigest($locked) : null;
+            $ordinal = ($last->part_no ?? ($legacy === null ? 0 : 1)) + 1;
+            $token = $length > 0 || ($end === 0 && $last === null) ? bin2hex(random_bytes(16)) : null;
+            $commitPossible = false;
+            $key = $base.'.parts/'.$token;
+            try {
+                if ($token !== null && !$disk->writeStream($key, $buffer)) {
+                    throw new RuntimeException('Unable to write upload part.');
+                }
+                $updated = $this->manager->withSession($locked, function (UploadSession $current) use ($authorize, $offset, $total, $end, $ordinal, $length, $digest, $token, $legacy, &$commitPossible): UploadSession {
+                    $authorize?->__invoke($current);
+                    if (!$current->status->isOpen() || $current->total_size_bytes !== $total) {
+                        throw UploadConflictException::forClosedSession($current->upload_id);
+                    }
+                    if ($current->received_bytes !== $offset || ($end === 0 && $current->parts()->exists())) {
+                        throw new OffsetMismatchException($current->received_bytes);
+                    }
+                    if ($legacy !== null) {
+                        $this->parts->record($current, 1, 0, $offset, partSha256: $legacy);
+                    }
+                    if ($token !== null) {
+                        // tus uses the opaque etag column as the unique object suffix.
+                        $this->parts->record($current, $ordinal, $offset, $length, $token, $digest);
+                    }
+
+                    $advanced = $this->sessions->advanceReceived($current, $end, $total === null && $length === 0 ? $end : null, expectedOffset: $offset);
+                    // Once the callback returns, a lost COMMIT response can hide a durable part.
+                    $commitPossible = true;
+
+                    return $advanced;
+                });
+            } catch (Throwable $failure) {
+                if ($token !== null && !$commitPossible) {
+                    $disk->delete($key);
+                }
+                throw $failure;
+            }
+        } finally {
+            fclose($buffer);
+        }
+
+        if ($length > 0) {
+            $this->metrics->counter(name: 'vaulter_upload_bytes_total', amount: $length, labels: ['protocol' => 'tus']);
+        }
+
+        return ['offset' => $end, 'complete' => $this->reachedTotal($updated, $end)];
     }
 
     /**
@@ -244,20 +282,5 @@ final readonly class TusUploadHandler implements UploadProtocolHandler
         }
 
         return $received >= $total;
-    }
-
-    private function assertWithinMaxBytes(UploadSession $session, int $size): void
-    {
-        $max = $this->driveConfig->uploads->maxFileSize;
-
-        if ($max === 0 || $size <= $max) {
-            return;
-        }
-
-        // Overrun past the ceiling mid-stream: reject and let the controller surface
-        // it. The staged temp is reclaimed when the session is aborted/swept.
-        throw ValidationException::withMessages([
-            'received_bytes' => "The upload exceeded the maximum allowed {$max} bytes.",
-        ]);
     }
 }

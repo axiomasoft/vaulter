@@ -125,6 +125,7 @@ it('an empty PATCH with a deferred length completes tus and allows commit', func
 });
 
 it('an empty PATCH does not close tus until the declared length is reached', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 0);
     $storage = UploadTestHelpers::storage();
     $session = UploadTestHelpers::session($storage, protocol: UploadProtocol::Tus, totalSizeBytes: 4);
     $handler = app(TusUploadHandler::class);
@@ -153,6 +154,7 @@ it('a chunk above max_chunk_bytes (hard cap) is refused before any staged bytes 
 });
 
 it('a PATCH larger than chunk_size (only a HINT) is NOT rejected while max_chunk_bytes is unset', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 0);
     // chunk_size is the advertised HINT, not a cap; the hard cap (max_chunk_bytes) is
     // disabled by default. A conformant tus client sending a body far larger than the
     // 8-byte hint in one PATCH must be ACCEPTED (the shipped contract: "the server

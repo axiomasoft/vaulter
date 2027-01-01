@@ -180,7 +180,7 @@ final class UploadSessionStoreRepository
      * size a zero-length PATCH just finished). Null does not touch total_size_bytes,
      * so a length the client already declared is never replaced.
      */
-    public function advanceReceived(UploadSession $session, int $receivedBytes, ?int $totalSizeBytes = null): UploadSession
+    public function advanceReceived(UploadSession $session, int $receivedBytes, ?int $totalSizeBytes = null, ?int $expectedOffset = null): UploadSession
     {
         $model = $this->driveConfig->model('upload_session');
 
@@ -194,14 +194,17 @@ final class UploadSessionStoreRepository
             $attributes['total_size_bytes'] = $totalSizeBytes;
         }
 
-        $affected = $model::query()
+        $open = $model::query()
             ->whereKey($session->getKey())
-            ->whereIn('status', [UploadStatus::Initiated->value, UploadStatus::Uploading->value])
-            ->update($attributes);
+            ->whereIn('status', [UploadStatus::Initiated->value, UploadStatus::Uploading->value]);
+        if ($expectedOffset !== null) {
+            $open->where('received_bytes', $expectedOffset);
+        }
 
-        // MySQL reports CHANGED rows, not matched ones: a re-sent identical chunk within the same second rewrites the very
-        // same values and affects 0 rows although the session is open. Only a session that is no longer open is a conflict.
-        if ($affected === 0 && !$model::query()->whereKey($session->getKey())->whereIn('status', [UploadStatus::Initiated->value, UploadStatus::Uploading->value])->exists()) {
+        // MySQL reports changed rows. A no-op is safe only while the same
+        // open session still matches the expected offset.
+        $mustAdvance = $expectedOffset !== null && $receivedBytes !== $expectedOffset;
+        if ($open->update($attributes) === 0 && ($mustAdvance || !$open->exists())) {
             throw UploadConflictException::forClosedSession($session->upload_id);
         }
 

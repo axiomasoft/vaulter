@@ -24,6 +24,7 @@ use Vaulter\ValueObjects\Access\Actor;
 beforeEach(fn () => DriveTestHelpers::insideOperation());
 
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     Storage::fake('local');
     config()->set('vaulter-media.dedup.scope', 'tenant');
     config()->set('vaulter.observability.enabled', true);

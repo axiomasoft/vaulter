@@ -93,7 +93,7 @@ it('keeps failed postcommit deletion recoverable while completion remains succes
     $session = assembledIdempotencyUpload();
     $disk = Storage::disk('local');
     $proxy = Mockery::mock($disk);
-    $proxy->shouldReceive('delete')->with(app(StagedUpload::class)->keyFor($session))->andReturnFalse();
+    $proxy->shouldReceive('deleteDirectory')->with(app(StagedUpload::class)->keyFor($session).'.parts')->andReturnFalse();
     Storage::set('local', $proxy);
     $node = app(CompleteUploadAction::class)->execute(context: DriveContext::system($session->storage, 'upload test'), session: $session);
     expect($node->exists)->toBeTrue()->and($session->refresh()->status)->toBe(UploadStatus::Committed)
@@ -107,9 +107,9 @@ it('keeps failed postcommit deletion recoverable while completion remains succes
 it('closes the acquired protocol reader and its own preparation', function (): void {
     $session = assembledIdempotencyUpload();
     $disk = Storage::disk('local');
-    $reader = $disk->readStream(app(StagedUpload::class)->keyFor($session));
+    $reader = $disk->readStream(app(StagedUpload::class)->keyFor($session).'.parts/'.$session->parts()->sole()->etag);
     $proxy = Mockery::mock($disk);
-    $proxy->shouldReceive('readStream')->with(app(StagedUpload::class)->keyFor($session))->andReturn($reader);
+    $proxy->shouldReceive('readStream')->with(app(StagedUpload::class)->keyFor($session).'.parts/'.$session->parts()->sole()->etag)->andReturn($reader);
     Storage::set('local', $proxy);
     $sniffer = Mockery::mock(new MimeSniffer);
     $sniffer->shouldReceive('detect')->andThrow(new RuntimeException('sniff failed'));
@@ -156,7 +156,7 @@ it('follows the bounded retry schedule without re-ingest', function (): void {
     $session = assembledIdempotencyUpload();
     $disk = Storage::disk('local');
     $proxy = Mockery::mock($disk);
-    $proxy->shouldReceive('delete')->with(app(StagedUpload::class)->keyFor($session))->andReturnFalse();
+    $proxy->shouldReceive('deleteDirectory')->with(app(StagedUpload::class)->keyFor($session).'.parts')->andReturnFalse();
     Storage::set('local', $proxy);
     try {
         app(CompleteUploadAction::class)->execute(DriveContext::system($session->storage, 'cleanup backoff'), $session);

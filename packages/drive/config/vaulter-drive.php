@@ -133,6 +133,7 @@ return [
         'resumable' => [
             'enabled' => env('VAULTER_UPLOAD_TUS_ENABLED', true),
             'chunk_size' => env('VAULTER_UPLOAD_CHUNK_SIZE', 8_388_608),
+            'min_chunk_size' => env('VAULTER_UPLOAD_MIN_CHUNK_BYTES', 262_144),
             'max_chunk_size' => env('VAULTER_UPLOAD_MAX_CHUNK_BYTES', 67_108_864),
             'session_ttl_hours' => env('VAULTER_UPLOAD_SESSION_TTL_HOURS', 24),
             // Finite monotonic budget of one completion request, DB retries included (1..300 s).

@@ -251,6 +251,7 @@ it('putPart() rereads the status under the lock: a part of a terminal session is
  * through and append finds the staged object), so the fix did not break the happy path.
  */
 it('the regular PATCH sequence still works', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 0);
     $storage = UploadTestHelpers::storage();
     $session = UploadTestHelpers::session($storage, totalSizeBytes: 6);
 

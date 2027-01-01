@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Uploads;
 
+use Generator;
+use GuzzleHttp\Psr7\LimitStream;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Internal;
@@ -13,6 +16,7 @@ use Throwable;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Data\Files\UploadFacts;
 use Vaulter\Drive\Data\UploadSource;
+use Vaulter\Drive\Enums\Uploads\UploadProtocol;
 use Vaulter\Drive\Exceptions\Policy\FileSizeLimitExceededException;
 use Vaulter\Drive\Exceptions\Uploads\StagedUploadMissingException;
 use Vaulter\Drive\Models\Drive;
@@ -28,9 +32,8 @@ use Vaulter\Support\CheckedStream;
  * the eventual CAS objects (same disk, reclaimable by the sweeper) and never touch
  * the canonical CAS key until BlobStore.commit promotes them.
  *
- * A tus PATCH APPENDS to this temp; the assembled stream is read back from it and
- * fed to BlobStore.commit (which re-hashes it server-side — the temp's bytes, never
- * the client's claim). On commit OR abort the temp is removed.
+ * Each tus PATCH has its own immutable object. Completion streams the ordered
+ * parts into the same local preparation and hash pass as a single-object upload.
  *
  * This is intentionally NOT the CAS ContentStore: the CAS stages to a LOCAL seekable
  * file for hashing, whereas this stages to the (possibly remote) session disk so a
@@ -156,6 +159,15 @@ final readonly class StagedUpload
         $disk = $this->diskFor($session);
         $key = $this->keyFor($session);
 
+        if ($session->protocol !== UploadProtocol::S3Multipart) {
+            $last = $session->parts()->orderByDesc('part_no')->first();
+            if ($last !== null && $last->etag !== null) {
+                $partKey = $key.'.parts/'.$last->etag;
+
+                return $disk->exists($partKey) ? $last->byte_offset + $disk->size($partKey) : 0;
+            }
+        }
+
         if (!$disk->exists($key)) {
             return 0;
         }
@@ -164,20 +176,7 @@ final readonly class StagedUpload
     }
 
     /**
-     * Append a chunk's bytes to the staged temp at $offset (tus PATCH). The
-     * write is offset-aware and STREAMING: the already-staged bytes up
-     * to the authoritative offset are streamed into a spill-to-disk assembly buffer
-     * followed by the new chunk, and the result is written back — the full staged
-     * file is NEVER read into a PHP string, so peak memory stays bounded by the
-     * spill ceiling regardless of upload size. A per-chunk ceiling is enforced
-     * BEFORE any bytes are staged. Returns the new staged length.
-     *
-     * FAIL-CLOSED: a positive $offset with NO staged object, or with an object shorter
-     * than that offset, is an impossible state — the bytes it names were accepted and
-     * acknowledged. It only happens when the object was removed or truncated underneath
-     * us (a concurrent sweep/abort or an out-of-band bucket cleanup). Continuing would
-     * write the new chunk onto a missing prefix and hand the client a REGRESSED offset:
-     * a corrupted file with no error anywhere. We refuse instead.
+     * Legacy single-object helper. New tus PATCHes use bufferChunk instead.
      *
      * @param resource $chunk
      */
@@ -261,82 +260,141 @@ final readonly class StagedUpload
     }
 
     /**
-     * Whether $chunk's bytes are IDENTICAL to what already sits on the staged temp
-     * at [$offset, $offset+len($chunk)): the ONLY case tus
-     * permits treating an `offset < server` PATCH as an idempotent retransmit rather
-     * than a 409 Conflict. A chunk longer than what is already staged, or whose
-     * bytes disagree anywhere in the overlap, is NOT a match — the caller rejects it.
-     * A retransmit has no Content-Length the controller can refuse, so the read stops
-     * at the same per-chunk ceiling as an append (`uploads.max_chunk_bytes`). One byte
-     * past that ceiling is a refusal, before any staged byte is compared. The
-     * already-staged range is read back in bounded blocks, never the whole file.
-     *
+     * @param  resource           $chunk
+     * @param  resource|null      $buffer Omit for a digest-only retransmit.
+     * @return array{int, string}
+     */
+    public function bufferChunk(mixed $chunk, mixed $buffer, int $offset, ?int $total = null): array
+    {
+        $options = $this->driveConfig->uploads;
+        $maximum = $options->resumable->maxChunkSize;
+        $remaining = ($options->maxFileSize > 0 ? $options->maxFileSize : PHP_INT_MAX) - $offset;
+        $hash = hash_init('sha256');
+        $length = 0;
+        $limit = min($maximum > 0 ? $maximum : PHP_INT_MAX, $remaining, ($total ?? PHP_INT_MAX) - $offset);
+        while (!feof($chunk)) {
+            $bytes = fread($chunk, max(1, min(65535, $limit - $length) + 1));
+            if ($bytes === false || ($bytes === '' && !feof($chunk))) {
+                throw new RuntimeException('Upload stream made no progress.');
+            }
+            $length += strlen($bytes);
+            if ($maximum > 0 && $length > $maximum) {
+                $this->rejectOversizeChunk(null, $maximum);
+            }
+            if ($length > $remaining) {
+                throw ValidationException::withMessages(['received_bytes' => "The upload exceeded the maximum allowed {$options->maxFileSize} bytes."]);
+            }
+            if ($total !== null && $length > $total - $offset) {
+                throw ValidationException::withMessages(['received_bytes' => "Upload would exceed its declared {$total} bytes."]);
+            }
+            hash_update($hash, $bytes);
+            if ($buffer !== null && fwrite($buffer, $bytes) !== strlen($bytes)) {
+                throw new RuntimeException('Unable to buffer upload chunk.');
+            }
+        }
+        if ($buffer !== null && !rewind($buffer)) {
+            throw new RuntimeException('Unable to rewind upload chunk.');
+        }
+
+        return [$length, hash_final($hash)];
+    }
+
+    /** Legacy single-object retransmit, including non-seekable short reads.
      * @param resource $chunk
      */
     public function rangeMatches(UploadSession $session, mixed $chunk, int $offset): bool
     {
-        $max = $this->driveConfig->uploads->resumable->maxChunkSize;
-        $chunkBytes = $max > 0 ? stream_get_contents($chunk, $max + 1) : stream_get_contents($chunk);
-
-        if ($chunkBytes === false) {
-            return false;
-        }
-
-        if ($max > 0 && strlen($chunkBytes) > $max) {
-            $this->rejectOversizeChunk(null, $max);
-        }
-
-        $length = strlen($chunkBytes);
-
+        [$length, $digest] = $this->bufferChunk($chunk, null, $offset);
         if ($length === 0) {
-            // A zero-length retransmit trivially matches whatever already sits there.
             return true;
         }
-
-        $disk = $this->diskFor($session);
-        $key = $this->keyFor($session);
-
-        if (!$disk->exists($key) || $disk->size($key) < $offset + $length) {
+        if ($session->received_bytes > 0 && $length > $session->received_bytes - $offset) {
             return false;
         }
-
-        $existing = $disk->readStream($key);
-
-        if (!is_resource($existing)) {
+        $existing = $this->readStream($session);
+        if ($existing === null) {
             return false;
         }
-
         try {
-            if ($offset > 0) {
-                $this->discardBytes($existing, $offset);
-            }
+            $hash = hash_init('sha256');
 
-            return fread($existing, $length) === $chunkBytes;
+            return hash_update_stream(hash_init('sha256'), $existing, $offset) === $offset
+                && hash_update_stream($hash, $existing, $length) === $length
+                && hash_final($hash) === $digest;
         } finally {
             fclose($existing);
         }
     }
 
-    /**
-     * Advance a (possibly non-seekable) stream past $bytes without materialising
-     * them as one block — read-and-drop in bounded chunks so the discard itself
-     * never grows memory past the spill ceiling, however far into the staged file
-     * $bytes reaches.
-     *
-     * @param resource $stream
-     */
-    private function discardBytes(mixed $stream, int $bytes): void
+    public function legacyDigest(UploadSession $session): string
     {
-        $remaining = $bytes;
-
-        while ($remaining > 0 && !feof($stream)) {
-            $read = fread($stream, min($remaining, self::SPILL_BYTES));
-
-            if ($read === false || $read === '') {
-                break;
+        $stream = $this->readStream($session);
+        if ($stream === null) {
+            throw StagedUploadMissingException::forSession($session->upload_id, $session->received_bytes);
+        }
+        try {
+            $hash = hash_init('sha256');
+            if (hash_update_stream($hash, $stream, $session->received_bytes) !== $session->received_bytes) {
+                throw StagedUploadMissingException::forSession($session->upload_id, $session->received_bytes);
             }
 
-            $remaining -= strlen($read);
+            return hash_final($hash);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    public function tusStream(UploadSession $session, CompletionDeadline $deadline): ?StreamInterface
+    {
+        if ($session->protocol === UploadProtocol::S3Multipart || !$session->parts()->exists()) {
+            return null;
+        }
+
+        return Utils::streamFor($this->verifiedChunks($session, $deadline));
+    }
+
+    /** @return Generator<int, string> */
+    private function verifiedChunks(UploadSession $session, CompletionDeadline $deadline): Generator
+    {
+        $disk = $this->diskFor($session);
+        $offset = 0;
+        $ordinal = 1;
+        foreach ($session->parts()->orderBy('part_no')->cursor() as $part) {
+            $deadline->assertOpen($session->upload_id);
+            if ($part->part_no !== $ordinal++ || $part->byte_offset !== $offset
+                || ($part->etag === null && $offset !== 0)) {
+                throw StagedUploadMissingException::forSession($session->upload_id, $offset);
+            }
+            $key = $this->keyFor($session).($part->etag === null ? '' : '.parts/'.$part->etag);
+            $stream = $disk->readStream($key);
+            if ($stream === null) {
+                throw StagedUploadMissingException::forSession($session->upload_id, $offset);
+            }
+            try {
+                $reader = $deadline->bound(stream: $stream, uploadId: $session->upload_id);
+                if ($part->etag === null) {
+                    $reader = new LimitStream($reader, $part->size_bytes);
+                }
+                $hash = hash_init('sha256');
+                $length = 0;
+                while (!$reader->eof()) {
+                    $bytes = $reader->read(65536);
+                    $length += strlen($bytes);
+                    if (($bytes === '' && !feof($stream)) || $length > $part->size_bytes) {
+                        throw StagedUploadMissingException::forSession($session->upload_id, $offset);
+                    }
+                    hash_update($hash, $bytes);
+                    if ($bytes !== '') {
+                        yield $bytes;
+                    }
+                }
+                if ($length !== $part->size_bytes || hash_final($hash) !== $part->part_sha256) {
+                    throw StagedUploadMissingException::forSession($session->upload_id, $offset);
+                }
+                $offset += $length;
+            } finally {
+                fclose($stream);
+            }
         }
     }
 
@@ -475,6 +533,9 @@ final readonly class StagedUpload
 
         if ($disk->exists($key)) {
             $disk->delete($key);
+        }
+        if ($session->protocol !== UploadProtocol::S3Multipart && !$disk->deleteDirectory($key.'.parts')) {
+            throw new RuntimeException('Upload part deletion failed.');
         }
     }
 }
