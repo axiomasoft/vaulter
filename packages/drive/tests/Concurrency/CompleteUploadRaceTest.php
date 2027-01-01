@@ -5,9 +5,12 @@ declare(strict_types=1);
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Actions\Uploads\CompleteUploadAction;
 use Vaulter\Drive\Content\UploadCleanupReconciler;
+use Vaulter\Drive\Data\Uploads\InitiateUploadInput;
+use Vaulter\Drive\Enums\Uploads\UploadProtocol;
 use Vaulter\Drive\Enums\Uploads\UploadStatus;
 use Vaulter\Drive\Exceptions\Uploads\UploadConflictException;
 use Vaulter\Drive\Models\FileRevision;
@@ -20,6 +23,8 @@ use Vaulter\Drive\Uploads\TusUploadHandler;
 use Vaulter\Drive\Uploads\UploadSessionManager;
 use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Testing\Concurrency\ForkRace;
+use Vaulter\Testing\Fixtures\TestUser;
+use Vaulter\ValueObjects\Access\Actor;
 
 beforeEach(fn () => DriveTestHelpers::insideOperation());
 
@@ -36,6 +41,37 @@ function completeRaceSession(): UploadSession
 
     return app(UploadSessionManager::class)->markAssembled($session->refresh());
 }
+
+it('serializes competing initiations for the last actor slot across drives', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.max_active_sessions_per_actor', 1);
+    $actor = Actor::user((new TestUser)->forceFill(['id' => 55]));
+    $tasks = [];
+    foreach ([UploadTestHelpers::storage(), UploadTestHelpers::storage()] as $drive) {
+        $tasks[] = static function () use ($drive, $actor): string {
+            // Widen the gap between count and insert for an unlocked implementation.
+            DB::listen(static function (QueryExecuted $query): void {
+                if (str_contains($query->sql, 'upload_sessions') && str_contains($query->sql, 'count(')) {
+                    usleep(100_000);
+                }
+            });
+            try {
+                app(UploadSessionManager::class)->initiate(DriveContext::for($drive, $actor, 'cap-race'),
+                    new InitiateUploadInput(UploadProtocol::Tus, $drive->root_node_id, 'race.bin'));
+
+                return 'opened';
+            } catch (TooManyRequestsHttpException) {
+                return 'capped';
+            }
+        };
+    }
+
+    $results = ForkRace::run($tasks);
+    foreach ($results as $result) {
+        expect($result->ok)->toBeTrue($result->message ?? '');
+    }
+    expect([$results[0]->value, $results[1]->value])->toEqualCanonicalizing(['opened', 'capped'])
+        ->and(UploadSession::query()->count())->toBe(1);
+});
 
 it('two complete calls commit one node revision edge quota update and event', function (): void {
     $session = completeRaceSession();

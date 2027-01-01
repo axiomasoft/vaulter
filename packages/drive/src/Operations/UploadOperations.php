@@ -92,7 +92,7 @@ final readonly class UploadOperations
             ],
         );
 
-        $session = $this->write('initiate', function () use ($input): UploadSession {
+        $write = fn (): UploadSession => $this->write('initiate', function () use ($input): UploadSession {
             if (!$this->config->uploads->resumable->enabled) {
                 // The target is looked up first, so a disabled feature does not tell a
                 // caller which ids exist: invisible → 404, visible → 403.
@@ -104,6 +104,8 @@ final readonly class UploadOperations
 
             return $this->initiation->execute(context: $this->context, input: $input);
         }, $idempotency);
+
+        $session = $this->manager->withActorAdmission($this->context->actor->ref(), $write);
 
         return UploadSessionSnapshot::fromResult($session, $this->context->drive->tenant_id);
     }

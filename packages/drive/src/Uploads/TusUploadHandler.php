@@ -210,6 +210,9 @@ final readonly class TusUploadHandler implements UploadProtocolHandler
                     if ($current->received_bytes !== $offset || ($end === 0 && $current->parts()->exists())) {
                         throw new OffsetMismatchException($current->received_bytes);
                     }
+                    if ($total === null && $length > 0) {
+                        $this->manager->assertWithinStagingQuota($current->drive_id, $length);
+                    }
                     if ($legacy !== null) {
                         $this->parts->record($current, 1, 0, $offset, partSha256: $legacy);
                     }

@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Repositories\Uploads;
 
+use Closure;
 use Illuminate\Database\QueryException;
 use Packman\Attributes\Internal;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Enums\Uploads\UploadStatus;
 use Vaulter\Drive\Exceptions\Uploads\UploadConflictException;
 use Vaulter\Drive\Models\Uploads\UploadSession;
+use Vaulter\ValueObjects\Access\ActorRef;
 
 /**
  * Write-side row work for v_upload_sessions. Bare create + the
@@ -26,6 +29,46 @@ final class UploadSessionStoreRepository
         private readonly VaulterDatabase $database,
         private readonly DriveOptions $driveConfig,
     ) {}
+
+    /** The cap spans drives, including when this actor has no rows yet. */
+    public function lockActor(ActorRef $actor): void
+    {
+        if ($this->database->advisoryLock($this->actorKey($actor))) {
+            return;
+        }
+
+        $connection = $this->database->connection();
+        if ($this->database->driver() === 'sqlite') {
+            // Acquire SQLite's writer lock before reading the count, even for an empty table.
+            $model = $this->driveConfig->model('upload_session');
+            $model::query()->whereRaw('1 = 0')->toBase()->update(['received_bytes' => 0]);
+
+            return;
+        }
+
+        // MySQL/MariaDB named locks belong to the connection, including across
+        // savepoints. Keep the lock until the enclosing transaction finishes.
+        $release = $this->acquireNamedActorLock($actor);
+        $connection->afterCommit($release);
+        $connection->afterRollBack($release);
+    }
+
+    private function actorKey(ActorRef $actor): string
+    {
+        return 'vaulter:upload-actor:'.json_encode([$actor->type, (string) $actor->id], JSON_THROW_ON_ERROR);
+    }
+
+    public function acquireNamedActorLock(ActorRef $actor): Closure
+    {
+        $connection = $this->database->connection();
+        $name = hash('sha256', $this->actorKey($actor));
+        $acquired = $connection->scalar('SELECT GET_LOCK(?, 10)', [$name], false);
+        if (!in_array($acquired, [1, '1'], true)) {
+            throw new TooManyRequestsHttpException(message: 'Upload session admission is busy for this actor.');
+        }
+
+        return static fn () => $connection->selectOne('SELECT RELEASE_LOCK(?)', [$name], false);
+    }
 
     /**
      * @param array<string, mixed> $attributes

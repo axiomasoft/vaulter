@@ -188,9 +188,52 @@ it('a lying client sha256 is rejected before the version is written', function (
 
 });
 
-it('quota: assembling past the quota is rejected at commit', function (): void {
+it('charges used bytes and open declarations on this drive at initiation and releases aborted totals', function (): void {
+    $drive = UploadTestHelpers::storage(quotaBytes: 10);
+    $context = DriveContext::system($drive, 'test fixture');
+    $drive->fresh()->forceFill(['used_bytes' => 3])->save();
+    UploadTestHelpers::session(UploadTestHelpers::storage(), totalSizeBytes: 100);
+    $manager = app(UploadSessionManager::class);
+    $open = fn (int $size) => $manager->initiate($context, new InitiateUploadInput(
+        protocol: UploadProtocol::Tus, targetParent: $drive->root_node_id, targetName: 'x.bin', totalSizeBytes: $size,
+    ));
+
+    $first = $open(4);
+    app(TusUploadHandler::class)->patch($first, UploadTestHelpers::streamFor('a'), 0);
+    $second = $open(3);
+    expect(fn () => $open(1))->toThrow(QuotaExceededException::class);
+    expect(UploadSession::query()->where('drive_id', $drive->id)->count())->toBe(2)
+        ->and($drive->refresh()->used_bytes)->toBe(3);
+
+    $manager->abort($second);
+    expect($open(3)->total_size_bytes)->toBe(3);
+});
+
+it('limits deferred PATCH growth across sessions without charging the previous offset twice', function (): void {
+    $drive = UploadTestHelpers::storage(quotaBytes: 10);
+    $drive->forceFill(['used_bytes' => 2])->save();
+    UploadTestHelpers::session($drive, totalSizeBytes: 3);
+    $first = UploadTestHelpers::session($drive);
+    $second = UploadTestHelpers::session($drive);
+    $tus = app(TusUploadHandler::class);
+    $tus->patch($first, UploadTestHelpers::streamFor('ab'), 0);
+    $tus->patch($second, UploadTestHelpers::streamFor('c'), 0);
+    $files = Storage::disk('local')->allFiles();
+
+    expect(fn () => $tus->patch($first, UploadTestHelpers::streamFor('def'), 2))->toThrow(QuotaExceededException::class);
+    expect($first->refresh()->received_bytes)->toBe(2)
+        ->and($first->parts()->count())->toBe(1)
+        ->and(Storage::disk('local')->allFiles())->toBe($files);
+    expect($tus->patch($first, UploadTestHelpers::streamFor('de'), 2)['offset'])->toBe(4)
+        ->and($drive->refresh()->used_bytes)->toBe(2);
+    expect(fn () => app(UploadSessionManager::class)->initiate(DriveContext::system($drive, 'test fixture'),
+        new InitiateUploadInput(UploadProtocol::Tus, $drive->root_node_id, 'extra.bin', totalSizeBytes: 1),
+    ))->toThrow(QuotaExceededException::class);
+});
+
+it('rechecks quota at commit when the quota shrinks after admission', function (): void {
     $bytes = 'this is definitely too many bytes for the quota';
-    $storage = UploadTestHelpers::storage(quotaBytes: 5);
+    $storage = UploadTestHelpers::storage(quotaBytes: strlen($bytes));
 
     $session = app(UploadSessionManager::class)->initiate(context: DriveContext::system($storage, 'test fixture'), data: new InitiateUploadInput(
         protocol: UploadProtocol::Tus,
@@ -201,6 +244,7 @@ it('quota: assembling past the quota is rejected at commit', function (): void {
 
     app(TusUploadHandler::class)->patch($session->refresh(), UploadTestHelpers::streamFor($bytes), 0);
     app(UploadSessionManager::class)->markAssembled($session->refresh());
+    $storage->forceFill(['quota_bytes' => 5])->save();
 
     expect(fn () => app(CompleteUploadAction::class)->execute(context: DriveContext::system($session->storage, 'test fixture'), session: $session->refresh()))
         ->toThrow(QuotaExceededException::class);
