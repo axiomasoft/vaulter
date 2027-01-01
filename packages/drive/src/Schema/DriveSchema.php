@@ -598,7 +598,6 @@ final class DriveSchema implements ModuleSchema
 
         // The structured payload (before/after, old/new path/role, …). Always
         // present — this is the audit body.
-        // jsonb on Postgres (the gin jsonb_path_ops index requires it); json/text elsewhere.
         $table->jsonb('context')->nullable();
 
         $this->helpers->ipColumn(table: $table);
@@ -807,21 +806,6 @@ final class DriveSchema implements ModuleSchema
         $this->helpers->schemaConnection()->table($table, static function (Blueprint $blueprint) use ($table): void {
             $blueprint->index('created_at', $table.'_created_idx');
         });
-    }
-
-    /**
-     * The OPTIONAL gin(context) index for jsonb containment queries. Only
-     * Postgres has gin + jsonb; on SQLite/MySQL context is a plain json column and
-     * the index is skipped (the feed never queries by context shape — it scopes by
-     * storage/node/actor/verb, all covered by btree indexes).
-     */
-    private function addActivityContextGinIndex(string $table): void
-    {
-        if ($this->helpers->schemaConnection()->getConnection()->getDriverName() !== 'pgsql') {
-            return;
-        }
-
-        $this->helpers->dbConnection()->statement(sprintf('CREATE INDEX %s_context_gin ON %s USING gin (context jsonb_path_ops)', $table, $table));
     }
 
     /**
@@ -1180,7 +1164,6 @@ final class DriveSchema implements ModuleSchema
 
         if ($entity === 'activity') {
             $this->addActivityCreatedAtIndex(table: $this->helpers->table('activity'));
-            $this->addActivityContextGinIndex(table: $this->helpers->table('activity'));
         }
     }
 }

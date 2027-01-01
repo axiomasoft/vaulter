@@ -43,7 +43,7 @@ final class SchemaHelpers
 
     /**
      * The raw-statement connection counterpart of {@see schemaConnection()}, for
-     * the driver-aware `DB::statement(...)` calls (partial/gin indexes, MySQL
+     * the driver-aware `DB::statement(...)` calls (partial indexes, MySQL
      * generated-column fallbacks) that Facade\Schema has no builder method for.
      */
     public function dbConnection(): Connection

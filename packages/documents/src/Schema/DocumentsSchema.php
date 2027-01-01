@@ -475,11 +475,6 @@ final class DocumentsSchema implements ModuleSchema
             $index = $grammar->wrap($name.'_pending_idx');
             $connection->statement("CREATE INDEX {$index} ON {$table} (pending_generation, document_id) WHERE pending_generation IS NOT NULL");
         }
-
-        if ($entity === 'document_revision_payloads' && $this->driver() === 'pgsql') {
-            $index = $grammar->wrap($name.'_content_gin');
-            $connection->statement("CREATE INDEX {$index} ON {$table} USING gin (content jsonb_path_ops)");
-        }
     }
 
     private function driver(): string

@@ -52,6 +52,8 @@ it('creates the canonical schema independently of runtime features and legacy ta
 
     expect($schema->hasTable('v_storages'))->toBeFalse()
         ->and($schema->hasTable('v_node_document_versions'))->toBeFalse();
+    expect($schema->hasIndex('v_activity', ['context']))->toBeFalse()
+        ->and($schema->hasIndex('v_document_revision_payloads', ['content']))->toBeFalse();
     $indexes = array_column($schema->getIndexes('v_node_grants'), null, 'name');
     expect($indexes['v_node_grants_grant_uniq']['columns'])->toBe(['node_id', 'subject_type', 'subject_id', 'scope']);
     config()->set('vaulter-drive.features', array_fill_keys(['grants', 'share_links', 'activity', 'webhooks', 'public_listing', 'spreadsheets'], false));
