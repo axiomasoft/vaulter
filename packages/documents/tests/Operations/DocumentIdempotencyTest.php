@@ -258,6 +258,20 @@ it('answers a replay of a deletion with the current authorization, by the record
     expect(fn () => Documents::comments($keyed('del-manage', 1))->delete($node, $other->id, 0))->toThrow(NodeNotFoundException::class);
 });
 
+it('requires Manage to replay a deletion of an own root with another author’s reply', function (): void {
+    [, $node, $keyed] = idempotentThread();
+    $root = Documents::comments($keyed('root'))->add($node, new AddCommentInput('mine'));
+    Documents::comments($keyed('reply', 2))->add($node, new AddCommentInput('theirs', parentId: $root->id));
+    $delete = static fn () => Documents::comments($keyed('delete-thread'))->delete($node, $root->id, $root->version);
+
+    $delete();
+    $delete();
+    expect(NodeComment::query()->count())->toBe(0);
+    NodeGrant::query()->where('subject_id', 1)->update(['role_key' => RoleRegistry::READER]);
+
+    expect($delete)->toThrow(PermissionDeniedException::class);
+});
+
 it('refuses the replay of a resolution to an actor who lost Comment', function (): void {
     [$system, $node, $keyed] = idempotentThread();
     $comment = Documents::comments($keyed('a'))->add($node, new AddCommentInput('thread'));

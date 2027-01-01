@@ -147,6 +147,13 @@ final class NodeStoreRepository
             return;
         }
 
+        // Optional modules can drain deep dependent trees before the node FK cascades.
+        foreach (app()->tagged('vaulter.drive.before_node_purge') as $handler) {
+            if (is_callable($handler)) {
+                $handler($ids->all());
+            }
+        }
+
         $model = $this->vaulterConfig->model('node');
 
         if (!in_array($this->database->driver(), ['mysql', 'mariadb'], true)) {

@@ -57,6 +57,43 @@ describe('useComments', () => {
     expect(vm.comments.value.map((c) => c.id)).toEqual(['2'])
   })
 
+  it.each([true, false])('removes a nested thread unless a placeholder survives (%s)', async (preserve) => {
+    const root = { id: '1', body: 'A', etag: '"comment.1.0"', deleted_at: null }
+    const placeholder = { ...root, body: '', deleted_at: '2026-01-01T00:00:00Z', etag: '"comment.1.1"' }
+    const replies = [{ id: '3', parent_id: '2' }, { id: '2', parent_id: '1' }]
+    const other = { id: '4', parent_id: null }
+    const list = vi.fn().mockResolvedValue(pageOf([root, ...replies, other]))
+    const remove = vi.fn().mockResolvedValue(preserve ? placeholder : undefined)
+    const { vm } = mountWith({ comments: { list, remove } }, () => useComments('42'))
+
+    await vm.list()
+    await vm.remove('1')
+    expect(vm.comments.value).toEqual(preserve ? [placeholder, ...replies, other] : [other])
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { reason: 'a missing parent', parent: 'missing', cursor: null },
+    { reason: 'another page', parent: '1', cursor: 'next' },
+  ])('refreshes after a hard delete with $reason', async ({ parent, cursor }) => {
+    const root = { id: '1', etag: '"comment.1.0"' }
+    const reply = { id: '3', parent_id: parent }
+    const survivor = { id: '4', parent_id: null }
+    const list = vi.fn()
+      .mockResolvedValueOnce(pageOf([root, reply], cursor))
+      .mockResolvedValueOnce(pageOf([survivor], 'fresh'))
+    const remove = vi.fn().mockResolvedValue(undefined)
+    const { vm } = mountWith({ comments: { list, remove } }, () => useComments('42'))
+
+    await vm.list()
+    await vm.remove('1')
+
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(list).toHaveBeenLastCalledWith('42')
+    expect(vm.comments.value).toEqual([survivor])
+    expect(vm.cursor.value?.next_cursor).toBe('fresh')
+  })
+
   it('resolves with the held comment etag and swaps in the raised version', async () => {
     const resolved = { id: '1', body: 'A', resolved_at: '2026-01-01T00:00:00Z', version: 1, etag: '"comment.1.1"' }
     const resolve = vi.fn().mockResolvedValue(resolved)

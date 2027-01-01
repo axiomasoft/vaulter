@@ -480,7 +480,7 @@
             "from_table": "v_node_comments",
             "head": false,
             "name": "v_node_comments_parent_id_foreign",
-            "on_delete": "cascade",
+            "on_delete": "restrict",
             "on_update": "no action",
             "to_columns": [
                 "id"

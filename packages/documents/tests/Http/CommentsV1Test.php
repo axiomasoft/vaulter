@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Documents\Models\Comments\NodeComment;
+use Vaulter\Documents\Tests\Document\DocumentTestCase;
 use Vaulter\Documents\Tests\Fixtures\GrantedDocuments as Granted;
 use Vaulter\Documents\Tests\Http\DocumentsV1 as Docs;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Models\Access\NodeGrant;
+use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 
 /** Comments hang off any node of a drive; the routes are always there and the operations decide. */
@@ -176,4 +178,25 @@ it('refuses a malformed or mismatched comments cursor with 422 instead of failin
         $this->getJson($this->url.'?cursor='.urlencode($cursor))
             ->assertStatus(422)->assertJsonPath('code', 'validation_failed')->assertJsonStructure(['errors' => ['cursor']]);
     }
+});
+
+it('keeps other authors’ replies when a view-only author deletes the root and replays the placeholder', function (): void {
+    /** @var DocumentTestCase&object{node: Node, url: string} $http */
+    $http = $this;
+    $root = $http->postJson($http->url, ['body' => 'private'])->assertCreated()->json('data');
+    AccessTestHelpers::grant($http->node, RoleRegistry::COMMENTER, subjectId: 2);
+    $http->actingAs(AccessTestHelpers::user(2));
+    $reply = $http->postJson($http->url, ['body' => 'reply', 'parent_id' => $root['id']])->assertCreated()->json('data');
+
+    app(VaulterDatabase::class)->write(static fn () => NodeGrant::query()->where('subject_id', 1)->delete());
+    AccessTestHelpers::grant($http->node, RoleRegistry::READER, subjectId: 1);
+    $http->actingAs(AccessTestHelpers::user(1));
+    $url = $http->url.'/'.$root['id'];
+    $headers = ['If-Match' => $root['etag'], 'Idempotency-Key' => 'placeholder'];
+    $placeholder = $http->deleteJson($url, [], $headers)->assertOk()->assertJsonPath('data.body', '')
+        ->assertJsonPath('data.version', 1)->json('data');
+    expect($placeholder['deleted_at'])->toBeString()
+        ->and($placeholder['etag'])->not->toBe($root['etag'])
+        ->and($http->deleteJson($url, [], $headers)->assertOk()->json('data'))->toEqual($placeholder)
+        ->and($http->getJson($http->url)->assertOk()->json('data'))->toEqual([$placeholder, $reply]);
 });

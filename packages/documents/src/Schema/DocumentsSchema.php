@@ -72,6 +72,58 @@ final class DocumentsSchema implements ModuleSchema
         $this->afterCreate(entity: $entity);
     }
 
+    public function addCommentDeletionProtection(): void
+    {
+        $schema = $this->helpers->schemaConnection();
+        $name = $this->helpers->table('node_comments');
+        $this->setCommentParentDeleteRule($name, restrict: true);
+        if (!$schema->hasColumn($name, 'deleted_at')) {
+            $schema->table($name, static function (Blueprint $table): void {
+                $table->timestamp('deleted_at')->nullable();
+            });
+        }
+    }
+
+    public function dropCommentDeletionProtection(): void
+    {
+        $schema = $this->helpers->schemaConnection();
+        $name = $this->helpers->table('node_comments');
+        if ($schema->hasColumn($name, 'deleted_at')) {
+            $schema->table($name, static function (Blueprint $table): void {
+                $table->dropColumn('deleted_at');
+            });
+        }
+        $this->setCommentParentDeleteRule($name, restrict: false);
+    }
+
+    private function setCommentParentDeleteRule(string $name, bool $restrict): void
+    {
+        $schema = $this->helpers->schemaConnection();
+        $parent = array_find($schema->getForeignKeys($name), static fn (array $key): bool => $key['columns'] === ['parent_id']);
+        // Fresh installs already have RESTRICT. Check the key independently of deleted_at
+        // so a partially applied MySQL migration can be retried.
+        if ($parent !== null && $parent['on_delete'] === ($restrict ? 'restrict' : 'cascade')) {
+            return;
+        }
+
+        $schema->table($name, function (Blueprint $table) use ($name, $parent, $restrict): void {
+            if ($parent !== null) {
+                $table->dropForeign($parent['name'] ?? ['parent_id']);
+            }
+            if ($this->driver() === 'sqlite') {
+                // Laravel rebuilds the table for FK changes. SQLite's column metadata
+                // omits the CHECK, so carry the version invariant into the rebuild.
+                $table->rawColumn('version', "BIGINT CHECK(typeof(version) = 'integer' AND version >= 0)")->default(0)->change();
+            }
+            $foreign = $table->foreign('parent_id')->references('id')->on($name);
+            if ($restrict) {
+                $foreign->restrictOnDelete();
+            } else {
+                $foreign->cascadeOnDelete();
+            }
+        });
+    }
+
     public function addRevisionWriteMode(): void
     {
         $schema = $this->helpers->schemaConnection();
@@ -124,11 +176,11 @@ final class DocumentsSchema implements ModuleSchema
 
     /**
      * v_node_comments — the NODE-attached, threaded, anchorable comment. Gated on 'comments'. A comment hangs off ANY node via node_id
-     * (cascade); parent_id is a self-FK for threading (a reply cascades when its parent
-     * is deleted). The author is a morph to a REGISTERED alias (user|…) written via
+     * (cascade). The parent_id self-FK requires replies to be removed first.
+     * The author is a morph to a REGISTERED alias (user|…) written via
      * getMorphClass(), never a raw FQCN. anchor is the optional text-range descriptor
      * (jsonb on Postgres, json/text elsewhere). resolved_at/resolved_by mark a thread
-     * closed. No soft-delete — a delete is permanent.
+     * closed. deleted_at marks a visible placeholder for preserved replies.
      */
     private function defineNodeComments(Blueprint $table, IdStrategy $ids): void
     {
@@ -146,6 +198,7 @@ final class DocumentsSchema implements ModuleSchema
         $table->string('author_type');
 
         $table->text('body');
+        $table->timestamp('deleted_at')->nullable();
 
         // The optional anchor (a text-range / selection descriptor). jsonb on Postgres
         // (json/text elsewhere) — never queried by shape, so no gin index.
@@ -177,11 +230,11 @@ final class DocumentsSchema implements ModuleSchema
             ->on($this->helpers->table('nodes'))
             ->cascadeOnDelete();
 
-        // Self-FK: deleting a parent comment cascades to its replies.
+        // A missed reply must block deletion of its parent.
         $table->foreign('parent_id')
             ->references('id')
             ->on($this->helpers->table('node_comments'))
-            ->cascadeOnDelete();
+            ->restrictOnDelete();
     }
 
     /**

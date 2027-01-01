@@ -35,7 +35,6 @@ use Vaulter\Idempotency\IdempotentWrite;
 use Vaulter\Modules\ModuleId;
 use Vaulter\Operations\OperationRunner;
 use Vaulter\Operations\OperationSpec;
-use Vaulter\Support\Identity;
 
 /**
  * Comments on any node of one drive: `Documents::comments($drive)`.
@@ -45,8 +44,8 @@ use Vaulter\Support\Identity;
  * A comment id is resolved only inside the addressed node, so another node's comment
  * is "not found" (comment_not_found). The drive profile must enable comments.
  *
- * Every write is idempotent by key: the receipt is the comment, or for a deletion the ids and the basis the right
- * was proven on, never the body. A comment has a version of its own, which a resolution raises: pass
+ * Every write is idempotent by key: the receipt holds the snapshot (cleared for a placeholder) or the ids and
+ * authorization basis for a hard delete. A resolution or placeholder raises the comment version. Pass
  * CommentSnapshot::$version back as the expected version of resolve() and delete() to refuse a write on a comment that
  * changed or went since it was read (412 stale_write).
  */
@@ -139,8 +138,14 @@ final readonly class CommentOperations implements DriveExtension
 
     public function delete(NodeSnapshot|string|int $node, CommentSnapshot|string|int $comment, ?int $expectedVersion = null): void
     {
+        $this->deleteWithResult($node, $comment, $expectedVersion);
+    }
+
+    /** HTTP returns the cleared placeholder when the thread survives. */
+    #[Internal]
+    public function deleteWithResult(NodeSnapshot|string|int $node, CommentSnapshot|string|int $comment, ?int $expectedVersion = null): ?CommentSnapshot
+    {
         $nodeId = self::idOf($node);
-        // The receipt keeps the comment's id, its node and the basis of the right (ID2), never the comment.
         $authorizer = CommentReplayAuthorizer::forDelete($this->context, $this->locator, $this->guard, $this->profiles, $nodeId);
         $idempotency = new IdempotentWrite(
             codec: new CommentReceiptCodec,
@@ -148,16 +153,16 @@ final readonly class CommentOperations implements DriveExtension
             fingerprint: ['node' => $nodeId, 'comment' => self::commentId($comment), 'expected_version' => $expectedVersion],
         );
 
-        $this->write('delete', function () use ($node, $comment, $expectedVersion, $authorizer): CommentDeleteReceipt {
-            [$node, $row, $byAuthor] = $this->authorizedForDelete($node, $comment);
+        $result = $this->write('delete', function () use ($node, $comment, $expectedVersion, $authorizer): CommentDeleteReceipt|CommentSnapshot {
+            [, $row, $byAuthor] = $this->authorizedForDelete($node, $comment);
             if ($byAuthor) {
                 $authorizer->provedByAuthorship();
             }
-            $receipt = new CommentDeleteReceipt(id: Identity::stringify($row->getKey()), nodeId: Identity::stringify($node->getKey()), driveId: Identity::stringify($this->context->driveId()), byAuthor: $byAuthor);
-            $this->delete->execute($this->context, new DeleteCommentInput($row, $expectedVersion));
 
-            return $receipt;
+            return $this->delete->execute($this->context, new DeleteCommentInput($row, $expectedVersion));
         }, $idempotency);
+
+        return $result instanceof CommentSnapshot ? $result : null;
     }
 
     /**

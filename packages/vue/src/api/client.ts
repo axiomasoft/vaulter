@@ -231,7 +231,7 @@ export interface VaulterClient {
     list(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Comment>>
     add(nodeId: NodeId, input: CreateCommentInput): Promise<Comment>
     resolve(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment>
-    remove(nodeId: NodeId, commentId: string, options: IfMatch): Promise<void>
+    remove(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment | void>
   }
 
   activity: {
@@ -651,7 +651,10 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
           json: { body: input.body, parent_id: input.parentId, anchor: input.anchor },
         }),
       resolve: (nodeId, commentId, { etag }) => data('POST', `/nodes/${nodeId}/comments/${commentId}/resolve`, { etag }),
-      remove: (nodeId, commentId, { etag }) => send('DELETE', `/nodes/${nodeId}/comments/${commentId}`, { etag }),
+      remove: async (nodeId, commentId, { etag }) => {
+        const result = await transport.json<{ data: Comment } | undefined>('DELETE', `/nodes/${nodeId}/comments/${commentId}`, { etag })
+        return result?.data
+      },
     },
 
     activity: {

@@ -1556,10 +1556,15 @@ export interface components {
             };
             body: string;
             anchor: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description A deleted comment retains its place in the thread with an empty body.
+             */
+            deleted_at: string | null;
             /** Format: date-time */
             resolved_at: string | null;
             resolved_by: string | null;
-            /** @description Raised by the resolution. */
+            /** @description Raised on resolution or conversion to a placeholder. */
             version: number;
             /** @description The comment's tag (the ETag of its responses); send it back verbatim as If-Match. */
             etag: string;
@@ -5542,7 +5547,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No content */
+            /** @description The cleared placeholder when another author has replies and the caller lacks Manage. */
+            200: {
+                headers: {
+                    "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["CacheControlStore"];
+                    ETag: components["headers"]["ETagRequired"];
+                    "X-Vaulter-ETag": components["headers"]["XVaulterETagRequired"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentEnvelope"];
+                };
+            };
+            /** @description The comment and its descendants were removed. */
             204: {
                 headers: {
                     "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];

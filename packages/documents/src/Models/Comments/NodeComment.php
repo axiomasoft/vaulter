@@ -36,6 +36,7 @@ use Vaulter\Models\Concerns\ResolvesVaulterConnection;
  * @property int|string                $author_id
  * @property string                    $body
  * @property array<string, mixed>|null $anchor
+ * @property Carbon|null               $deleted_at
  * @property Carbon|null               $resolved_at
  * @property int|string|null           $resolved_by
  * @property int                       $version
@@ -119,6 +120,7 @@ class NodeComment extends Model
         return [
             'anchor' => 'array',
             'resolved_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'version' => 'integer',
         ];
     }

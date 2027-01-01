@@ -7,6 +7,7 @@ namespace Vaulter\Drive\Actions\Drives;
 use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Packman\Attributes\Internal;
 use Throwable;
 use Vaulter\Configuration\TenancyOptions;
@@ -191,9 +192,12 @@ final readonly class PurgeDriveStepAction
             $files = $this->config->model('file')::query()->select('id')
                 ->whereIn('node_id', $nodeClass::query()->select('id')->where('drive_id', $drive->getKey()));
             $this->links->detachAll($this->config->model('file_revision')::query()->whereIn('file_id', $files)->orderBy('id')->pluck('id')->all());
-            if ($root !== null) {
-                $this->nodes->purgeSubtree(collect([$root->id]));
-            }
+            // The final drive cascade also reaches nodes disconnected from the root.
+            // Drain their dependent trees through the same handlers as a node purge.
+            /** @var Collection<int, int|string> $remaining */
+            $remaining = $nodeClass::query()->withoutGlobalScopes()->where('drive_id', $drive->getKey())
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $this->nodes->purgeSubtree($remaining);
             // The foreign keys cascade, but not on a SQLite connection without them: the
             // journal goes explicitly, head last (the journal lock comes after the drive's).
             $this->changes->deleteForDrive($context->driveId());

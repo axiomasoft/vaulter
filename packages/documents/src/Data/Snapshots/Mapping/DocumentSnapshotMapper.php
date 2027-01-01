@@ -101,6 +101,7 @@ final readonly class DocumentSnapshotMapper
             body: $comment->body,
             anchor: $comment->anchor,
             resolvedAt: SnapshotValue::time($comment->resolved_at),
+            deletedAt: SnapshotValue::time($comment->deleted_at),
             resolvedBy: SnapshotValue::nullableId($comment->resolved_by),
             createdAt: SnapshotValue::requiredTime($comment->created_at),
             version: $comment->version,

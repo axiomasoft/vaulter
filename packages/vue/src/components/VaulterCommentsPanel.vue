@@ -47,7 +47,8 @@ defineExpose({ list, loadMore, add: submit, resolve: markResolved, comments, loa
         :data-resolved="comment.resolved_at !== null"
       >
         <slot name="item" :comment="comment" :resolve="() => markResolved(comment)">
-          {{ comment.author.type }}#{{ comment.author.id }}: {{ comment.body }}
+          <em v-if="comment.deleted_at != null">Comment deleted</em>
+          <template v-else>{{ comment.author.type }}#{{ comment.author.id }}: {{ comment.body }}</template>
         </slot>
       </li>
     </ul>

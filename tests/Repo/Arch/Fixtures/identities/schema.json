@@ -10739,6 +10739,32 @@
             "engines": {
                 "mysql": {
                     "default": null,
+                    "nullable": true,
+                    "type": "timestamp"
+                },
+                "pgsql": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "timestamp(0) without time zone"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "datetime"
+                }
+            },
+            "id": "column:v_node_comments.deleted_at",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000301_create_v_node_comments_table.php",
+                "symbol": "v_node_comments"
+            },
+            "table": "v_node_comments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "default": null,
                     "extra": "auto_increment",
                     "nullable": false,
                     "type": "bigint unsigned"
@@ -27998,7 +28024,7 @@
                         "parent_id"
                     ],
                     "kind": "foreign key",
-                    "on_delete": "CASCADE",
+                    "on_delete": "RESTRICT",
                     "on_update": "NO ACTION",
                     "ref_columns": [
                         "id"
@@ -28010,7 +28036,7 @@
                         "parent_id"
                     ],
                     "kind": "foreign key",
-                    "on_delete": "CASCADE",
+                    "on_delete": "RESTRICT",
                     "on_update": "NO ACTION",
                     "ref_columns": [
                         "id"
@@ -36169,6 +36195,17 @@
             ]
         },
         {
+            "id": "migration:0001_01_01_000309_add_deleted_at_to_v_node_comments_table.php",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000309_add_deleted_at_to_v_node_comments_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_node_comments"
+            ]
+        },
+        {
             "id": "migration:0001_01_01_000401_create_v_webhook_endpoints_table.php",
             "owner": "webhooks",
             "source": {
@@ -44190,6 +44227,7 @@
                 "author_id",
                 "author_type",
                 "body",
+                "deleted_at",
                 "anchor",
                 "resolved_at",
                 "resolved_by",
@@ -44205,288 +44243,336 @@
                     "columns": {
                         "bigint.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
@@ -44497,288 +44583,336 @@
                     "columns": {
                         "bigint.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
@@ -44789,288 +44923,336 @@
                     "columns": {
                         "bigint.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "bigint.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "ulid.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.bigint.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.string.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.ulid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.custom.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.custom.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.v.off": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []
                         },
                         "uuid7.uuid.v.on": {
                             "added": [
+                                "deleted_at",
                                 "version"
                             ],
                             "removed": []

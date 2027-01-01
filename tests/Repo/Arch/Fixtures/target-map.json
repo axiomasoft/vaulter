@@ -159,6 +159,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/documents/database/migrations/0001_01_01_000309_add_deleted_at_to_v_node_comments_table.php",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/documents/routes/documents.php",
             "note": null,
             "owner": "documents",
