@@ -46,6 +46,9 @@ it('discards the completion of a worker whose lease was taken over', function ()
             Bus::fake();
             usleep(1_500_000);
 
+            app(OutboxRelay::class)->pass();
+            CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(5));
+
             return app(OutboxRelay::class)->pass();
         },
     ], timeoutMs: 20_000);

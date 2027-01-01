@@ -173,7 +173,7 @@ final readonly class OutboxRelay
     private function deliver(string $id, OutboxConsumer $consumer, int $limit): int
     {
         $now = CarbonImmutable::now();
-        $claims = $this->store->claim($id, $this->owner(), $now, $this->config->leaseSeconds, $limit);
+        $claims = $this->store->claim($id, $this->owner(), $now, $this->config->leaseSeconds, $limit, $this->config->maxAttempts);
         if ($claims === []) {
             return 0;
         }
@@ -270,7 +270,7 @@ final readonly class OutboxRelay
             ConsumeResult::DONE => [DeliveryState::Done, null],
             ConsumeResult::RETRY => $attempts >= $this->config->maxAttempts
                 ? [DeliveryState::Dead, null]
-                : [DeliveryState::Pending, $now->addSeconds($this->backoff($attempts))],
+                : [DeliveryState::Pending, $now->addSeconds($this->store->backoff($attempts))],
             default => [DeliveryState::Dead, null],
         };
 
@@ -288,14 +288,6 @@ final readonly class OutboxRelay
         };
 
         return $state !== DeliveryState::Pending;
-    }
-
-    /** Full jitter: a random delay up to min(cap, base · 2^attempts). */
-    private function backoff(int $attempts): int
-    {
-        $ceiling = min($this->config->backoffCapSeconds, $this->config->backoffBaseSeconds * (2 ** min($attempts, 30)));
-
-        return random_int(0, max($ceiling, 0));
     }
 
     /**

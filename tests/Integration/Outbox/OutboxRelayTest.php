@@ -14,6 +14,7 @@ use Vaulter\Database\VaulterDatabase;
 use Vaulter\Doctor\Checks\OutboxConsumerGapCheck;
 use Vaulter\Events\Outbox\ConsumeResult;
 use Vaulter\Events\Outbox\DeliveryControl;
+use Vaulter\Events\Outbox\DeliveryState;
 use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Events\Outbox\OutboxConsumer;
 use Vaulter\Events\Outbox\OutboxEnvelope;
@@ -259,6 +260,72 @@ it('does not advance past an event committed late inside the settle window', fun
     $this->travel(201)->seconds();
     relayPass();
     expect(rowOf($late)['state'] ?? null)->toBe('done');
+});
+
+it('charges an expired lease once and backs off before retrying', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $event = eventFor(ScriptedConsumer::ID);
+    app(OutboxStore::class)->claim(ScriptedConsumer::ID, 'crashed', CarbonImmutable::now(), 1, 100);
+    $this->travel(2)->seconds();
+
+    expect(relayPass())->toBe([ScriptedConsumer::ID => 0]);
+    $row = rowOf($event);
+    expect($row)->toMatchArray([
+        'state' => 'pending', 'attempts' => 1, 'last_error' => 'lease expired without a result',
+        'lease_generation' => 1, 'lease_owner' => null, 'lease_expires_at' => null,
+    ])->and(CarbonImmutable::parse($row['next_attempt_at'])->getTimestamp() - now()->getTimestamp())->toBeBetween(1, 4)
+        ->and(ScriptedConsumer::$consumed)->toBe([]);
+    expect(app(OutboxStore::class)->complete($event->event_id, ScriptedConsumer::ID, 1, DeliveryState::Done, CarbonImmutable::now()))->toBeFalse();
+    $this->metrics->assertCounter(name: 'vaulter_outbox_lease_expired_total', labels: ['consumer' => ScriptedConsumer::ID]);
+});
+
+it('dead-letters repeated lease expiry at the configured budget without redelivery', function (): void {
+    config()->set('vaulter.outbox.max_attempts', 2);
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $event = eventFor(ScriptedConsumer::ID);
+    $store = app(OutboxStore::class);
+    foreach ([1, 2] as $generation) {
+        $claims = $store->claim(ScriptedConsumer::ID, 'crashed', CarbonImmutable::now(), 1, 100);
+        expect($claims[0]['generation'])->toBe($generation);
+        $this->travel(2)->seconds();
+        relayPass();
+        $this->travel(5)->seconds();
+    }
+
+    expect(rowOf($event))->toMatchArray([
+        'state' => 'dead', 'attempts' => 2, 'lease_generation' => 2, 'last_error' => 'lease expired without a result',
+    ])->and($store->claim(ScriptedConsumer::ID, 'later', CarbonImmutable::now(), 1, 100))->toBe([])
+        ->and(ScriptedConsumer::$consumed)->toBe([]);
+    $this->metrics->assertCounter(name: 'vaulter_outbox_dead_total', labels: ['consumer' => ScriptedConsumer::ID]);
+});
+
+it('recovers one expired lease per pass and isolates repeat crashes from healthy neighbors', function (): void {
+    config()->set('vaulter.outbox.backoff_base_seconds', 1);
+    config()->set('vaulter.outbox.backoff_cap_seconds', 1);
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $store = app(OutboxStore::class);
+    $crash = eventFor(ScriptedConsumer::ID);
+    $other = eventFor(ScriptedConsumer::ID);
+    $store->claim(ScriptedConsumer::ID, 'crashed', CarbonImmutable::now(), 1, 100);
+    $healthy = eventFor(ScriptedConsumer::ID);
+    $this->travel(2)->seconds();
+
+    expect(app(OutboxRelay::class)->pass(limit: 1))->toBe([ScriptedConsumer::ID => 1])
+        ->and(rowOf($healthy)['state'])->toBe('done')
+        ->and(rowOf($crash))->toMatchArray(['state' => 'pending', 'attempts' => 1])
+        ->and(rowOf($other))->toMatchArray(['state' => 'leased', 'attempts' => 0]);
+
+    relayPass();
+    $this->travel(5)->seconds();
+    $neighbor = eventFor(ScriptedConsumer::ID, age: 0);
+    $claims = $store->claim(ScriptedConsumer::ID, 'crashed-again', CarbonImmutable::now(), 1, 100);
+    expect(array_column($claims, 'event_id'))->toBe([$crash->event_id])
+        ->and(rowOf($neighbor)['state'])->toBe('pending');
+    $this->travel(2)->seconds();
+    relayPass();
+    relayPass();
+    expect(rowOf($neighbor)['state'])->toBe('done')
+        ->and(rowOf($crash)['attempts'])->toBe(2);
 });
 
 it('retries with full jitter inside the budget, then dead-letters', function (): void {

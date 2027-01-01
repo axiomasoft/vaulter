@@ -11,6 +11,8 @@ use Illuminate\Database\Query\Builder;
 use LogicException;
 use Packman\Attributes\Internal;
 use Vaulter\Configuration\DatabaseOptions;
+use Vaulter\Configuration\OutboxOptions;
+use Vaulter\Contracts\Observability\MetricsRecorder;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Events\Outbox\Exceptions\LeaseLostException;
 use Vaulter\Tenancy\Tenancy;
@@ -31,6 +33,8 @@ final readonly class OutboxStore
 
     public const string DELIVERIES = 'outbox_deliveries';
 
+    private const string EXPIRED = 'lease expired without a result';
+
     /** Seqs one reconciliation transaction covers. */
     private const int RECONCILE_SPAN = 1000;
 
@@ -40,6 +44,8 @@ final readonly class OutboxStore
     public function __construct(
         private VaulterDatabase $database,
         private DatabaseOptions $tables,
+        private OutboxOptions $config,
+        private MetricsRecorder $metrics,
     ) {}
 
     /**
@@ -226,37 +232,40 @@ final readonly class OutboxStore
     }
 
     /**
-     * Leases up to `$limit` due delivery rows of the consumer — pending ones whose next attempt is due and leased
-     * ones whose lease expired — and returns them with the generation each one is now fenced by.
+     * Account for one abandoned lease and claim due pending deliveries. Retry a recovered
+     * delivery alone so another crash cannot strand the rest of a batch.
      *
      * @return list<array{event_id: string, generation: int, attempts: int, continuation: string|null}>
      */
-    public function claim(string $consumer, string $owner, CarbonImmutable $now, int $seconds, int $limit): array
+    public function claim(string $consumer, string $owner, CarbonImmutable $now, int $seconds, int $limit, int $maxAttempts = 10): array
     {
-        return $this->maintenance(function () use ($consumer, $owner, $now, $seconds, $limit): array {
-            $query = $this->deliveries()
-                ->select(['event_id', 'lease_generation', 'attempts', 'continuation'])
-                ->where('consumer_id', $consumer)
-                ->where(static fn (Builder $due): Builder => $due
-                    ->where(static fn (Builder $pending): Builder => $pending->where('state', DeliveryState::Pending->value)->where('next_attempt_at', '<=', $now))
-                    ->orWhere(static fn (Builder $expired): Builder => $expired->where('state', DeliveryState::Leased->value)->where('lease_expires_at', '<=', $now)))
+        [$claims, $expired] = $this->maintenance(function () use ($consumer, $owner, $now, $seconds, $limit, $maxAttempts): array {
+            $lock = in_array($this->database->driver(), ['pgsql', 'mysql', 'mariadb'], true)
+                ? 'for update skip locked'
+                : true;
+            $deliveries = $this->deliveries()->where('consumer_id', $consumer)->lock($lock);
+            $expired = $this->recoverExpired(clone $deliveries, $consumer, $now, $maxAttempts);
+            $query = $deliveries
+                ->select(['event_id', 'lease_generation', 'attempts', 'continuation', 'last_error'])
+                ->where('state', DeliveryState::Pending->value)
+                ->where('next_attempt_at', '<=', $now)
                 ->orderBy('next_attempt_at')
                 ->orderBy('outbox_seq')
                 ->limit(max($limit, 1));
-            $query = in_array($this->database->driver(), ['pgsql', 'mysql', 'mariadb'], true)
-                ? $query->lock('for update skip locked')
-                : $query->lockForUpdate();
-
             $claims = [];
             foreach ($query->get() as $row) {
                 $row = (array) $row;
+                $recovered = $row['last_error'] === self::EXPIRED;
+                if ($recovered && $claims !== []) {
+                    break;
+                }
                 $eventId = self::string($row['event_id']);
                 $generation = self::int($row['lease_generation']);
                 $leased = $this->deliveries()
                     ->where('event_id', $eventId)
                     ->where('consumer_id', $consumer)
                     ->where('lease_generation', $generation)
-                    ->whereIn('state', [DeliveryState::Pending->value, DeliveryState::Leased->value])
+                    ->where('state', DeliveryState::Pending->value)
                     ->update([
                         'state' => DeliveryState::Leased->value,
                         'lease_owner' => $owner,
@@ -271,11 +280,51 @@ final readonly class OutboxStore
                         'attempts' => self::int($row['attempts']),
                         'continuation' => is_string($row['continuation']) ? $row['continuation'] : null,
                     ];
+                    if ($recovered) {
+                        break;
+                    }
                 }
             }
 
-            return $claims;
+            return [$claims, $expired];
         });
+
+        if ($expired !== null) {
+            $this->metrics->counter(name: 'vaulter_outbox_lease_expired_total', labels: ['consumer' => $consumer]);
+            if ($expired === DeliveryState::Dead) {
+                $this->metrics->counter(name: 'vaulter_outbox_dead_total', labels: ['consumer' => $consumer]);
+            }
+        }
+
+        return $claims;
+    }
+
+    private function recoverExpired(Builder $deliveries, string $consumer, CarbonImmutable $now, int $maxAttempts): ?DeliveryState
+    {
+        $row = $deliveries->where('state', DeliveryState::Leased->value)
+            ->where('lease_expires_at', '<=', $now)
+            ->orderBy('lease_expires_at')->orderBy('outbox_seq')
+            ->first(['event_id', 'lease_generation', 'attempts']);
+        if ($row === null) {
+            return null;
+        }
+
+        $attempts = self::int($row->attempts) + 1;
+        $state = $attempts >= $maxAttempts ? DeliveryState::Dead : DeliveryState::Pending;
+        // Full jitter can draw zero. Always leave at least one second before a crash retry.
+        $retryAt = $state === DeliveryState::Pending ? $now->addSeconds(max(1, $this->backoff($attempts))) : null;
+
+        return $this->complete(self::string($row->event_id), $consumer, self::int($row->lease_generation), $state, $now, self::EXPIRED, $retryAt)
+            ? $state
+            : null;
+    }
+
+    /** Full jitter: a random delay up to min(cap, base · 2^attempts). */
+    public function backoff(int $attempts): int
+    {
+        $ceiling = min($this->config->backoffCapSeconds, $this->config->backoffBaseSeconds * (2 ** min($attempts, 30)));
+
+        return random_int(0, max($ceiling, 0));
     }
 
     /**
