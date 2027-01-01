@@ -2956,6 +2956,17 @@
             }
         },
         {
+            "default": 3600,
+            "id": "config:vaulter-media.gc.integrity_check_interval_seconds",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": {
                 "default": {
                     "default": 24,

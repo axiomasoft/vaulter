@@ -15469,6 +15469,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/media/src/Cas/PreparedBlob.php",
+            "fqcn": "Vaulter\\Media\\Cas\\PreparedBlob",
+            "kind": "final-class",
+            "note": null,
+            "owner": "media",
+            "package": "media",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Media\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Media\\Cas\\PreparedBlob"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/media/src/Cas/Sha256ContentStore.php",
             "fqcn": "Vaulter\\Media\\Cas\\Sha256ContentStore",
             "kind": "final-class",

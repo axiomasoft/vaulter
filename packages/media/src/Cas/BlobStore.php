@@ -19,6 +19,7 @@ use Vaulter\Media\Contracts\Cas\StagedObject;
 use Vaulter\Media\Data\Snapshots\BlobSnapshot;
 use Vaulter\Media\Encryption\InvalidEncryptedSegment;
 use Vaulter\Media\Encryption\KeyManagementPort;
+use Vaulter\Media\Encryption\SegmentedSecretStreamCipher;
 use Vaulter\Media\Enums\Cas\BlobStatus;
 use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Media\Repositories\Cas\BlobStoreRepository;
@@ -79,31 +80,7 @@ final readonly class BlobStore implements BlobStoreContract
         $disk ??= $this->mediaConfig->disk();
         $storageKey = $this->content->keyFor(scope: $scope, sha256: $staged->sha256());
 
-        $blob = $this->database->transaction(function () use ($staged, $scope, $disk, $storageKey): Blob {
-            $this->lock->acquire(scope: $scope->key(), sha256: $staged->sha256());
-
-            $result = $this->blobs->findOrCreate(
-                sha256: $staged->sha256(),
-                sizeBytes: $staged->sizeBytes(),
-                storageKey: $storageKey,
-                disk: $disk,
-                scope: $scope,
-                tenantId: $scope->tenantId(),
-                storageId: $scope->storageId(),
-            );
-
-            // The same digest with another size is a collision or a corrupted row: refuse the ingest, never
-            // overwrite. The throw rolls back the resurrection findOrCreate() may have written.
-            if (!$result['created'] && $result['blob']->size_bytes !== $staged->sizeBytes()) {
-                throw new RuntimeException(
-                    '[Vaulter] Blob ['.Identity::stringify($result['blob']->getKey()).'] holds sha256 '.$staged->sha256().' with '
-                    .$result['blob']->size_bytes.' bytes, the staged content has '.$staged->sizeBytes().': the ingest is refused '
-                    .'and the stored object is left untouched. Fix: inspect the blob row and its object — a size that does not match its digest is a corrupted row.',
-                );
-            }
-
-            return $result['blob'];
-        });
+        $blob = $this->database->transaction(fn (): Blob => $this->reserve($staged, $scope, $disk, $storageKey));
 
         // Only a successful write gives us an object to reclaim. A conditional loser
         // may have read the winner's version into its model too.
@@ -124,6 +101,189 @@ final readonly class BlobStore implements BlobStoreContract
         }
 
         return $published;
+    }
+
+    /** Prepare bytes without taking ownership of the address. */
+    #[Internal]
+    public function prepareStaged(StagedObject $staged, BlobScope $scope, ?string $disk = null): PreparedBlob
+    {
+        if ($this->database->connection()->transactionLevel() !== 0) {
+            throw new RuntimeException('Blob preparation must run outside a transaction.');
+        }
+        if (!$this->content instanceof Sha256ContentStore && $this->resolveKeys?->__invoke() !== null) {
+            throw new RuntimeException('Segmented encryption requires the default content store.');
+        }
+        $key = $this->content->keyFor($scope, $staged->sha256());
+        $blob = $this->blobs->findByStorageKey($key);
+        if ($blob === null) {
+            $blob = new ($this->mediaConfig->blobModel());
+            $blob->forceFill([
+                'scope_key' => $scope->key(), 'sha256' => $staged->sha256(), 'size_bytes' => $staged->sizeBytes(),
+                'storage_key' => $key, 'disk' => $disk ?? $this->mediaConfig->disk(), 'status' => BlobStatus::Pending,
+            ]);
+        } elseif ($blob->scope_key !== $scope->key() || $blob->sha256 !== $staged->sha256() || $blob->size_bytes !== $staged->sizeBytes()) {
+            throw new RuntimeException('Stored blob address or size differs from the staged content.');
+        }
+
+        $written = null;
+        if (in_array($blob->status, [BlobStatus::Committed, BlobStatus::Tombstoned], true)) {
+            $verified = $this->ensureObject($blob, $staged, $scope, $written);
+        } else {
+            $adopted = $this->content instanceof Sha256ContentStore
+                ? $this->content->adoptObject($blob, $scope->encryptionTenantId())
+                : $this->content->exists($key, $blob->disk);
+            if (!$adopted) {
+                $adopted = $this->promote($blob, $staged, $scope, $written, created: true);
+            }
+            $verified = !$adopted || $this->holds($blob, $staged) ? true : null;
+        }
+
+        $encrypted = $blob->wrapped_dek !== null;
+
+        return new PreparedBlob(
+            storageKey: $key, disk: $blob->disk, sha256: $blob->sha256, sizeBytes: $blob->size_bytes, scope: $scope,
+            etag: $blob->etag, storageVersion: $blob->storage_version, wrappedDek: $blob->wrapped_dek,
+            encryptionKeyId: $blob->encryption_key_id, keyVersion: null,
+            encryptionAlgorithm: $encrypted ? 'secretstream_xchacha20poly1305' : null,
+            segmentSize: $encrypted ? SegmentedSecretStreamCipher::SEGMENT_BYTES : null,
+            storedSizeBytes: $this->content instanceof Sha256ContentStore ? $this->content->storedSize($blob) : $blob->size_bytes,
+            verified: $verified === true, needsRepair: $verified === null, wroteObject: $written !== null,
+            observedIntegrityFailure: $blob->integrity_failed_at,
+        );
+    }
+
+    /** Reclaim only our write, after the outer transaction has settled. */
+    #[Internal]
+    public function discardPrepared(PreparedBlob $prepared): void
+    {
+        if (!$prepared->wroteObject || !$this->content instanceof Sha256ContentStore) {
+            return;
+        }
+
+        try {
+            $this->database->transaction(function () use ($prepared): void {
+                $this->lock->acquire($prepared->scope->key(), $prepared->sha256);
+                $object = new ($this->mediaConfig->blobModel());
+                $object->forceFill([
+                    'scope_key' => $prepared->scope->key(), 'sha256' => $prepared->sha256,
+                    'disk' => $prepared->disk, 'storage_key' => $prepared->storageKey,
+                    'storage_version' => $prepared->storageVersion, 'etag' => $prepared->etag,
+                ]);
+                $this->serializeStorageMutation($object);
+                $owner = $this->blobs->findByStorageKey($prepared->storageKey, $prepared->disk, lock: true);
+                if ($owner === null || $owner->status === BlobStatus::Deleted) {
+                    $this->content->deleteBlob($object, leaveMarker: false);
+                }
+            });
+        } catch (Throwable $cleanupFailure) {
+            report($cleanupFailure);
+        }
+    }
+
+    /** Publish under the caller's address lock lifetime, through the revision pin. */
+    #[Internal]
+    public function commitPrepared(PreparedBlob $prepared, StagedObject $staged): Blob
+    {
+        if ($this->database->connection()->transactionLevel() === 0 || $prepared->sha256 !== $staged->sha256()
+            || $prepared->sizeBytes !== $staged->sizeBytes()) {
+            throw new RuntimeException('Prepared publication requires a transaction and the matching staged bytes.');
+        }
+        $blob = $this->reserve($staged, $prepared->scope, $prepared->disk, $prepared->storageKey);
+        if ($prepared->wroteObject && $blob->disk !== $prepared->disk) {
+            // A rolled-back attempt may still need the prepared object on retry.
+            $this->database->afterCommit(fn () => $this->discardPrepared($prepared));
+        }
+        $sameAddress = $blob->disk === $prepared->disk && $blob->storage_key === $prepared->storageKey;
+        $candidate = clone $blob;
+        $candidate->forceFill([
+            'disk' => $prepared->disk, 'storage_key' => $prepared->storageKey,
+            'storage_version' => $prepared->storageVersion, 'etag' => $prepared->etag,
+            'wrapped_dek' => $prepared->wrappedDek, 'encryption_key_id' => $prepared->encryptionKeyId,
+        ]);
+
+        $committed = $blob->status === BlobStatus::Committed && $blob->isIntact();
+        $different = !$sameAddress || $blob->storage_version !== $prepared->storageVersion
+            || $blob->etag !== $prepared->etag || $blob->wrapped_dek !== $prepared->wrappedDek;
+        if ($committed && $different && $this->content instanceof Sha256ContentStore
+            && $this->content->matchesMetadata(clone $blob, pinned: true) === true) {
+            if ($sameAddress && $prepared->wroteObject && $prepared->storageVersion !== null && $prepared->storageVersion !== $prepared->etag
+                && $prepared->storageVersion !== $blob->storage_version) {
+                $this->content->deleteBlob($candidate, leaveMarker: false);
+            }
+
+            return $blob;
+        }
+
+        $newFailure = $blob->integrity_failed_at !== null
+            && ($prepared->observedIntegrityFailure === null || !$blob->integrity_failed_at->equalTo($prepared->observedIntegrityFailure));
+        $valid = !$newFailure && $sameAddress && !$prepared->needsRepair && ($prepared->verified || $committed)
+            && ($prepared->storageVersion !== null || $prepared->etag !== null
+                ? $this->content instanceof Sha256ContentStore && $this->content->matchesMetadata(clone $candidate) === true
+                : $this->content->exists($blob->storage_key, $blob->disk));
+        if ($valid && !$different && $committed && !$prepared->verified) {
+            return $blob;
+        }
+
+        // A sweep and a second conditional create can replace local ciphertext
+        // without leaving a version ID. Check just the envelope before publishing it.
+        if ($valid && $candidate->wrapped_dek !== null && $candidate->storage_version === null
+            && $this->content instanceof Sha256ContentStore) {
+            $valid = $this->content->adoptObject($candidate, $prepared->scope->encryptionTenantId())
+                && $candidate->wrapped_dek === $prepared->wrappedDek;
+        }
+        if (!$valid || ($committed && $different && $prepared->storageVersion === null)) {
+            // A new row has no envelope of its own. Preserve encryption on a gap repair.
+            if (!$sameAddress || $blob->status === BlobStatus::Committed) {
+                $candidate = $blob;
+            }
+            $written = null;
+            $this->repair($candidate, $staged, $prepared->scope, $written);
+        }
+
+        return $this->publishVerified($blob, $candidate);
+    }
+
+    private function reserve(StagedObject $staged, BlobScope $scope, string $disk, string $storageKey): Blob
+    {
+        $this->lock->acquire(scope: $scope->key(), sha256: $staged->sha256());
+        $result = $this->blobs->findOrCreate(
+            sha256: $staged->sha256(),
+            sizeBytes: $staged->sizeBytes(),
+            storageKey: $storageKey,
+            disk: $disk,
+            scope: $scope,
+            tenantId: $scope->tenantId(),
+            storageId: $scope->storageId(),
+        );
+        // The same digest with another size is a collision or a corrupted row: refuse the ingest, never
+        // overwrite. The throw rolls back the resurrection findOrCreate() may have written.
+        if (!$result['created'] && $result['blob']->size_bytes !== $staged->sizeBytes()) {
+            throw new RuntimeException(
+                '[Vaulter] Blob ['.Identity::stringify($result['blob']->getKey()).'] holds sha256 '.$staged->sha256().' with '
+                .$result['blob']->size_bytes.' bytes, the staged content has '.$staged->sizeBytes().': the ingest is refused '
+                .'and the stored object is left untouched. Fix: inspect the blob row and its object — a size that does not match its digest is a corrupted row.',
+            );
+        }
+
+        return $result['blob'];
+    }
+
+    private function publishVerified(Blob $fresh, Blob $blob): Blob
+    {
+        $fresh->forceFill([
+            'storage_version' => $blob->storage_version,
+            'etag' => $blob->etag,
+            'wrapped_dek' => $blob->wrapped_dek,
+            'encryption_key_id' => $blob->encryption_key_id,
+            'integrity_checked_at' => now(),
+            'integrity_failed_at' => null,
+        ]);
+        $this->blobs->resurrect($fresh, pending: true);
+        if ($fresh->isDirty() && !$fresh->save()) {
+            throw new RuntimeException('Blob publication was cancelled.');
+        }
+
+        return $fresh;
     }
 
     private function publish(Blob $blob, BlobScope $scope, ?bool $verified, StagedObject $staged, ?Blob &$written): Blob
@@ -161,22 +321,14 @@ final readonly class BlobStore implements BlobStoreContract
                 $this->repair($fresh, $staged, $scope, $written);
                 $blob = $fresh;
             }
-            if ($verified !== false) {
-                $fresh->forceFill([
-                    'storage_version' => $blob->storage_version,
-                    'etag' => $blob->etag,
-                    'wrapped_dek' => $blob->wrapped_dek,
-                    'encryption_key_id' => $blob->encryption_key_id,
-                    'integrity_checked_at' => now(),
-                    'integrity_failed_at' => null,
-                ]);
-            }
-            $this->blobs->resurrect($fresh, pending: true);
-            if ($fresh->isDirty() && !$fresh->save()) {
-                throw new RuntimeException('Blob publication was cancelled.');
+
+            if ($verified === false) {
+                $this->blobs->resurrect($fresh);
+
+                return $fresh;
             }
 
-            return $fresh;
+            return $this->publishVerified($fresh, $blob);
         });
     }
 
@@ -245,7 +397,7 @@ final readonly class BlobStore implements BlobStoreContract
             $checked = null;
         }
         $interval = $this->mediaConfig->integrityCheckIntervalSeconds;
-        if ($metadata === true && !$heal && $interval > 0 && $checked instanceof CarbonImmutable
+        if ($metadata === true && $blob->status === BlobStatus::Committed && !$heal && $interval > 0 && $checked instanceof CarbonImmutable
             && !$checked->isFuture() && $checked->greaterThan(now()->subSeconds($interval))) {
             return false;
         }

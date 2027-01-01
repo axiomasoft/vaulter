@@ -969,6 +969,7 @@
             "packages/drive/tests/Concurrency/DriveArchiveRaceTest.php",
             "packages/drive/tests/Concurrency/DerivativeRaceTest.php",
             "packages/drive/tests/Concurrency/GcNewRevisionRaceTest.php",
+            "packages/drive/tests/Concurrency/IngestTransactionTest.php",
             "packages/drive/tests/Concurrency/LockOrderRaceTest.php",
             "packages/drive/tests/Concurrency/MoveCycleRaceTest.php",
             "packages/drive/tests/Concurrency/NodeSequenceBoundaryTest.php",

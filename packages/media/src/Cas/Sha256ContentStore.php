@@ -247,11 +247,12 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
     }
 
     /** Null means missing. False requires a digest check before trusting the new identity. */
-    public function matchesMetadata(Blob $blob): ?bool
+    public function matchesMetadata(Blob $blob, bool $pinned = false): ?bool
     {
         $matches = false;
         if ($this->driver instanceof FlysystemStorageDriver && $this->driver->s3Disk($blob->disk) !== null) {
-            $head = $this->driver->identify($blob->storage_key, $blob->disk);
+            $version = $pinned && $blob->storage_version !== $blob->etag ? $blob->storage_version : null;
+            $head = $this->driver->identify($blob->storage_key, $blob->disk, $version);
             if ($head === null) {
                 return null;
             }
@@ -267,16 +268,46 @@ final readonly class Sha256ContentStore implements ContentStore, ListableContent
             $size = $this->driver->disk($blob->disk)->size($blob->storage_key);
         }
 
-        $expected = $blob->size_bytes;
-        if ($blob->wrapped_dek !== null) {
-            $segments = max(1, (int) ceil($expected / SegmentedSecretStreamCipher::SEGMENT_BYTES));
-            $expected += strlen($this->prefix($blob->wrapped_dek)) + $segments * SegmentedSecretStreamCipher::OVERHEAD;
-        }
+        $expected = $this->storedSize($blob);
         if ($size !== null && $size !== $expected) {
             throw new RuntimeException('Stored object size differs from the staged content. Refusing to overwrite.');
         }
 
         return $matches && $size !== null;
+    }
+
+    #[Internal]
+    public function storedSize(Blob $blob): int
+    {
+        $expected = $blob->size_bytes;
+        if ($blob->wrapped_dek !== null) {
+            $segments = max(1, (int) ceil($expected / SegmentedSecretStreamCipher::SEGMENT_BYTES));
+            $expected += strlen($this->prefix($blob->wrapped_dek)) + $segments * SegmentedSecretStreamCipher::OVERHEAD;
+        }
+
+        return $expected;
+    }
+
+    /** Recover the winning envelope after a crash before the row was published. */
+    #[Internal]
+    public function adoptObject(Blob $blob, ?string $tenant): bool
+    {
+        $identity = null;
+        if ($this->driver instanceof FlysystemStorageDriver && $this->driver->s3Disk($blob->disk) !== null) {
+            $identity = $this->driver->identify($blob->storage_key, $blob->disk);
+            if ($identity === null) {
+                return false;
+            }
+            $this->applyVersion($blob, $identity);
+        } elseif (!$this->exists($blob->storage_key, $blob->disk)) {
+            return false;
+        }
+        if ($this->resolveKeys?->__invoke() !== null) {
+            [$keyId, $envelope] = $this->recoverEnvelope($blob, $identity, $tenant);
+            $blob->forceFill(['wrapped_dek' => $envelope, 'encryption_key_id' => $keyId]);
+        }
+
+        return true;
     }
 
     /** @return resource|null */

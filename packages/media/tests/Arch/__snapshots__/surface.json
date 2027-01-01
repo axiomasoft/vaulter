@@ -1393,6 +1393,12 @@
                         "@param resource $stream"
                     ]
                 },
+                "method:commitprepared": {
+                    "kind": "method",
+                    "name": "commitPrepared",
+                    "visibility": "public",
+                    "internal": true
+                },
                 "method:commitstaged": {
                     "kind": "method",
                     "name": "commitStaged",
@@ -1440,6 +1446,18 @@
                 "method:commitstagedrow": {
                     "kind": "method",
                     "name": "commitStagedRow",
+                    "visibility": "public",
+                    "internal": true
+                },
+                "method:discardprepared": {
+                    "kind": "method",
+                    "name": "discardPrepared",
+                    "visibility": "public",
+                    "internal": true
+                },
+                "method:preparestaged": {
+                    "kind": "method",
+                    "name": "prepareStaged",
                     "visibility": "public",
                     "internal": true
                 },

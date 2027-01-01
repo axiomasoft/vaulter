@@ -11,6 +11,7 @@ use Vaulter\Media\Cas\Sha256ContentStore;
 use Vaulter\Media\Configuration\MediaOptions;
 use Vaulter\Media\Contracts\Cas\BlobPins;
 use Vaulter\Media\Contracts\Cas\BlobStore;
+use Vaulter\Media\Contracts\Cas\ContentStore;
 use Vaulter\Media\Contracts\Cas\StorageDriver;
 use Vaulter\Media\Enums\Cas\BlobStatus;
 use Vaulter\Media\Exceptions\Cas\BlobUnavailableException;
@@ -179,3 +180,26 @@ it('reclaims a late write after a pending sweep unless another writer owns the p
         ->and(Blob::query()->sole()->status)->toBe(BlobStatus::Deleted)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 })->with([false, true]);
+
+it('repairs same-size corruption flagged after preparation before publishing', function (): void {
+    $store = app(DefaultBlobStore::class);
+    $scope = BlobScope::tenant('1');
+    $database = app(VaulterDatabase::class);
+    $staged = app(ContentStore::class)->stage(CasTestHelpers::streamFor('good'));
+    try {
+        $row = $store->commitStagedRow($staged, $scope);
+        $prepared = $store->prepareStaged($staged, $scope);
+        expect($prepared->verified)->toBeTrue();
+        Storage::disk('local')->put($row->storage_key, 'oops');
+        $database->transaction(function () use ($row): void {
+            app(BlobLock::class)->acquire($row->scope_key, $row->sha256);
+            app(BlobStoreRepository::class)->recordIntegrity($row, intact: false);
+        });
+
+        $published = $database->transaction(fn () => $store->commitPrepared($prepared, $staged));
+        expect($published->refresh()->integrity_failed_at)->toBeNull()
+            ->and(Storage::disk('local')->get($row->storage_key))->toBe('good');
+    } finally {
+        $staged->discard();
+    }
+});

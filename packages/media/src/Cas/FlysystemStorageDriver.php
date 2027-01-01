@@ -429,7 +429,7 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
             try {
                 return @link($filesystem->path($tempKey), $filesystem->path($key));
             } finally {
-                $this->deleteQuietly($filesystem, $tempKey);
+                @unlink($filesystem->path($tempKey));
             }
         }
         if ($ifNoneMatch && $filesystem->exists($key)) {
