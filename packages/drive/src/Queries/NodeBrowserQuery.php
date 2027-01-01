@@ -27,6 +27,7 @@ use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Operations\NodeLocator;
 use Vaulter\Drive\Repositories\DriveReadRepository;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Support\Identity;
 
@@ -75,7 +76,7 @@ final readonly class NodeBrowserQuery
             return [];
         }
         $model = $this->config->model('node');
-        $nodes = $model::query()->whereKey(array_map(static fn (NodeSnapshot $node): string => $node->id, $snapshots))->get();
+        $nodes = EscapedKeySet::whereKey($model::query(), array_map(static fn (NodeSnapshot $node): string => $node->id, $snapshots))->get();
 
         return $this->access->evaluateMany(actor: $actor, nodes: $nodes);
     }

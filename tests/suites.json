@@ -1116,6 +1116,7 @@
             "packages/drive/tests/Drive/UploadConfigTest.php",
             "packages/drive/tests/Drive/UploadFileTest.php",
             "packages/drive/tests/Drive/VisibleDrivesTest.php",
+            "packages/drive/tests/Drive/WideSubtreeLifecycleTest.php",
             "packages/drive/tests/Events/DriveEventCatalogConformanceTest.php",
             "packages/drive/tests/Events/DriveEventsRecordedTest.php",
             "packages/drive/tests/Events/FileRevisionDeletedEventTest.php",

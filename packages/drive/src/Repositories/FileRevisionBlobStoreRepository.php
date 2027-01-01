@@ -78,7 +78,7 @@ final readonly class FileRevisionBlobStoreRepository
         }
 
         $edges = [];
-        foreach ($this->query()->toBase()->whereIn('file_revision_id', $revisionIds)
+        foreach (EscapedKeySet::whereIn($this->query()->toBase(), 'file_revision_id', $revisionIds)
             ->orderBy('file_revision_id')->orderBy('blob_id')->orderBy('role')->orderBy('ordinal')
             ->get(['file_revision_id', 'blob_id', 'role', 'ordinal']) as $row) {
             $revisionId = Identity::key($row->file_revision_id);
@@ -103,7 +103,7 @@ final readonly class FileRevisionBlobStoreRepository
             return 0;
         }
 
-        return $this->query()->toBase()->whereIn('file_revision_id', $revisionIds)->delete();
+        return EscapedKeySet::whereIn($this->query()->toBase(), 'file_revision_id', $revisionIds)->delete();
     }
 
     /**

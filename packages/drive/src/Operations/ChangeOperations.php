@@ -34,6 +34,7 @@ use Vaulter\Drive\Profiles\ProfilePolicy;
 use Vaulter\Drive\Repositories\Access\GrantReadRepository;
 use Vaulter\Drive\Repositories\Changes\ChangeEntryRepository;
 use Vaulter\Drive\Repositories\Changes\ChangeHeadRepository;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Support\Identity;
 
@@ -181,7 +182,7 @@ final readonly class ChangeOperations
         // A node in the trash, purged or never seen is not visible; the guard rebinds the
         // candidates in a tenant-scoped query of its own.
         $class = $this->config->model('node');
-        $candidates = $ids === [] ? [] : $class::query()->where('drive_id', $drive->getKey())->whereNull('trashed_at')->whereKey(array_values($ids))->get();
+        $candidates = $ids === [] ? [] : EscapedKeySet::whereKey($class::query(), $ids)->where('drive_id', $drive->getKey())->whereNull('trashed_at')->get();
         $visible = [];
         $nodes = $this->guard->visible(context: $context, nodes: $candidates);
         // One mapping pass for the page: heads, stars and documents load in batches.

@@ -11,6 +11,7 @@ use Vaulter\Drive\Data\SearchOptions;
 use Vaulter\Drive\Enums\NodeSort;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 
 #[Internal]
@@ -22,7 +23,7 @@ final readonly class SearchQuery
     {
         $query = $this->nodes->search(storage: $context->drive, term: $term)->whereNull('trashed_at');
         if ($within !== null) {
-            $query->whereKey($this->nodes->subtree($within)->modelKeys());
+            EscapedKeySet::whereKey($query, $this->nodes->subtree($within)->modelKeys());
         }
 
         return $this->pages->page($context, $query, new ListOptions(perPage: $options->perPage, cursor: $options->cursor, sort: NodeSort::Name), 'search', [$term, $within?->id]);

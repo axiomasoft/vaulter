@@ -17,6 +17,7 @@ use Vaulter\Drive\Models\FileRevision;
 use Vaulter\Drive\Models\FileRevisionBlob;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Repositories\FileRevisionStoreRepository;
 use Vaulter\Drive\Repositories\FileStoreRepository;
 
@@ -73,7 +74,8 @@ final readonly class FileContentLifecycle implements NodeContentLifecycle
         }
         $ids = array_map(fn (array $pair): int|string => $pair[1]->id, $pairs);
         $bytes = 0;
-        foreach ($pairs[0][1]->versions()->getModel()->newQuery()->whereIn('file_id', $ids)->orderBy('id')->lockForUpdate()->get() as $revision) {
+        $revisions = $pairs[0][1]->versions()->getModel()->newQuery();
+        foreach (EscapedKeySet::whereIn($revisions, 'file_id', $ids)->orderBy('id')->lockForUpdate()->get() as $revision) {
             $bytes += $revision->size_bytes;
         }
 

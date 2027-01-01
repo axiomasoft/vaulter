@@ -16,6 +16,7 @@ use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Exceptions\Tenancy\TenancyMisconfiguredException;
 use Vaulter\Support\Identity;
 use Vaulter\Tenancy\TenancyBypass;
@@ -111,7 +112,7 @@ final readonly class TenancyBoundary
         }
         $class = $this->models->model('node');
         $fresh = [];
-        foreach ($class::query()->whereKey(array_values($keys))->get() as $row) {
+        foreach (EscapedKeySet::whereKey($class::query(), $keys)->get() as $row) {
             $fresh[Identity::stringify($row->getRawOriginal($row->getKeyName()))] = $row;
         }
         $driveIds = [];
@@ -120,7 +121,7 @@ final readonly class TenancyBoundary
         }
         $driveClass = $this->models->model('drive');
         $drives = [];
-        foreach ($this->constrain($driveClass::query())->whereKey(array_values($driveIds))->get() as $drive) {
+        foreach (EscapedKeySet::whereKey($this->constrain($driveClass::query()), $driveIds)->get() as $drive) {
             $drives[Identity::stringify($drive->getRawOriginal($drive->getKeyName()))] = $drive;
         }
         $result = [];

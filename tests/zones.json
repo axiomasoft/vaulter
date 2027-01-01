@@ -737,6 +737,7 @@
         "packages/drive/tests/Content/ScanEvidenceBoundaryTest.php",
         "packages/drive/tests/Drive/DrivePurgeTest.php",
         "packages/drive/tests/Drive/PurgeDriveLegalHoldForceRlsTest.php",
+        "packages/drive/tests/Drive/WideSubtreeLifecycleTest.php",
         "packages/drive/tests/Feature/ExactListingTest.php",
         "packages/drive/tests/Feature/PurgeTrashTest.php",
         "packages/drive/tests/Feature/QuotaReserveTest.php",

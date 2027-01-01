@@ -25,6 +25,7 @@ use Vaulter\Drive\Enums\ScanStatus;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Models\NodeUserState;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Exceptions\Support\InvalidExtensionResult;
 use Vaulter\Kernel;
 use Vaulter\Support\Identity;
@@ -214,7 +215,7 @@ final readonly class NodeSnapshotMapper
     {
         $class = $this->container->make(DriveOptions::class)->model('drive');
         $tenants = [];
-        foreach ($class::query()->whereKey($driveIds)->get() as $drive) {
+        foreach (EscapedKeySet::whereKey($class::query(), $driveIds)->get() as $drive) {
             $tenants[SnapshotValue::id($drive->getKey())] = ReaderSyncIdentity::tenant($drive->getRawOriginal('tenant_id'));
         }
 
@@ -277,11 +278,12 @@ final readonly class NodeSnapshotMapper
 
                 continue;
             }
-            $missing[] = $node->getKey();
+            $key = $node->getKey();
+            $missing[] = is_int($key) || is_string($key) ? $key : SnapshotValue::id($key);
         }
         if ($missing !== []) {
-            $states = NodeUserState::query()->where('actor_type', $viewer->type)->where('actor_id', $viewer->id)
-                ->whereIn('node_id', $missing)->whereNotNull('starred_at')->pluck('node_id');
+            $states = EscapedKeySet::whereIn(NodeUserState::query(), 'node_id', $missing)
+                ->where('actor_type', $viewer->type)->where('actor_id', $viewer->id)->whereNotNull('starred_at')->pluck('node_id');
             foreach ($states as $nodeId) {
                 $stars[SnapshotValue::id($nodeId)] = true;
             }

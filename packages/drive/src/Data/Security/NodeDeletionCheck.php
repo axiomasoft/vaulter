@@ -11,6 +11,7 @@ use Packman\Attributes\Internal;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Support\TreeGuard;
 use Vaulter\Support\Identity;
@@ -76,13 +77,13 @@ final readonly class NodeDeletionCheck
     public static function forSubtree(string $operation, DriveContext $context, Node $node, Collection $locked, array $ancestors): self
     {
         $nodeIds = array_values($locked->map(static fn (Node $member): string => (string) $member->id)->all());
-        $files = $node->file()->getModel()->newQuery()->whereIn('node_id', $nodeIds)
+        $files = EscapedKeySet::whereIn($node->file()->getModel()->newQuery(), 'node_id', $nodeIds)
             ->orderBy('id')->lockForUpdate()->get(['id', 'node_id']);
         $fileIds = array_values(array_map(Identity::stringify(...), $files->modelKeys()));
         $file = $files->firstWhere('node_id', $node->id);
         $first = $files->first();
-        $revisionIds = $first === null ? [] : array_values($first->versions()->getModel()->newQuery()
-            ->whereIn('file_id', $fileIds)->orderBy('id')->lockForUpdate()->pluck('id')->map(Identity::stringify(...))->all());
+        $revisionIds = $first === null ? [] : array_values(EscapedKeySet::whereIn($first->versions()->getModel()->newQuery(), 'file_id', $fileIds)
+            ->orderBy('id')->lockForUpdate()->pluck('id')->map(Identity::stringify(...))->all());
 
         return new self(
             operation: $operation,

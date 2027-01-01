@@ -12,6 +12,7 @@ use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Support\Identity;
 
@@ -69,7 +70,7 @@ final readonly class NodeLocator
         if ($keys === []) {
             return [];
         }
-        $found = $query->whereKey($keys)->get()->keyBy(fn (Node $node): string => (string) $node->id);
+        $found = EscapedKeySet::whereKey($query, $keys)->get()->keyBy(fn (Node $node): string => (string) $node->id);
         $result = [];
         foreach ($keys as $key) {
             $node = $found->get((string) $key);

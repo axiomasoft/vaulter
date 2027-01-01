@@ -11,6 +11,7 @@ use Vaulter\Drive\Access\ExactListing;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\NodePage;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\ValueObjects\Access\Actor;
 
 /** @internal The current global shared listing; each page evaluates exact View. */
@@ -22,7 +23,7 @@ final readonly class SharedWithActorQuery
     public function execute(Authorizable $actor, ListOptions $options): NodePage
     {
         $model = $this->config->model('node');
-        $query = $model::query()->whereNull('trashed_at')->whereKey($this->access->sharedNodeIds($actor));
+        $query = EscapedKeySet::whereKey($model::query()->whereNull('trashed_at'), $this->access->sharedNodeIds($actor));
 
         return $this->listing->page(
             actor: $actor, candidates: $query,

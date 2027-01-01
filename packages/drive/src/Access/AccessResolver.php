@@ -39,6 +39,7 @@ use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Profiles\ProfilePolicy;
 use Vaulter\Drive\Repositories\Access\GrantReadRepository;
 use Vaulter\Drive\Repositories\DriveReadRepository;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Exceptions\Support\InvalidExtensionResult;
@@ -408,7 +409,7 @@ final class AccessResolver
             $this->boundary->assertNodes($batch);
             $model = $this->vaulterConfig->model('node');
             $keys = array_map(static fn (Node $node): string => Identity::stringify($node->getRawOriginal($node->getKeyName())), $batch);
-            $current = $model::query()->whereKey($keys)->get()->keyBy(static fn (Node $node): string => Identity::stringify($node->id));
+            $current = EscapedKeySet::whereKey($model::query(), $keys)->get()->keyBy(static fn (Node $node): string => Identity::stringify($node->id));
             $batch = array_map(static fn (string $key): Node => $current->get($key)
                 ?? throw NodeNotFoundException::forId('node'), $keys);
         }
