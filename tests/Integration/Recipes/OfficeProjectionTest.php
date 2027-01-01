@@ -54,6 +54,7 @@ it('repairs a lost task from its owner on reverse and duplicate delivery without
 
 it('only serves the exact authorized bytes of a committed resumable upload', function (): void {
     require_once dirname(__DIR__, 3).'/docs/guides/examples/OfficeFileDelivery.php';
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     Storage::fake('local');
     $drive = V1::drive()->actingAs($owner = V1::user());
     $digest = hash('sha256', 'firstlast');
