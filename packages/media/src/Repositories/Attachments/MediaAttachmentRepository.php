@@ -6,9 +6,12 @@ namespace Vaulter\Media\Repositories\Attachments;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\MySqlConnection;
-use Illuminate\Support\Collection;
+use Illuminate\Database\PostgresConnection;
 use Packman\Attributes\Internal;
+use Vaulter\Media\Configuration\MediaOptions;
+use Vaulter\Media\Enums\Cas\BlobStatus;
 use Vaulter\Media\Models\Attachments\MediaAttachment;
+use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 
 /**
@@ -18,6 +21,8 @@ use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 #[Internal]
 final readonly class MediaAttachmentRepository
 {
+    public function __construct(private MediaOptions $mediaOptions) {}
+
     /**
      * @param array<string, mixed> $customProperties
      */
@@ -183,10 +188,8 @@ final readonly class MediaAttachmentRepository
     }
 
     /**
-     * Load tenant-scoped attachments matching browse filters, newest first, for blob deduplication.
-     *
-     * @param  list<string>                     $mimeTypes
-     * @return Collection<int, MediaAttachment>
+     * @param  list<string>                                                                                $mimeTypes
+     * @return array{items: list<array{attachment: MediaAttachment, count: int}>, nextId: int|string|null}
      */
     public function queryLibraryAttachments(
         int|string|null $tenantId,
@@ -194,8 +197,16 @@ final readonly class MediaAttachmentRepository
         ?string $search,
         array $mimeTypes,
         ?string $collection,
-    ): Collection {
-        $query = MediaAttachment::query()->with(['blob', 'conversions.blob']);
+        int $perPage,
+        int|string|null $beforeId,
+        int $offset,
+    ): array {
+        $blobModel = $this->mediaOptions->blobModel();
+        $eligible = $blobModel::query()->select('id as eligible_id')
+            ->where('status', BlobStatus::Committed->value)
+            ->whereNull('quarantined_at')
+            ->whereNull('integrity_failed_at');
+        $query = MediaAttachment::query()->joinSub($eligible, 'eligible', 'blob_id', '=', 'eligible.eligible_id');
 
         if ($enforceTenant) {
             $this->applyTenantFilter($query, $tenantId);
@@ -231,7 +242,46 @@ final readonly class MediaAttachmentRepository
             });
         }
 
-        return $query->orderByDesc('created_at')->orderByDesc('id')->get();
+        // Apply the cursor after grouping so older uses of a previously returned blob cannot reappear.
+        $connection = $query->getConnection();
+        if ($connection instanceof PostgresConnection) {
+            // PostgreSQL has no MAX(uuid).
+            $query->selectRaw('blob_id, id AS latest_id, COUNT(*) OVER (PARTITION BY blob_id) AS attachment_count,
+                ROW_NUMBER() OVER (PARTITION BY blob_id ORDER BY id DESC) AS position_in_blob');
+            $groups = $query->getQuery()->newQuery()->fromSub($query, 'ranked')->where('position_in_blob', 1);
+        } else {
+            $query->selectRaw('blob_id, MAX(id) AS latest_id, COUNT(*) AS attachment_count')->groupBy('blob_id');
+            $groups = $query->getQuery()->newQuery()->fromSub($query, 'grouped');
+        }
+
+        if ($beforeId !== null) {
+            $groups->where('latest_id', '<', $beforeId);
+        } elseif ($offset > 0) {
+            $groups->offset($offset);
+        }
+
+        /** @var array<int|string, int|string> $counts */
+        $counts = $groups->orderByDesc('latest_id')->limit($perPage + 1)
+            ->pluck('attachment_count', 'latest_id')->all();
+        $hasMore = count($counts) > $perPage;
+        if ($hasMore) {
+            array_pop($counts);
+        }
+
+        $attachments = MediaAttachment::query()->with(['blob', 'conversions.blob'])
+            ->whereIn('id', array_keys($counts))->get()->keyBy('id');
+        $items = [];
+        foreach ($counts as $id => $count) {
+            $attachment = $attachments->get($id);
+            $blob = $attachment?->blob;
+            // A blob may have become unavailable between selecting the page and loading relations.
+            if ($attachment === null || !$blob instanceof Blob || $blob->isQuarantined() || !$blob->isIntact() || $blob->status !== BlobStatus::Committed) {
+                continue;
+            }
+            $items[] = ['attachment' => $attachment, 'count' => (int) $count];
+        }
+
+        return ['items' => $items, 'nextId' => $hasMore ? array_key_last($counts) : null];
     }
 
     /** @param Builder<MediaAttachment> $query */

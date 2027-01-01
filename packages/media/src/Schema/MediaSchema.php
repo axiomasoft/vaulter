@@ -205,6 +205,7 @@ final class MediaSchema implements ModuleSchema
         $table->index(['model_type', 'model_id', 'collection', 'sort_order'], $name.'_slot_idx');
         $table->index('blob_id', $name.'_blob_idx');
         $table->index(['tenant_id', 'created_at'], $name.'_tenant_created_idx');
+        $table->index(['tenant_id', 'blob_id', 'id'], $name.'_tenant_blob_id_idx');
 
         $table->foreign('blob_id', $name.'_blob_fk')
             ->references('id')

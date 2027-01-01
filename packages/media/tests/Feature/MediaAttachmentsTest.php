@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Vaulter\Configuration\DatabaseOptions;
+use Vaulter\Configuration\IdsOptions;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
 use Vaulter\Media\Cas\BlobGarbageCollector;
+use Vaulter\Media\Configuration\MediaOptions;
 use Vaulter\Media\Content\ImmutableContentIdentity;
 use Vaulter\Media\Content\ScanInput;
 use Vaulter\Media\Content\ScanResult;
@@ -34,6 +38,7 @@ use Vaulter\Media\Tests\Fixtures\TestMediaEntry;
 use Vaulter\Media\ValueObjects\Attachments\AssetQuery;
 use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 use Vaulter\Media\ValueObjects\Attachments\MediaInput;
+use Vaulter\Schema\AutoIncrementIds;
 
 beforeEach(function (): void {
     Storage::fake('local');
@@ -438,4 +443,145 @@ it('holds the SQLite writer lock through the outer transaction even for an empty
         app()->instance(DatabaseOptions::class, $original);
         unlink($file);
     }
+});
+
+function seedLibraryAttachment(int $id, int $blobId, array $state = []): void
+{
+    if ($blobId === $id) {
+        Blob::query()->insert($state + [
+            'id' => $blobId,
+            'scope_key' => 'library',
+            'disk' => 'local',
+            'sha256' => hash('sha256', (string) $blobId),
+            'size_bytes' => 1,
+            'storage_key' => 'library/'.$blobId,
+            'status' => BlobStatus::Committed->value,
+        ]);
+    }
+
+    MediaAttachment::query()->insert([
+        'id' => $id,
+        'model_type' => TestMediaEntry::class,
+        'model_id' => 1,
+        'blob_id' => $blobId,
+        'name' => 'Asset '.$id,
+        'file_name' => $id.'.txt',
+        'mime_type' => 'text/plain',
+        'size_bytes' => 1,
+        'created_at' => now(),
+    ]);
+}
+
+it('pages library assets by latest matching attachment without repeating blobs after inserts', function (): void {
+    seedLibraryAttachment(1, 1);
+    seedLibraryAttachment(2, 2);
+    seedLibraryAttachment(3, 3);
+    seedLibraryAttachment(4, 1);
+
+    $first = Media::browseAssets(new AssetQuery(perPage: 2));
+    expect(array_column($first->items, 'name'))->toBe(['Asset 4', 'Asset 3'])
+        ->and($first->items[0]->attachmentCount)->toBe(2)
+        ->and($first->scanned)->toBe(2)
+        ->and($first->nextCursor)->not->toBeNull();
+
+    seedLibraryAttachment(5, 5);
+    $last = Media::browseAssets(new AssetQuery(perPage: 2, cursor: $first->nextCursor));
+    expect(array_column($last->items, 'name'))->toBe(['Asset 2'])
+        ->and($last->scanned)->toBe(1)
+        ->and($last->nextCursor)->toBeNull();
+});
+
+it('accepts a legacy library offset and resumes with a keyset cursor', function (): void {
+    foreach (range(1, 3) as $id) {
+        seedLibraryAttachment($id, $id);
+    }
+
+    $page = Media::browseAssets(new AssetQuery(perPage: 1, cursor: base64_encode('o:1')));
+    expect($page->items[0]->name)->toBe('Asset 2');
+    seedLibraryAttachment(4, 4);
+    $next = Media::browseAssets(new AssetQuery(perPage: 1, cursor: $page->nextCursor));
+    expect($next->items[0]->name)->toBe('Asset 1')
+        ->and($next->nextCursor)->toBeNull();
+});
+
+it('binds library cursors numerically for a custom integer strategy', function (): void {
+    app()->instance(IdsOptions::class, new IdsOptions(
+        strategy: 'custom',
+        strategies: ['custom' => AutoIncrementIds::class],
+    ));
+    seedLibraryAttachment(1, 1);
+    seedLibraryAttachment(2, 2);
+
+    $first = Media::browseAssets(new AssetQuery(perPage: 1));
+    $next = Media::browseAssets(new AssetQuery(perPage: 1, cursor: $first->nextCursor));
+
+    expect(array_column($next->items, 'name'))->toBe(['Asset 1'])
+        ->and($next->nextCursor)->toBeNull();
+});
+
+it('applies configured blob scopes before limiting the library page', function (): void {
+    $model = new class extends Blob {};
+    $model::addGlobalScope('visible', static fn (Builder $query) => $query->where('id', 1));
+    config()->set('vaulter-media.models.blob', $model::class);
+    app()->forgetInstance(MediaOptions::class);
+    seedLibraryAttachment(1, 1);
+    seedLibraryAttachment(2, 2);
+
+    $page = Media::browseAssets(new AssetQuery(perPage: 1));
+
+    expect(array_column($page->items, 'name'))->toBe(['Asset 1'])
+        ->and($page->nextCursor)->toBeNull();
+});
+
+it('excludes unavailable blobs before limiting the library page', function (): void {
+    seedLibraryAttachment(1, 1);
+    seedLibraryAttachment(2, 2, ['quarantined_at' => now()]);
+    seedLibraryAttachment(3, 3, ['status' => BlobStatus::Pending->value]);
+    seedLibraryAttachment(4, 4, ['integrity_failed_at' => now()]);
+
+    $page = Media::browseAssets(new AssetQuery(perPage: 1));
+    expect(array_column($page->items, 'name'))->toBe(['Asset 1'])
+        ->and($page->nextCursor)->toBeNull();
+});
+
+it('limits the library group query and hydrates only the requested attachments and blobs', function (): void {
+    foreach (range(1, 12) as $id) {
+        seedLibraryAttachment($id, $id);
+    }
+
+    $queries = [];
+    app(VaulterDatabase::class)->connection()->listen(static function (QueryExecuted $event) use (&$queries): void {
+        if (str_contains($event->sql, 'media_attachments')) {
+            $queries[] = strtolower($event->sql);
+        }
+    });
+    $attachments = $blobs = 0;
+    MediaAttachment::retrieved(static function () use (&$attachments): void {
+        $attachments++;
+    });
+    Blob::retrieved(static function () use (&$blobs): void {
+        $blobs++;
+    });
+
+    Media::browseAssets(new AssetQuery(perPage: 2));
+    expect($queries[0])->toContain('limit 3', 'count(*)')
+        ->and($attachments)->toBe(2)
+        ->and($blobs)->toBe(2);
+
+    if (app(VaulterDatabase::class)->connection() instanceof PostgresConnection) {
+        expect($queries[0])->toContain('row_number()')->not->toContain('max(id)');
+    }
+});
+
+it('adds the library index to existing attachment tables and tolerates a fresh schema', function (): void {
+    $migration = require __DIR__.'/../../database/migrations/0001_01_01_000107_add_library_index_to_v_media_attachments_table.php';
+    $schema = app(VaulterDatabase::class)->connection()->getSchemaBuilder();
+    $table = app(DatabaseOptions::class)->table('media_attachments');
+    $columns = ['tenant_id', 'blob_id', 'id'];
+
+    $migration->down();
+    expect($schema->hasIndex($table, $columns))->toBeFalse();
+    $migration->up();
+    $migration->up();
+    expect($schema->hasIndex($table, $columns))->toBeTrue();
 });

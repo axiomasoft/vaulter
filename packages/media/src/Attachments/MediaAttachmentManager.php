@@ -10,6 +10,8 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\MySqlConnection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use RuntimeException;
@@ -50,6 +52,8 @@ use Vaulter\Media\ValueObjects\Attachments\AssetQuery;
 use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 use Vaulter\Media\ValueObjects\Attachments\MediaInput;
 use Vaulter\Media\ValueObjects\Cas\BlobScope;
+use Vaulter\Models\Casts\IntegerKey;
+use Vaulter\Schema\IdStrategyResolver;
 use Vaulter\Support\Identity;
 use Vaulter\Tenancy\TenancyBypass;
 
@@ -69,6 +73,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         private VaulterDatabase $database,
         private MediaOptions $mediaOptions,
         private IdsOptions $idsOptions,
+        private IdStrategyResolver $idStrategyResolver,
         private TenancyOptions $tenancyOptions,
         private Container $container,
         private TenancyBypass $tenancyBypass,
@@ -743,41 +748,28 @@ final readonly class MediaAttachmentManager implements MediaLibrary
     public function browseAssets(?AssetQuery $query = null): Page
     {
         $query ??= new AssetQuery;
-        $rows = $this->attachments->queryLibraryAttachments(
+        [$beforeId, $offset] = $this->decodeCursor($query->cursor);
+        $page = $this->attachments->queryLibraryAttachments(
             tenantId: $this->currentTenantId(),
             enforceTenant: $this->shouldEnforceTenant(),
             search: $query->search,
             mimeTypes: $query->mimeTypes,
             collection: $query->collection,
+            perPage: $query->perPage,
+            beforeId: $beforeId,
+            offset: $offset,
         );
 
-        // Deduplicate by blob_id, keeping the newest attachment's metadata + total usage count.
-        /** @var array<string, array{attachment: MediaAttachment, count: int}> $grouped */
-        $grouped = [];
-        foreach ($rows as $row) {
-            if (!$row->blob instanceof Blob || $row->blob->isQuarantined() || !$row->blob->isIntact() || $row->blob->status !== BlobStatus::Committed) {
-                continue;
-            }
-            $blobKey = Identity::stringify($row->blob_id);
-            if (!isset($grouped[$blobKey])) {
-                $grouped[$blobKey] = ['attachment' => $row, 'count' => 1];
-            } else {
-                $grouped[$blobKey]['count']++;
-            }
-        }
-
-        $all = array_values($grouped);
-        $offset = $this->decodeCursor($query->cursor);
-        $slice = array_slice($all, $offset, $query->perPage);
-        $hasMore = ($offset + $query->perPage) < count($all);
-        $nextCursor = $hasMore ? $this->encodeCursor($offset + $query->perPage) : null;
-
         $items = [];
-        foreach ($slice as $entry) {
+        foreach ($page['items'] as $entry) {
             $items[] = $this->toAssetSnapshot($entry['attachment'], $entry['count']);
         }
 
-        return new Page(items: $items, nextCursor: $nextCursor, scanned: count($all));
+        return new Page(
+            items: $items,
+            nextCursor: $page['nextId'] === null ? null : $this->encodeCursor($page['nextId']),
+            scanned: count($items),
+        );
     }
 
     public function assetForBlob(int|string $blobId): ?MediaAssetSnapshot
@@ -1321,24 +1313,48 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         return $blobTenant === $tenantId;
     }
 
-    private function encodeCursor(int $offset): string
+    private function encodeCursor(int|string $latestId): string
     {
-        return rtrim(strtr(base64_encode('o:'.$offset), '+/', '-_'), '=');
+        return rtrim(strtr(base64_encode('i:'.$latestId), '+/', '-_'), '=');
     }
 
-    private function decodeCursor(?string $cursor): int
+    /** @return array{int|string|null, int} */
+    private function decodeCursor(?string $cursor): array
     {
-        if ($cursor === null || $cursor === '') {
-            return 0;
-        }
-
-        $decoded = base64_decode(strtr($cursor, '-_', '+/'), true);
-        if (!is_string($decoded) || !str_starts_with($decoded, 'o:')) {
-            return 0;
+        $decoded = base64_decode(strtr($cursor ?? '', '-_', '+/'), true);
+        if (!is_string($decoded)) {
+            return [null, 0];
         }
 
         $value = substr($decoded, 2);
+        // Accept legacy offsets for one release. All subsequent pages emit keyset cursors.
+        if (str_starts_with($decoded, 'o:') && ctype_digit($value)) {
+            return [null, (int) $value];
+        }
 
-        return ctype_digit($value) ? (int) $value : 0;
+        if (!str_starts_with($decoded, 'i:') || $value === '') {
+            return [null, 0];
+        }
+
+        if ($this->idStrategyResolver->resolve()->cast() === IntegerKey::class) {
+            // SQLite MAX(id) has no column affinity. Bind integer keys numerically.
+            $id = filter_var($value, FILTER_VALIDATE_INT);
+            if ($id !== false) {
+                return [$id, 0];
+            }
+
+            // MySQL unsigned keys can exceed PHP_INT_MAX.
+            $unsigned = ctype_digit($value) && strlen($value) <= 20 && $this->database->connection() instanceof MySqlConnection;
+
+            return [$unsigned ? $value : null, 0];
+        }
+
+        $valid = match ($this->idsOptions->strategy) {
+            'uuid7' => Str::isUuid($value),
+            'ulid' => Str::isUlid($value),
+            default => true,
+        };
+
+        return [$valid ? $value : null, 0];
     }
 }

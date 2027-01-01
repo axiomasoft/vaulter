@@ -837,6 +837,14 @@
             "action": "keep",
             "phase": "stay",
             "why": "media owns collection slot locks for polymorphic attachments"
+        },
+        {
+            "match": "file",
+            "value": "packages/media/database/migrations/0001_01_01_000107_add_library_index_to_v_media_attachments_table.php",
+            "owner": "media",
+            "action": "keep",
+            "phase": "stay",
+            "why": "media owns the tenant and blob index for library browsing"
         }
     ]
 }

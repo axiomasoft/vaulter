@@ -32011,6 +32011,40 @@
                 "mysql": {
                     "columns": [
                         "tenant_id",
+                        "blob_id",
+                        "id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(tenant_id, blob_id, id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "tenant_id",
+                        "blob_id",
+                        "id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_tenant_blob_id_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "tenant_id",
                         "created_at"
                     ],
                     "method": "BTREE",
@@ -36114,6 +36148,17 @@
             },
             "tables": [
                 "v_media_slots"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000107_add_library_index_to_v_media_attachments_table.php",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000107_add_library_index_to_v_media_attachments_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_media_attachments"
             ]
         },
         {
