@@ -13,8 +13,7 @@ use Vaulter\Drive\Naming\NamePolicy;
  * The canonical form of a node name and its comparison key. A name is a single
  * tree segment, so separators, control characters and the `.`/`..` path aliases
  * are rejected rather than escaped. NFC keeps visually identical names (a
- * precomposed `é` and `e` + combining accent) from coexisting as siblings; without
- * ext-intl the name is kept as given.
+ * precomposed `é` and `e` + combining accent) from coexisting as siblings.
  *
  * Nothing is trimmed: a name with edge whitespace is either kept exactly (the
  * permissive policy) or refused (the portable policy) — never silently changed.
@@ -71,12 +70,12 @@ final class NodeName
 
     private static function nfc(string $name): string
     {
-        if (!class_exists(Normalizer::class)) {
-            return $name;
-        }
-
         $normalized = Normalizer::normalize($name, Normalizer::FORM_C);
 
-        return is_string($normalized) ? $normalized : $name;
+        if (!is_string($normalized)) {
+            throw InvalidNodeNameException::forName($name, InvalidNodeNameException::RESERVED_CHAR);
+        }
+
+        return $normalized;
     }
 }

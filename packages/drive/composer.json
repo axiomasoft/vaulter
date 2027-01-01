@@ -25,6 +25,8 @@
     },
     "require": {
         "php": ">=8.5 <8.7",
+        "ext-intl": "*",
+        "ext-zip": "*",
         "axiomasoft/packman": "^0.1",
         "axiomasoft/packman-plugins": "^0.1",
         "axiomasoft/packman-schema": "^0.1",
