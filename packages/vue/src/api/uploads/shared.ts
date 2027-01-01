@@ -11,6 +11,7 @@ export interface ResumableUploadOptions {
 
 /** What a protocol runner needs from a running upload. */
 export interface UploadRun {
+  signal?: AbortSignal
   total: number
   chunkSize: number
   onProgress?: (sent: number, total: number) => void

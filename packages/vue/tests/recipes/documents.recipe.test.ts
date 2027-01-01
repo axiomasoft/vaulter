@@ -81,7 +81,7 @@ describe('documents guide', () => {
     })
 
     expect(update).toHaveBeenCalledTimes(2)
-    expect(update).toHaveBeenNthCalledWith(1, '77', nextTipTapDoc, { etag: '"77.0.3"' })
+    expect(update).toHaveBeenNthCalledWith(1, '77', nextTipTapDoc, { etag: '"77.0.3"' }, { signal: expect.any(AbortSignal) })
   })
 
   it('takes a named snapshot', async () => {

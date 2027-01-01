@@ -236,7 +236,7 @@ describe('VaulterDocumentNode', () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
     await flushAll()
 
-    expect(update).toHaveBeenCalledWith('20', { type: 'doc', mine: true }, { etag: '"20.0.1"' })
+    expect(update).toHaveBeenCalledWith('20', { type: 'doc', mine: true }, { etag: '"20.0.1"' }, { signal: expect.any(AbortSignal) })
     expect(update).toHaveBeenCalledTimes(1)
     expect(contentFn).toHaveBeenCalledTimes(2)
     expect(wrapper.get('.draft').text()).toBe(JSON.stringify({ type: 'doc', mine: true }))
@@ -357,7 +357,7 @@ describe('VaulterDocumentNode', () => {
     await button.trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 5))
 
-    expect(update).toHaveBeenCalledWith('20', { type: 'doc', typed: true }, { etag: '"20.0.1"' })
+    expect(update).toHaveBeenCalledWith('20', { type: 'doc', typed: true }, { etag: '"20.0.1"' }, { signal: expect.any(AbortSignal) })
   })
 
   it('a collaborative document without an installed adapter is edited through the REST autosave', async () => {
@@ -379,7 +379,7 @@ describe('VaulterDocumentNode', () => {
     await button.trigger('click')
     await new Promise((resolve) => setTimeout(resolve, 5))
 
-    expect(update).toHaveBeenCalledWith('20', { type: 'doc', typed: true }, { etag: '"20.0.1"' })
+    expect(update).toHaveBeenCalledWith('20', { type: 'doc', typed: true }, { etag: '"20.0.1"' }, { signal: expect.any(AbortSignal) })
   })
 
   it('does not open a session when collaboration is switched off by the prop', async () => {
@@ -541,7 +541,7 @@ describe('VaulterDocumentNode', () => {
     const nextNode = makeDocument({ id: '21' })
     await wrapper.setProps({ node: nextNode })
     await flushAll()
-    expect(contentFn).toHaveBeenLastCalledWith('21')
+    expect(contentFn).toHaveBeenLastCalledWith('21', { signal: expect.any(AbortSignal) })
     vi.useRealTimers()
 
     // Async schema-outdated & session-failed slots

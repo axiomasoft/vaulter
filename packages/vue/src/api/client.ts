@@ -1,5 +1,5 @@
 import { VaulterApiError } from './errors'
-import { createTransport, isStrongEtag, type Transport, type VaulterClientOptions } from './transport'
+import { createTransport, isStrongEtag, type RequestOptions, type Transport, type VaulterClientOptions } from './transport'
 import {
   abortedError,
   DEFAULT_CHUNK_SIZE,
@@ -45,7 +45,7 @@ import type {
   UploadSession,
 } from './types'
 
-export type { VaulterClientOptions } from './transport'
+export type { RequestOptions, VaulterClientOptions } from './transport'
 
 interface Envelope<T> {
   data: T
@@ -90,159 +90,161 @@ export interface RestrictInheritanceOptions extends IfMatch {
  */
 export interface VaulterClient {
   drives: {
-    get(driveId: DriveId): Promise<Drive>
-    archive(driveId: DriveId, options: IfMatch): Promise<Drive>
-    unarchive(driveId: DriveId, options: IfMatch): Promise<Drive>
+    get(driveId: DriveId, request?: RequestOptions): Promise<Drive>
+    archive(driveId: DriveId, options: IfMatch, request?: RequestOptions): Promise<Drive>
+    unarchive(driveId: DriveId, options: IfMatch, request?: RequestOptions): Promise<Drive>
     /** Start deleting a drive (it becomes `deleting`). */
-    delete(driveId: DriveId, options: IfMatch): Promise<Drive>
+    delete(driveId: DriveId, options: IfMatch, request?: RequestOptions): Promise<Drive>
   }
 
   nodes: {
     /** The direct children of a folder (or the drive root). Cursor-paged. */
-    children(driveId: DriveId, query?: ListNodesQuery): Promise<CursorPage<Node>>
-    search(driveId: DriveId, q: string, query?: CursorQuery): Promise<CursorPage<Node>>
-    starred(driveId: DriveId, query?: CursorQuery): Promise<CursorPage<Node>>
+    children(driveId: DriveId, query?: ListNodesQuery, request?: RequestOptions): Promise<CursorPage<Node>>
+    search(driveId: DriveId, q: string, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node>>
+    starred(driveId: DriveId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node>>
     /** The cross-drive "shared with me" listing. */
-    shared(query?: CursorQuery): Promise<CursorPage<Node>>
-    get(nodeId: NodeId): Promise<Node>
+    shared(query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node>>
+    get(nodeId: NodeId, request?: RequestOptions): Promise<Node>
     /** A node with `include=breadcrumb` (and optionally its first children page). */
-    getWithIncludes(nodeId: NodeId, include: Array<'breadcrumb' | 'children'>): Promise<NodeWithIncludes>
-    update(nodeId: NodeId, patch: { name: string }, options: IfMatch): Promise<Node>
+    getWithIncludes(nodeId: NodeId, include: Array<'breadcrumb' | 'children'>, request?: RequestOptions): Promise<NodeWithIncludes>
+    update(nodeId: NodeId, patch: { name: string }, options: IfMatch, request?: RequestOptions): Promise<Node>
     setProperties(
       nodeId: NodeId,
       patch: { namespace: string, set?: Record<string, unknown>, unset?: string[] },
       options: IfMatch,
+      request?: RequestOptions,
     ): Promise<Node>
-    move(nodeId: NodeId, destinationId: NodeId | null, options: NodeMoveOptions): Promise<Node>
-    copy(nodeId: NodeId, destinationId?: NodeId | null, options?: { name?: string }): Promise<Node>
-    trash(nodeId: NodeId, options: IfMatch): Promise<Node>
-    restore(nodeId: NodeId, options: NodeRestoreOptions): Promise<Node>
+    move(nodeId: NodeId, destinationId: NodeId | null, options: NodeMoveOptions, request?: RequestOptions): Promise<Node>
+    copy(nodeId: NodeId, destinationId?: NodeId | null, options?: { name?: string }, request?: RequestOptions): Promise<Node>
+    trash(nodeId: NodeId, options: IfMatch, request?: RequestOptions): Promise<Node>
+    restore(nodeId: NodeId, options: NodeRestoreOptions, request?: RequestOptions): Promise<Node>
     /** Purge a trashed node for good. */
-    purge(nodeId: NodeId, options: IfMatch): Promise<void>
-    star(nodeId: NodeId): Promise<Node>
-    unstar(nodeId: NodeId): Promise<Node>
-    abilities(nodeId: NodeId, options?: { explain?: string }): Promise<AbilitiesExplained>
+    purge(nodeId: NodeId, options: IfMatch, request?: RequestOptions): Promise<void>
+    star(nodeId: NodeId, request?: RequestOptions): Promise<Node>
+    unstar(nodeId: NodeId, request?: RequestOptions): Promise<Node>
+    abilities(nodeId: NodeId, options?: { explain?: string }, request?: RequestOptions): Promise<AbilitiesExplained>
   }
 
   trash: {
-    list(driveId: DriveId, query?: CursorQuery): Promise<CursorPage<Node>>
+    list(driveId: DriveId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node>>
     /** Purge the whole trash; resolves to the number of purged nodes. */
-    empty(driveId: DriveId): Promise<number>
+    empty(driveId: DriveId, request?: RequestOptions): Promise<number>
   }
 
   folders: {
-    create(driveId: DriveId, input: { name: string, parentId?: NodeId | null }): Promise<Node>
+    create(driveId: DriveId, input: { name: string, parentId?: NodeId | null }, request?: RequestOptions): Promise<Node>
   }
 
   files: {
     /** A simple one-request upload (multipart). */
-    upload(driveId: DriveId, file: Blob, options?: { parentId?: NodeId | null, name?: string }): Promise<Node>
+    upload(driveId: DriveId, file: Blob, options?: { parentId?: NodeId | null, name?: string }, request?: RequestOptions): Promise<Node>
     /** The base-prefixed URL the browser hits to stream the current head. */
     downloadUrl(nodeId: NodeId): string
     /**
      * Bytes of the current head. A `direct_signed` 302 is not followed (fetch would fail CORS
      * on the signed URL); that rejects with a 3xx `VaulterApiError` so the caller can open `downloadUrl`.
      */
-    download(nodeId: NodeId): Promise<Blob>
-    revisions(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<FileRevision>>
-    addRevision(nodeId: NodeId, file: Blob, options: IfMatch): Promise<FileRevision>
+    download(nodeId: NodeId, request?: RequestOptions): Promise<Blob>
+    revisions(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<FileRevision>>
+    addRevision(nodeId: NodeId, file: Blob, options: IfMatch, request?: RequestOptions): Promise<FileRevision>
     revisionDownloadUrl(nodeId: NodeId, revisionId: string): string
-    downloadRevision(nodeId: NodeId, revisionId: string): Promise<Blob>
-    restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch): Promise<FileRevision>
-    setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean): Promise<FileRevision>
-    deleteRevision(nodeId: NodeId, revisionId: string): Promise<void>
+    downloadRevision(nodeId: NodeId, revisionId: string, request?: RequestOptions): Promise<Blob>
+    restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch, request?: RequestOptions): Promise<FileRevision>
+    setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean, request?: RequestOptions): Promise<FileRevision>
+    deleteRevision(nodeId: NodeId, revisionId: string, request?: RequestOptions): Promise<void>
   }
 
   uploads: {
     /** Open a resumable session and return the runner (`start()` / `abort()`). */
-    start(driveId: DriveId, file: Blob, options?: StartUploadOptions): ResumableUpload
+    start(driveId: DriveId, file: Blob, options?: StartUploadOptions, request?: RequestOptions): ResumableUpload
     /** Poll a session (its `received_bytes` is the authoritative resume offset). */
-    show(uploadId: string): Promise<UploadSession>
+    show(uploadId: string, request?: RequestOptions): Promise<UploadSession>
   }
 
   documents: {
-    create(driveId: DriveId, input: CreateDocumentInput): Promise<Node>
-    content(nodeId: NodeId): Promise<DocumentContent>
-    update(nodeId: NodeId, content: DocumentBody, options: IfMatch): Promise<DocumentContent>
-    export(nodeId: NodeId, format: string, options?: { revision?: string }): Promise<DocumentExport>
-    revisions(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<DocumentRevision>>
-    revision(nodeId: NodeId, revisionId: string): Promise<DocumentRevisionWithContent>
-    snapshot(nodeId: NodeId, options?: { label?: string | null, keepForever?: boolean }): Promise<DocumentRevision>
+    create(driveId: DriveId, input: CreateDocumentInput, request?: RequestOptions): Promise<Node>
+    content(nodeId: NodeId, request?: RequestOptions): Promise<DocumentContent>
+    update(nodeId: NodeId, content: DocumentBody, options: IfMatch, request?: RequestOptions): Promise<DocumentContent>
+    export(nodeId: NodeId, format: string, options?: { revision?: string }, request?: RequestOptions): Promise<DocumentExport>
+    revisions(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<DocumentRevision>>
+    revision(nodeId: NodeId, revisionId: string, request?: RequestOptions): Promise<DocumentRevisionWithContent>
+    snapshot(nodeId: NodeId, options?: { label?: string | null, keepForever?: boolean }, request?: RequestOptions): Promise<DocumentRevision>
     copyRevision(
       nodeId: NodeId,
       revisionId: string,
       options?: { destinationId?: NodeId | null, name?: string | null, onConflict?: 'fail' | 'rename' },
+      request?: RequestOptions,
     ): Promise<Node>
-    setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean): Promise<DocumentRevision>
-    restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch): Promise<DocumentContent>
+    setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean, request?: RequestOptions): Promise<DocumentRevision>
+    restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch, request?: RequestOptions): Promise<DocumentContent>
     /** Mint a realtime session; the backend answers a different `schemaVersion` with a read-only one. */
-    collaborationSession(nodeId: NodeId, options?: { schemaVersion?: number }): Promise<CollaborationSession>
+    collaborationSession(nodeId: NodeId, options?: { schemaVersion?: number }, request?: RequestOptions): Promise<CollaborationSession>
   }
 
   grants: {
     /** One page of grants with the access tag: pass `meta.next_cursor` back until it is null (an empty page may still have one). */
-    page(nodeId: NodeId, query?: CursorQuery): Promise<GrantPage>
+    page(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<GrantPage>
     /** Every grant: reads all pages, and rejects rather than return a partial set. */
-    list(nodeId: NodeId): Promise<Grant[]>
+    list(nodeId: NodeId, request?: RequestOptions): Promise<Grant[]>
     /**
      * The complete grant set with the node's access tag, the `etag` a revoke or an inheritance change sends. All pages are
      * read; a tag that changes between pages, an error or a repeated cursor rejects and nothing partial is returned.
      */
-    listTagged(nodeId: NodeId): Promise<GrantList>
-    create(nodeId: NodeId, input: CreateGrantInput): Promise<Grant>
+    listTagged(nodeId: NodeId, request?: RequestOptions): Promise<GrantList>
+    create(nodeId: NodeId, input: CreateGrantInput, request?: RequestOptions): Promise<Grant>
     /** Needs the access tag of the node (`grants.listTagged().etag`). */
-    revoke(nodeId: NodeId, grantId: string, options: IfMatch): Promise<void>
+    revoke(nodeId: NodeId, grantId: string, options: IfMatch, request?: RequestOptions): Promise<void>
   }
 
   access: {
     /** Needs the access tag of the node; the answer is the node with its own ETag. */
-    restrictInheritance(nodeId: NodeId, options: RestrictInheritanceOptions): Promise<Node>
-    restoreInheritance(nodeId: NodeId, options: IfMatch): Promise<Node>
+    restrictInheritance(nodeId: NodeId, options: RestrictInheritanceOptions, request?: RequestOptions): Promise<Node>
+    restoreInheritance(nodeId: NodeId, options: IfMatch, request?: RequestOptions): Promise<Node>
   }
 
   shares: {
     /** One page of share links: pass `meta.next_cursor` back until it is null (an empty page may still have one). */
-    page(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Share>>
+    page(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Share>>
     /** Every share link: reads all pages, and rejects rather than return a partial set. */
-    list(nodeId: NodeId): Promise<Share[]>
+    list(nodeId: NodeId, request?: RequestOptions): Promise<Share[]>
     /** Mint a share link — the response carries the raw token EXACTLY ONCE. */
-    create(nodeId: NodeId, input?: CreateShareInput): Promise<MintedShare>
-    update(nodeId: NodeId, shareId: string, input: UpdateShareInput, options: IfMatch): Promise<Share>
+    create(nodeId: NodeId, input?: CreateShareInput, request?: RequestOptions): Promise<MintedShare>
+    update(nodeId: NodeId, shareId: string, input: UpdateShareInput, options: IfMatch, request?: RequestOptions): Promise<Share>
     /** Replace the token: the old one stops working at once; the new raw token comes ONCE. */
-    rotate(nodeId: NodeId, shareId: string, options: IfMatch): Promise<MintedShare>
-    revoke(nodeId: NodeId, shareId: string, options: IfMatch): Promise<void>
+    rotate(nodeId: NodeId, shareId: string, options: IfMatch, request?: RequestOptions): Promise<MintedShare>
+    revoke(nodeId: NodeId, shareId: string, options: IfMatch, request?: RequestOptions): Promise<void>
   }
 
   publicShares: {
     /** The shared node. `session` is set when the response sends `X-Share-Session`. */
-    get(token: string, access?: ShareAccess): Promise<PublicNode>
+    get(token: string, access?: ShareAccess, request?: RequestOptions): Promise<PublicNode>
     /** One page of a shared folder. `session` is set when the response sends `X-Share-Session`. */
-    nodes(token: string, query?: CursorQuery, access?: ShareAccess): Promise<CursorPage<PublicNode>>
+    nodes(token: string, query?: CursorQuery, access?: ShareAccess, request?: RequestOptions): Promise<CursorPage<PublicNode>>
     /** URL only: an anchor can send neither the share session nor the password. */
     downloadUrl(token: string, nodeId?: NodeId): string
     /**
      * Trade the password of a protected link for a download path an anchor can open: the password goes in the body,
      * the path carries a grant for that one file that expires after a few minutes.
      */
-    unlock(token: string, password: string, nodeId?: NodeId): Promise<ShareUnlock>
+    unlock(token: string, password: string, nodeId?: NodeId, request?: RequestOptions): Promise<ShareUnlock>
   }
 
   comments: {
-    list(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Comment>>
-    add(nodeId: NodeId, input: CreateCommentInput): Promise<Comment>
-    resolve(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment>
-    remove(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment | void>
+    list(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Comment>>
+    add(nodeId: NodeId, input: CreateCommentInput, request?: RequestOptions): Promise<Comment>
+    resolve(nodeId: NodeId, commentId: string, options: IfMatch, request?: RequestOptions): Promise<Comment>
+    remove(nodeId: NodeId, commentId: string, options: IfMatch, request?: RequestOptions): Promise<Comment | void>
   }
 
   activity: {
-    forDrive(driveId: DriveId, query?: CursorQuery): Promise<CursorPage<Activity>>
-    forNode(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Activity>>
+    forDrive(driveId: DriveId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Activity>>
+    forNode(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Activity>>
   }
 
   changes: {
     /** The cursor to start following the drive from "now". */
-    start(driveId: DriveId): Promise<string>
-    list(driveId: DriveId, query: { cursor: string, limit?: number }): Promise<ChangePage>
+    start(driveId: DriveId, request?: RequestOptions): Promise<string>
+    list(driveId: DriveId, query: { cursor: string, limit?: number }, request?: RequestOptions): Promise<ChangePage>
   }
 }
 
@@ -307,8 +309,8 @@ function shareHeaders(access?: ShareAccess): Record<string, string> {
 }
 
 /** Copy `X-Share-Session` onto the same JSON object when the response sent one. */
-function attachShareSession<T extends { session?: string }>(body: T, response: Response): T {
-  const session = response.headers.get('X-Share-Session')
+function attachShareSession<T extends { session?: string }>(body: T, headers: Headers): T {
+  const session = headers.get('X-Share-Session')
   if (session !== null && session !== '') {
     body.session = session
   }
@@ -321,12 +323,12 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
 
   const data = async <T>(method: string, path: string, init?: Parameters<Transport['json']>[2]): Promise<T> =>
     (await transport.json<Envelope<T>>(method, path, init)).data
-  const page = <T>(path: string, query?: object): Promise<CursorPage<T>> =>
-    transport.json<CursorPage<T>>('GET', path, { query })
+  const page = <T>(path: string, query?: object, request?: RequestOptions): Promise<CursorPage<T>> =>
+    transport.json<CursorPage<T>>('GET', path, { ...request, query })
   // `redirect: 'manual'` so a direct_signed 302 is not followed into a cross-origin URL (CORS).
   // The bytes are not available that way; callers open `downloadUrl` instead.
-  const blob = async (path: string): Promise<Blob> => {
-    const response = await transport.raw('GET', path, { accept: '*/*', redirect: 'manual' })
+  const blob = async (path: string, request?: RequestOptions): Promise<Blob> => {
+    const response = await transport.raw('GET', path, { ...request, accept: '*/*', redirect: 'manual' })
     if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
       const status = response.status >= 300 && response.status < 400 ? response.status : 302
       throw new VaulterApiError({
@@ -346,15 +348,14 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
 
   /** The content endpoints carry the validator in the ETag header, not in the body. */
   async function documentContent(method: string, path: string, init?: Parameters<Transport['json']>[2]): Promise<DocumentContent> {
-    const response = await transport.raw(method, path, init)
-    const body = (await response.json()) as Envelope<Omit<DocumentContent, 'etag'> & { etag?: string }>
-
-    const etag = [body.data.etag, response.headers.get('X-Vaulter-ETag'), response.headers.get('ETag')]
+    type Payload = Envelope<Omit<DocumentContent, 'etag'> & { etag?: string }>
+    const { body, headers } = await transport.jsonWithHeaders<Payload>(method, path, init)
+    const etag = [body.data.etag, headers.get('X-Vaulter-ETag'), headers.get('ETag')]
       .find(isStrongEtag) ?? null
     return { ...body.data, etag }
   }
 
-  function startUpload(driveId: DriveId, file: Blob, opts: StartUploadOptions = {}): ResumableUpload {
+  function startUpload(driveId: DriveId, file: Blob, opts: StartUploadOptions = {}, request?: RequestOptions): ResumableUpload {
     const protocol = opts.protocol ?? 'tus'
     let uploadId: string | null = null
     let aborted = false
@@ -367,6 +368,7 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
       }
 
       const session = (await transport.json<Envelope<UploadSession>>('POST', `/drives/${driveId}/uploads`, {
+        ...request,
         json: {
           protocol: protocol === 's3' ? 's3-multipart' : 'tus',
           parent_id: opts.parentId,
@@ -387,6 +389,7 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
       }
 
       const run = {
+        signal: request?.signal,
         total: file.size,
         chunkSize: opts.chunkSize ?? (session.chunk_size > 0 ? session.chunk_size : DEFAULT_CHUNK_SIZE),
         onProgress: opts.onProgress,
@@ -413,12 +416,12 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
     return { start, abort }
   }
 
-  const grantsPage = (nodeId: NodeId, query?: CursorQuery): Promise<GrantPage> =>
-    transport.json<GrantPage>('GET', `/nodes/${nodeId}/grants`, { query: cursorQuery(query) })
-  const sharesPage = (nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Share>> =>
-    transport.json<CursorPage<Share>>('GET', `/nodes/${nodeId}/shares`, { query: cursorQuery(query) })
-  async function listGrantsTagged(nodeId: NodeId): Promise<GrantList> {
-    const pages = await exhaust((cursor) => grantsPage(nodeId, { cursor }))
+  const grantsPage = (nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<GrantPage> =>
+    transport.json<GrantPage>('GET', `/nodes/${nodeId}/grants`, { ...request, query: cursorQuery(query) })
+  const sharesPage = (nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Share>> =>
+    transport.json<CursorPage<Share>>('GET', `/nodes/${nodeId}/shares`, { ...request, query: cursorQuery(query) })
+  async function listGrantsTagged(nodeId: NodeId, request?: RequestOptions): Promise<GrantList> {
+    const pages = await exhaust((cursor) => grantsPage(nodeId, { cursor }, request))
     const etag = pages[0].etag
     if (pages.some((read) => read.etag !== etag)) {
       // The set changed between two pages: the rows and the tag would not belong together.
@@ -430,64 +433,68 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
 
   return {
     drives: {
-      get: (driveId) => data('GET', `/drives/${driveId}`),
-      archive: (driveId, { etag }) => data('POST', `/drives/${driveId}/archive`, { etag }),
-      unarchive: (driveId, { etag }) => data('POST', `/drives/${driveId}/unarchive`, { etag }),
-      delete: (driveId, { etag }) => data('DELETE', `/drives/${driveId}`, { etag }),
+      get: (driveId, request) => data('GET', `/drives/${driveId}`, request),
+      archive: (driveId, { etag }, request) => data('POST', `/drives/${driveId}/archive`, { ...request, etag }),
+      unarchive: (driveId, { etag }, request) => data('POST', `/drives/${driveId}/unarchive`, { ...request, etag }),
+      delete: (driveId, { etag }, request) => data('DELETE', `/drives/${driveId}`, { ...request, etag }),
     },
 
     nodes: {
-      children: (driveId, query) =>
+      children: (driveId, query, request) =>
         page(`/drives/${driveId}/nodes`, {
           ...(query?.parent != null ? { parent: query.parent } : {}),
           ...cursorQuery(query),
-        }),
-      search: (driveId, q, query) => page(`/drives/${driveId}/search`, { q, ...cursorQuery(query) }),
-      starred: (driveId, query) => page(`/drives/${driveId}/starred`, cursorQuery(query)),
-      shared: (query) => page('/shared', cursorQuery(query)),
-      get: (nodeId) => data('GET', `/nodes/${nodeId}`),
-      getWithIncludes: (nodeId, include) =>
-        data('GET', `/nodes/${nodeId}`, { query: { include: include.join(',') } }),
-      update: (nodeId, patch, { etag }) => data('PATCH', `/nodes/${nodeId}`, { json: patch, etag }),
-      setProperties: (nodeId, patch, { etag }) =>
-        data('PATCH', `/nodes/${nodeId}/properties`, { json: patch, etag }),
-      move: (nodeId, destinationId, { etag, onConflict }) =>
+        }, request),
+      search: (driveId, q, query, request) => page(`/drives/${driveId}/search`, { q, ...cursorQuery(query) }, request),
+      starred: (driveId, query, request) => page(`/drives/${driveId}/starred`, cursorQuery(query), request),
+      shared: (query, request) => page('/shared', cursorQuery(query), request),
+      get: (nodeId, request) => data('GET', `/nodes/${nodeId}`, request),
+      getWithIncludes: (nodeId, include, request) =>
+        data('GET', `/nodes/${nodeId}`, { ...request, query: { include: include.join(',') } }),
+      update: (nodeId, patch, { etag }, request) => data('PATCH', `/nodes/${nodeId}`, { ...request, json: patch, etag }),
+      setProperties: (nodeId, patch, { etag }, request) =>
+        data('PATCH', `/nodes/${nodeId}/properties`, { ...request, json: patch, etag }),
+      move: (nodeId, destinationId, { etag, onConflict }, request) =>
         data('POST', `/nodes/${nodeId}/move`, {
+          ...request,
           json: { destination_id: destinationId, on_conflict: onConflict },
           etag,
         }),
-      copy: (nodeId, destinationId, copyOptions) =>
+      copy: (nodeId, destinationId, copyOptions, request) =>
         data('POST', `/nodes/${nodeId}/copy`, {
+          ...request,
           json: { destination_id: destinationId ?? null, name: copyOptions?.name },
         }),
-      trash: (nodeId, { etag }) => data('POST', `/nodes/${nodeId}/trash`, { etag }),
-      restore: (nodeId, { etag, destinationId, onConflict }) =>
+      trash: (nodeId, { etag }, request) => data('POST', `/nodes/${nodeId}/trash`, { ...request, etag }),
+      restore: (nodeId, { etag, destinationId, onConflict }, request) =>
         data('POST', `/nodes/${nodeId}/restore`, {
+          ...request,
           json: { destination_id: destinationId, on_conflict: onConflict },
           etag,
         }),
-      purge: (nodeId, { etag }) => send('DELETE', `/nodes/${nodeId}`, { etag }),
-      star: (nodeId) => data('PUT', `/nodes/${nodeId}/star`),
-      unstar: (nodeId) => data('DELETE', `/nodes/${nodeId}/star`),
-      abilities: (nodeId, abilityOptions) =>
-        data('GET', `/nodes/${nodeId}/abilities`, { query: { explain: abilityOptions?.explain } }),
+      purge: (nodeId, { etag }, request) => send('DELETE', `/nodes/${nodeId}`, { ...request, etag }),
+      star: (nodeId, request) => data('PUT', `/nodes/${nodeId}/star`, request),
+      unstar: (nodeId, request) => data('DELETE', `/nodes/${nodeId}/star`, request),
+      abilities: (nodeId, abilityOptions, request) =>
+        data('GET', `/nodes/${nodeId}/abilities`, { ...request, query: { explain: abilityOptions?.explain } }),
     },
 
     trash: {
-      list: (driveId, query) => page(`/drives/${driveId}/trash`, cursorQuery(query)),
-      empty: async (driveId) =>
-        (await data<{ purged_count: number }>('DELETE', `/drives/${driveId}/trash`)).purged_count,
+      list: (driveId, query, request) => page(`/drives/${driveId}/trash`, cursorQuery(query), request),
+      empty: async (driveId, request) =>
+        (await data<{ purged_count: number }>('DELETE', `/drives/${driveId}/trash`, request)).purged_count,
     },
 
     folders: {
-      create: (driveId, input) =>
+      create: (driveId, input, request) =>
         data('POST', `/drives/${driveId}/folders`, {
+          ...request,
           json: { name: input.name, parent_id: input.parentId ?? null },
         }),
     },
 
     files: {
-      upload: (driveId, file, uploadOptions) => {
+      upload: (driveId, file, uploadOptions, request) => {
         const form = new FormData()
         form.append('file', file, uploadOptions?.name)
         if (uploadOptions?.parentId != null) {
@@ -497,34 +504,35 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
           form.append('name', uploadOptions.name)
         }
         // FormData drives its own multipart Content-Type/boundary — never set it.
-        return data('POST', `/drives/${driveId}/files`, { body: form })
+        return data('POST', `/drives/${driveId}/files`, { ...request, body: form })
       },
       downloadUrl: (nodeId) => transport.url(`/files/${nodeId}/download`),
-      download: (nodeId) => blob(`/files/${nodeId}/download`),
-      revisions: (nodeId, query) => page(`/files/${nodeId}/revisions`, cursorQuery(query)),
-      addRevision: (nodeId, file, { etag }) => {
+      download: (nodeId, request) => blob(`/files/${nodeId}/download`, request),
+      revisions: (nodeId, query, request) => page(`/files/${nodeId}/revisions`, cursorQuery(query), request),
+      addRevision: (nodeId, file, { etag }, request) => {
         const form = new FormData()
         form.append('file', file)
-        return data('POST', `/files/${nodeId}/revisions`, { body: form, etag })
+        return data('POST', `/files/${nodeId}/revisions`, { ...request, body: form, etag })
       },
       revisionDownloadUrl: (nodeId, revisionId) =>
         transport.url(`/files/${nodeId}/revisions/${revisionId}/download`),
-      downloadRevision: (nodeId, revisionId) => blob(`/files/${nodeId}/revisions/${revisionId}/download`),
-      restoreRevision: (nodeId, revisionId, { etag }) =>
-        data('POST', `/files/${nodeId}/revisions/${revisionId}/restore`, { etag }),
-      setRevisionRetention: (nodeId, revisionId, keepForever) =>
-        data('PATCH', `/files/${nodeId}/revisions/${revisionId}`, { json: { keep_forever: keepForever } }),
-      deleteRevision: (nodeId, revisionId) => send('DELETE', `/files/${nodeId}/revisions/${revisionId}`),
+      downloadRevision: (nodeId, revisionId, request) => blob(`/files/${nodeId}/revisions/${revisionId}/download`, request),
+      restoreRevision: (nodeId, revisionId, { etag }, request) =>
+        data('POST', `/files/${nodeId}/revisions/${revisionId}/restore`, { ...request, etag }),
+      setRevisionRetention: (nodeId, revisionId, keepForever, request) =>
+        data('PATCH', `/files/${nodeId}/revisions/${revisionId}`, { ...request, json: { keep_forever: keepForever } }),
+      deleteRevision: (nodeId, revisionId, request) => send('DELETE', `/files/${nodeId}/revisions/${revisionId}`, request),
     },
 
     uploads: {
       start: startUpload,
-      show: (uploadId) => data('GET', `/uploads/${uploadId}`),
+      show: (uploadId, request) => data('GET', `/uploads/${uploadId}`, request),
     },
 
     documents: {
-      create: (driveId, input) =>
+      create: (driveId, input, request) =>
         data('POST', `/drives/${driveId}/documents`, {
+          ...request,
           json: {
             name: input.name,
             parent_id: input.parentId ?? null,
@@ -532,11 +540,12 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
             content: input.content,
           },
         }),
-      content: (nodeId) => documentContent('GET', `/documents/${nodeId}/content`),
-      update: (nodeId, content, { etag }) =>
-        documentContent('PUT', `/documents/${nodeId}/content`, { json: { content }, etag }),
-      export: async (nodeId, format, exportOptions) => {
+      content: (nodeId, request) => documentContent('GET', `/documents/${nodeId}/content`, request),
+      update: (nodeId, content, { etag }, request) =>
+        documentContent('PUT', `/documents/${nodeId}/content`, { ...request, json: { content }, etag }),
+      export: async (nodeId, format, exportOptions, request) => {
         const response = await transport.raw('GET', `/documents/${nodeId}/export/${format}`, {
+          ...request,
           query: { revision: exportOptions?.revision },
           accept: '*/*',
         })
@@ -547,36 +556,40 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
           mimeType: response.headers.get('Content-Type') ?? 'application/octet-stream',
         }
       },
-      revisions: (nodeId, query) => page(`/documents/${nodeId}/revisions`, cursorQuery(query)),
-      revision: (nodeId, revisionId) => data('GET', `/documents/${nodeId}/revisions/${revisionId}`),
-      snapshot: (nodeId, snapshotOptions) =>
+      revisions: (nodeId, query, request) => page(`/documents/${nodeId}/revisions`, cursorQuery(query), request),
+      revision: (nodeId, revisionId, request) => data('GET', `/documents/${nodeId}/revisions/${revisionId}`, request),
+      snapshot: (nodeId, snapshotOptions, request) =>
         data('POST', `/documents/${nodeId}/revisions`, {
+          ...request,
           json: { label: snapshotOptions?.label, keep_forever: snapshotOptions?.keepForever },
         }),
-      copyRevision: (nodeId, revisionId, copyOptions) =>
+      copyRevision: (nodeId, revisionId, copyOptions, request) =>
         data('POST', `/documents/${nodeId}/revisions/${revisionId}/copy`, {
+          ...request,
           json: {
             destination_id: copyOptions?.destinationId ?? null,
             name: copyOptions?.name ?? undefined,
             on_conflict: copyOptions?.onConflict ?? undefined,
           },
         }),
-      setRevisionRetention: (nodeId, revisionId, keepForever) =>
-        data('PATCH', `/documents/${nodeId}/revisions/${revisionId}`, { json: { keep_forever: keepForever } }),
-      restoreRevision: (nodeId, revisionId, { etag }) =>
-        documentContent('POST', `/documents/${nodeId}/revisions/${revisionId}/restore`, { etag }),
-      collaborationSession: (nodeId, sessionOptions) =>
+      setRevisionRetention: (nodeId, revisionId, keepForever, request) =>
+        data('PATCH', `/documents/${nodeId}/revisions/${revisionId}`, { ...request, json: { keep_forever: keepForever } }),
+      restoreRevision: (nodeId, revisionId, { etag }, request) =>
+        documentContent('POST', `/documents/${nodeId}/revisions/${revisionId}/restore`, { ...request, etag }),
+      collaborationSession: (nodeId, sessionOptions, request) =>
         data('POST', `/documents/${nodeId}/collaboration/session`, {
+          ...request,
           json: sessionOptions?.schemaVersion === undefined ? {} : { schema_version: sessionOptions.schemaVersion },
         }),
     },
 
     grants: {
       page: grantsPage,
-      list: async (nodeId) => (await listGrantsTagged(nodeId)).data,
+      list: async (nodeId, request) => (await listGrantsTagged(nodeId, request)).data,
       listTagged: listGrantsTagged,
-      create: (nodeId, input) =>
+      create: (nodeId, input, request) =>
         data('POST', `/nodes/${nodeId}/grants`, {
+          ...request,
           json: {
             subject: input.subject,
             role: input.role,
@@ -584,20 +597,21 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
             expires_at: input.expiresAt,
           },
         }),
-      revoke: (nodeId, grantId, { etag }) => send('DELETE', `/nodes/${nodeId}/grants/${grantId}`, { etag }),
+      revoke: (nodeId, grantId, { etag }, request) => send('DELETE', `/nodes/${nodeId}/grants/${grantId}`, { ...request, etag }),
     },
 
     access: {
-      restrictInheritance: (nodeId, { etag, mode }) =>
-        data('POST', `/nodes/${nodeId}/inheritance/restrict`, { json: { mode }, etag }),
-      restoreInheritance: (nodeId, { etag }) => data('POST', `/nodes/${nodeId}/inheritance/restore`, { etag }),
+      restrictInheritance: (nodeId, { etag, mode }, request) =>
+        data('POST', `/nodes/${nodeId}/inheritance/restrict`, { ...request, json: { mode }, etag }),
+      restoreInheritance: (nodeId, { etag }, request) => data('POST', `/nodes/${nodeId}/inheritance/restore`, { ...request, etag }),
     },
 
     shares: {
       page: sharesPage,
-      list: async (nodeId) => (await exhaust((cursor) => sharesPage(nodeId, { cursor }))).flatMap((read) => read.data),
-      create: (nodeId, input) =>
+      list: async (nodeId, request) => (await exhaust((cursor) => sharesPage(nodeId, { cursor }, request))).flatMap((read) => read.data),
+      create: (nodeId, input, request) =>
         data('POST', `/nodes/${nodeId}/shares`, {
+          ...request,
           json: {
             role: input?.role,
             audience: input?.audience,
@@ -608,8 +622,9 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
           },
         }),
       // `undefined` keys are dropped by JSON, so only the fields given reach the server.
-      update: (nodeId, shareId, input, { etag }) =>
+      update: (nodeId, shareId, input, { etag }, request) =>
         data('PATCH', `/nodes/${nodeId}/shares/${shareId}`, {
+          ...request,
           json: {
             audience: input.audience,
             password: input.password,
@@ -618,54 +633,58 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
           },
           etag,
         }),
-      rotate: (nodeId, shareId, { etag }) => data('POST', `/nodes/${nodeId}/shares/${shareId}/rotate`, { etag }),
-      revoke: (nodeId, shareId, { etag }) => send('DELETE', `/nodes/${nodeId}/shares/${shareId}`, { etag }),
+      rotate: (nodeId, shareId, { etag }, request) => data('POST', `/nodes/${nodeId}/shares/${shareId}/rotate`, { ...request, etag }),
+      revoke: (nodeId, shareId, { etag }, request) => send('DELETE', `/nodes/${nodeId}/shares/${shareId}`, { ...request, etag }),
     },
 
     publicShares: {
-      get: async (token, access) => {
-        const response = await transport.raw('GET', `/shares/${token}`, { headers: shareHeaders(access) })
-        const body = (await response.json()) as Envelope<PublicNode>
+      get: async (token, access, request) => {
+        const { body, headers } = await transport.jsonWithHeaders<Envelope<PublicNode>>('GET', `/shares/${token}`, {
+          ...request,
+          headers: shareHeaders(access),
+        })
 
-        return attachShareSession(body.data, response)
+        return attachShareSession(body.data, headers)
       },
-      nodes: async (token, query, access) => {
-        const response = await transport.raw('GET', `/shares/${token}/nodes`, {
+      nodes: async (token, query, access, request) => {
+        const { body, headers } = await transport.jsonWithHeaders<CursorPage<PublicNode>>('GET', `/shares/${token}/nodes`, {
+          ...request,
           query: cursorQuery(query),
           headers: shareHeaders(access),
         })
-        const listing = (await response.json()) as CursorPage<PublicNode>
 
-        return attachShareSession(listing, response)
+        return attachShareSession(body, headers)
       },
       downloadUrl: (token, nodeId) =>
         transport.url(`/shares/${token}/download${nodeId !== undefined ? `?node=${encodeURIComponent(nodeId)}` : ''}`),
-      unlock: (token, password, nodeId) =>
-        data('POST', `/shares/${token}/unlock`, { json: { password, node: nodeId } }),
+      unlock: (token, password, nodeId, request) =>
+        data('POST', `/shares/${token}/unlock`, { ...request, json: { password, node: nodeId } }),
     },
 
     comments: {
-      list: (nodeId, query) => page(`/nodes/${nodeId}/comments`, cursorQuery(query)),
-      add: (nodeId, input) =>
+      list: (nodeId, query, request) => page(`/nodes/${nodeId}/comments`, cursorQuery(query), request),
+      add: (nodeId, input, request) =>
         data('POST', `/nodes/${nodeId}/comments`, {
+          ...request,
           json: { body: input.body, parent_id: input.parentId, anchor: input.anchor },
         }),
-      resolve: (nodeId, commentId, { etag }) => data('POST', `/nodes/${nodeId}/comments/${commentId}/resolve`, { etag }),
-      remove: async (nodeId, commentId, { etag }) => {
-        const result = await transport.json<{ data: Comment } | undefined>('DELETE', `/nodes/${nodeId}/comments/${commentId}`, { etag })
+      resolve: (nodeId, commentId, { etag }, request) => data('POST', `/nodes/${nodeId}/comments/${commentId}/resolve`, { ...request, etag }),
+      remove: async (nodeId, commentId, { etag }, request) => {
+        const result = await transport.json<{ data: Comment } | undefined>('DELETE', `/nodes/${nodeId}/comments/${commentId}`, { ...request, etag })
         return result?.data
       },
     },
 
     activity: {
-      forDrive: (driveId, query) => page(`/drives/${driveId}/activity`, cursorQuery(query)),
-      forNode: (nodeId, query) => page(`/nodes/${nodeId}/activity`, cursorQuery(query)),
+      forDrive: (driveId, query, request) => page(`/drives/${driveId}/activity`, cursorQuery(query), request),
+      forNode: (nodeId, query, request) => page(`/nodes/${nodeId}/activity`, cursorQuery(query), request),
     },
 
     changes: {
-      start: async (driveId) => (await data<{ cursor: string }>('GET', `/drives/${driveId}/changes/start`)).cursor,
-      list: (driveId, query) =>
+      start: async (driveId, request) => (await data<{ cursor: string }>('GET', `/drives/${driveId}/changes/start`, request)).cursor,
+      list: (driveId, query, request) =>
         transport.json<ChangePage>('GET', `/drives/${driveId}/changes`, {
+          ...request,
           query: { cursor: query.cursor, limit: query.limit },
         }),
     },

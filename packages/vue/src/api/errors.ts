@@ -23,7 +23,7 @@ export type VaulterErrorCode =
 /**
  * Whether the server says the request may be repeated (the `retryable` member of the problem):
  * never as is, after refetching the resource, or later with backoff (honouring `Retry-After`).
- * A body without the member decodes as `never`. The client does not retry on its own.
+ * A body without the member decodes as `never`.
  */
 export type VaulterRetryable = 'never' | 'after_refetch' | 'with_backoff'
 
@@ -134,7 +134,7 @@ export class VaulterApiError extends Error {
 
 /**
  * `Retry-After` as whole seconds from now: delta-seconds as sent, an HTTP-date as the distance to it (never
- * negative); `null` for a missing or malformed value. Informational: the client does not wait or retry on its own.
+ * negative); `null` for a missing or malformed value.
  */
 export function parseRetryAfter(value: string | null, now: number = Date.now()): number | null {
   const text = value?.trim()
