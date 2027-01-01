@@ -751,6 +751,7 @@ it('enforces custody transition monotonicity in SetNodePropertiesAction and bloc
         namespace: 'custody',
         set: [
             'retention_profile' => 'STD_5Y',
+            'anchor_at' => '2020-01-01T00:00:00Z', // Removing the explicit horizon would shorten retention.
             'retention_until' => '2035-12-31T23:59:59Z',
             'litigation_hold' => 'false',
         ],

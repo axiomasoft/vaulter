@@ -199,6 +199,7 @@
             "packages/core/tests/Modules/InvalidModuleGraphHttpTest.php",
             "packages/core/tests/Modules/ModuleKernelBootTest.php",
             "packages/core/tests/Observability/Binding/MetricsRecorderBindingTest.php",
+            "packages/core/tests/Unit/CalendarRetentionTest.php",
             "packages/core/tests/Unit/IdentityFitsKeyTest.php"
           ]
         }

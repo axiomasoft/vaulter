@@ -123,3 +123,20 @@ it('validates the drive configuration as one of the config validators', function
     expect($finding->severity)->toBe(Severity::Error)
         ->and($finding->evidence['validator'])->toBe(BindingsRegistrar::class);
 });
+
+it('reports missing calendar anchors until the node is backfilled', function (): void {
+    $id = DriveTestHelpers::drive()->asSystem('test fixture')->root()->id;
+    $node = DB::table(driveTable('nodes'))->where('id', $id);
+    $custody = ['retention_profile' => 'STD_5Y'];
+    $node->update(['properties' => json_encode(['custody' => $custody], JSON_THROW_ON_ERROR)]);
+
+    $finding = driveFindings('drive.custody_anchors')[0];
+    expect($finding->severity)->toBe(Severity::Warning)
+        ->and($finding->evidence['count'])->toBe(1)
+        ->and($finding->evidence['sample_ids'])->toBe($id)
+        ->and($finding->remediation)->toContain('created_at');
+
+    $custody['anchor_at'] = '2026-01-01T00:00:00Z';
+    $node->update(['properties' => json_encode(['custody' => $custody], JSON_THROW_ON_ERROR)]);
+    expect(driveFindings('drive.custody_anchors')[0]->code)->toBe('drive.custody_anchors_ok');
+});

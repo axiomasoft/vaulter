@@ -7909,6 +7909,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Doctor/CustodyAnchorsCheck.php",
+            "fqcn": "Vaulter\\Drive\\Doctor\\CustodyAnchorsCheck",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Doctor\\CustodyAnchorsCheck"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Doctor/DedupScopeCheck.php",
             "fqcn": "Vaulter\\Drive\\Doctor\\DedupScopeCheck",
             "kind": "final-class",
