@@ -28,6 +28,7 @@ use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Enums\DriveStatus;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\DriveStoreRepository;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Support\TreeGuard;
 use Vaulter\Events\EventRecorder;
@@ -51,6 +52,7 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
     #[Internal]
     public function __construct(
         private VaulterDatabase $database,
+        private DriveStoreRepository $drives,
         private Container $container,
         private NodeReadRepository $nodes,
         private TreeGuard $tree,
@@ -76,6 +78,7 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
         }
 
         $this->database->lockAggregateShared('drives', $driveId);
+        $this->drives->lock($driveId);
         $current = $this->tree->locked($this->tree->lock([$key]), $key);
         // A move to another drive between the read and the lock leaves the shared drive lock on the wrong drive.
         if (!$this->tree->sameStorage($current, $driveId)) {
@@ -171,7 +174,7 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
             );
         }
 
-        $node = $document->node()->first();
+        $node = $document->node()->lockForUpdate()->first();
         if (!$node instanceof Node) {
             throw new LogicException('[Vaulter] A document aggregate has no node.');
         }
@@ -244,7 +247,7 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
             throw new CollaborationUnavailableException('unsupported_binding', $transition->documentType);
         }
         $content = $this->decoder->decodePrepared($type, $transition->content, $transition->schemaVersion);
-        $node = $document->node()->firstOrFail();
+        $node = $document->node()->lockForUpdate()->firstOrFail();
         $document->setRelation('node', $node);
         $result = $this->writer->write($document, new DocumentStateChange(
             cause: StateWriteCause::Transition,

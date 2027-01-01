@@ -266,10 +266,11 @@ final class NodeStoreRepository
      * sequence — document content writes change the node's content, not its
      * editorial state.
      */
-    public function touch(Node $node, int|string|null $actorId): Node
+    public function touchContent(Node $node, int|string|null $actorId, int $sizeBytes): Node
     {
         $now = $node->freshTimestamp();
         $node->forceFill([
+            'size_bytes' => $sizeBytes,
             'updated_by' => $actorId,
             'updated_at' => $now,
             'content_modified_by' => $actorId,

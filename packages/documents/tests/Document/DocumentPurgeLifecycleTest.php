@@ -182,14 +182,17 @@ it('purges an unmanaged history without reading its checkpoint payloads', functi
     $payloads = (new DocumentRevisionPayload)->getTable();
     $reads = [];
     DB::listen(static function (QueryExecuted $query) use ($payloads, &$reads): void {
-        if (str_starts_with(strtolower(ltrim($query->sql)), 'select') && str_contains($query->sql, $payloads)) {
-            $reads[] = $query->sql;
+        $sql = strtolower(str_replace(['"', '`'], '', trim($query->sql)));
+        if (str_starts_with($sql, 'select') && preg_match('/\b(from|join)\s+'.preg_quote($payloads, '/').'\b/', $sql)) {
+            $reads[] = $sql;
         }
     });
 
     $drive->nodes()->trash($node->id);
     $drive->trash()->purge($node->id);
 
-    expect($reads)->toBe([])
+    // Quota needs one aggregate over sizes, never the JSON bodies.
+    expect($reads)->toHaveCount(1)
+        ->and($reads[0])->toStartWith('select sum(p.content_size) as aggregate from ')
         ->and(Document::query()->whereKey($document->getKey())->exists())->toBeFalse();
 });

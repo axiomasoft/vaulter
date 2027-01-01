@@ -18,7 +18,7 @@ use Vaulter\Support\Identity;
 use Vaulter\Tenancy\Tenancy;
 
 /**
- * Recompute v_drives.used_bytes from the retained revisions, drive by drive, and
+ * Recompute v_drives.used_bytes from retained content, drive by drive, and
  * report the drift it finds. --dry-run reads and reports without writing.
  * It runs as maintenance outside any tenant, scoped to the drives it names.
  */
@@ -29,7 +29,7 @@ final class RecountDrivesCommand extends Command
 
     protected $signature = 'vaulter:drives:recount {--drive=* : Only these drive ids} {--dry-run : Report the drift without correcting it}';
 
-    protected $description = 'Recount the used bytes of drives from their retained file revisions.';
+    protected $description = 'Recount the used bytes of drives from their file revisions and document payloads.';
 
     public function handle(RecountDriveQuotaAction $recount, DriveOptions $config): int
     {

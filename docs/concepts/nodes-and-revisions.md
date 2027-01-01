@@ -104,8 +104,9 @@ $storage->quota_bytes;  // ?int — null means unlimited
 ```
 
 ::: info `used_bytes` is maintained by the Drive
-`used_bytes` is advanced/released by the upload and force-delete Actions (a purge
-removes the revision↔blob links, releases their pins and the quota). There is no public
+`used_bytes` counts retained file revisions, working document payloads and retained
+document checkpoints, including those in the trash. Pruning and purging release bytes.
+There is no public
 "set quota" method on the handle — set `quota_bytes` on the storage model directly,
 or via a [Storage Panel](/concepts/drives-and-profiles) default.
 :::

@@ -62,7 +62,7 @@ final readonly class DrivesUsageCheck implements DoctorCheck
 
         return [DoctorFinding::warning(
             code: 'drive.drives.usage_drift',
-            message: $drifted.' of '.$drives->count().' sampled drive(s) store a used_bytes that differs from their retained revisions.',
+            message: $drifted.' of '.$drives->count().' sampled drive(s) store a used_bytes that differs from their retained content.',
             remediation: 'run vaulter:drives:recount --dry-run, then without it',
             evidence: ['drifted' => $drifted, 'checked' => $drives->count(), 'largest_drift_bytes' => $largest],
         )];

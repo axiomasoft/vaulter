@@ -713,6 +713,7 @@
         "packages/documents/tests/Document/DocumentCopyLifecycleTest.php",
         "packages/documents/tests/Document/DocumentHeadIntegrityTest.php",
         "packages/documents/tests/Document/DocumentPurgeLifecycleTest.php",
+        "packages/documents/tests/Document/DocumentQuotaTest.php",
         "packages/documents/tests/Document/DocumentSchemaWritableTest.php",
         "packages/documents/tests/Document/DocumentStateVersionTest.php",
         "packages/documents/tests/Document/DocumentStateWriterTest.php",
