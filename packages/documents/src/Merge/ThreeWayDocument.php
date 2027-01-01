@@ -205,21 +205,6 @@ final class ThreeWayDocument
             $lMarksChanged = !$this->marksEqual($bMarks, $lMarks);
             $rMarksChanged = !$this->marksEqual($bMarks, $rMarks);
 
-            if ($lMarksChanged && $rDiff['edit'] !== null) {
-                foreach ($lMarks as $m) {
-                    if ($this->rangeOverlapsEdit($m[0], $m[1], $rDiff['edit'])) {
-                        return $this->conflict('mark_text_overlap', $id);
-                    }
-                }
-            }
-            if ($rMarksChanged && $lDiff['edit'] !== null) {
-                foreach ($rMarks as $m) {
-                    if ($this->rangeOverlapsEdit($m[0], $m[1], $lDiff['edit'])) {
-                        return $this->conflict('mark_text_overlap', $id);
-                    }
-                }
-            }
-
             $mergedText = $bb['text'] ?? '';
             $blockLocalEdits = [];
             if ($lDiff['edit'] !== null && $rDiff['edit'] !== null) {
@@ -242,12 +227,34 @@ final class ThreeWayDocument
 
             $out = ['id' => $id, 'text' => $mergedText];
             if ($lMarksChanged || $rMarksChanged || array_key_exists('marks', $bb)) {
-                $out['marks'] = $this->mergeMarks($bMarks, $lMarks, $rMarks);
+                $remoteInLocal = $this->editAfter($rDiff['edit'], $lDiff['edit']);
+                $localInRemote = $this->editAfter($lDiff['edit'], $rDiff['edit']);
+                $localMarks = $this->shiftMarks($lMarks, $remoteInLocal, $lMarksChanged);
+                $remoteMarks = $this->shiftMarks($rMarks, $localInRemote, $rMarksChanged);
+                if ($localMarks === null || $remoteMarks === null) {
+                    return $this->conflict('mark_text_overlap', $id);
+                }
+
+                $baseMarks = $this->shiftMarks($bMarks, $lDiff['edit']);
+                $out['marks'] = $this->mergeMarks(
+                    $this->shiftMarks($baseMarks, $remoteInLocal),
+                    $localMarks,
+                    $remoteMarks,
+                );
             }
             if (array_key_exists('breaks', $bb) || array_key_exists('breaks', $lb) || array_key_exists('breaks', $rb)) {
                 $out['breaks'] = $lb['breaks'] ?? $rb['breaks'] ?? $bb['breaks'] ?? [];
             }
             $mergedMap[$id] = $out;
+        }
+
+        foreach ($allIds as $id) {
+            $block = $mergedMap[$id] ?? null;
+            foreach ($block['marks'] ?? [] as [$start, $end]) {
+                if ($start >= $end || !$this->isValidUtf16Range($block['text'] ?? '', $start, $end)) {
+                    return $this->conflict('mark_text_overlap', $id);
+                }
+            }
         }
 
         $suggestionsOut = [];
@@ -473,6 +480,12 @@ final class ThreeWayDocument
         return true;
     }
 
+    /** @param array{int, int, string} $mark */
+    private function markKey(array $mark): string
+    {
+        return "{$mark[0]}:{$mark[1]}:{$mark[2]}";
+    }
+
     /**
      * @param list<array{0: int, 1: int, 2: string}> $a
      * @param list<array{0: int, 1: int, 2: string}> $b
@@ -482,12 +495,56 @@ final class ThreeWayDocument
         if (count($a) !== count($b)) {
             return false;
         }
-        $sa = array_map(static fn (array $m): string => "{$m[0]}:{$m[1]}:{$m[2]}", $a);
-        $sb = array_map(static fn (array $m): string => "{$m[0]}:{$m[1]}:{$m[2]}", $b);
+        $sa = array_map($this->markKey(...), $a);
+        $sb = array_map($this->markKey(...), $b);
         sort($sa);
         sort($sb);
 
         return $sa === $sb;
+    }
+
+    /**
+     * Express a disjoint base edit in the other snapshot's coordinates.
+     *
+     * @param  array{start: int, end: int, inserted: list<int>}|null $edit
+     * @param  array{start: int, end: int, inserted: list<int>}|null $other
+     * @return array{start: int, end: int, inserted: list<int>}|null
+     */
+    private function editAfter(?array $edit, ?array $other): ?array
+    {
+        if ($edit !== null && $other !== null && $other['end'] <= $edit['start']) {
+            $delta = count($other['inserted']) - ($other['end'] - $other['start']);
+            $edit['start'] += $delta;
+            $edit['end'] += $delta;
+        }
+
+        return $edit;
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int, 2: string}>                                                        $marks
+     * @param  array{start: int, end: int, inserted: list<int>}|null                                         $edit
+     * @return ($rejectOverlap is true ? list<array{int, int, string}>|null : list<array{int, int, string}>)
+     */
+    private function shiftMarks(array $marks, ?array $edit, bool $rejectOverlap = false): ?array
+    {
+        if ($edit === null) {
+            return $marks;
+        }
+        $result = [];
+        foreach ($marks as [$start, $end, $type]) {
+            if ($rejectOverlap && $this->rangeOverlapsEdit($start, $end, $edit)) {
+                return null;
+            }
+            // Keep insertions at either boundary outside the marked text.
+            $result[] = [
+                $this->shiftOffset($start, [$edit], true),
+                $this->shiftOffset($end, [$edit], $edit['start'] !== $edit['end']),
+                $type,
+            ];
+        }
+
+        return $result;
     }
 
     /**
@@ -498,28 +555,23 @@ final class ThreeWayDocument
      */
     private function mergeMarks(array $baseMarks, array $localMarks, array $remoteMarks): array
     {
-        $baseSet = [];
-        foreach ($baseMarks as $m) {
-            $baseSet["{$m[0]}:{$m[1]}:{$m[2]}"] = true;
-        }
-        $seen = [];
+        $baseSet = array_fill_keys(array_map($this->markKey(...), $baseMarks), true);
+        $remoteSet = array_fill_keys(array_map($this->markKey(...), $remoteMarks), true);
         $result = [];
-        foreach ($localMarks as $m) {
-            $k = "{$m[0]}:{$m[1]}:{$m[2]}";
-            if (!isset($seen[$k])) {
-                $seen[$k] = true;
-                $result[] = [$m[0], $m[1], $m[2]];
+        foreach ($localMarks as $mark) {
+            $k = $this->markKey($mark);
+            if (!isset($baseSet[$k]) || isset($remoteSet[$k])) {
+                $result[$k] = $mark;
             }
         }
-        foreach ($remoteMarks as $m) {
-            $k = "{$m[0]}:{$m[1]}:{$m[2]}";
-            if (!isset($baseSet[$k]) && !isset($seen[$k])) {
-                $seen[$k] = true;
-                $result[] = [$m[0], $m[1], $m[2]];
+        foreach ($remoteMarks as $mark) {
+            $k = $this->markKey($mark);
+            if (!isset($baseSet[$k])) {
+                $result[$k] = $mark;
             }
         }
 
-        return $result;
+        return array_values($result);
     }
 
     /** @return list<int> */
@@ -666,11 +718,11 @@ final class ThreeWayDocument
     }
 
     /** @param  list<array{start: int, end: int, inserted: list<int>}>  $edits */
-    private function shiftOffset(int $offset, array $edits): int
+    private function shiftOffset(int $offset, array $edits, bool $includeEqual = false): int
     {
         $delta = 0;
         foreach ($edits as $edit) {
-            if ($edit['end'] < $offset || ($edit['start'] === $edit['end'] && $edit['start'] < $offset)) {
+            if ($edit['end'] < $offset || ($includeEqual && $edit['end'] === $offset)) {
                 $delta += count($edit['inserted']) - ($edit['end'] - $edit['start']);
             }
         }
