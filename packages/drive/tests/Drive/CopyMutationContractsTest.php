@@ -75,3 +75,25 @@ it('charges only live copied descendants and excludes trashed children', functio
     expect(DriveTestHelpers::model($copy)->children()->pluck('name')->all())->toBe(['live.bin'])
         ->and($drive->model()->refresh()->used_bytes)->toBe($used + 3);
 });
+
+it('preserves sibling order and nested parents while copying only live branches', function (): void {
+    $drive = DriveTestHelpers::drive();
+    $root = $drive->folders()->create('Source');
+    $first = $drive->folders()->create('Z', $root);
+    $second = $drive->folders()->create('A', $root);
+    $nested = $drive->folders()->create('Nested', $first);
+    $drive->folders()->create('Nested', $second);
+    $drive->files()->upload(UploadSource::fromString('abc', 'leaf.txt'), new UploadOptions(parent: $nested));
+    $hidden = $drive->folders()->create('Hidden', $first);
+    $drive->folders()->create('Excluded', $hidden);
+    $drive->nodes()->trash($hidden);
+    $used = $drive->model()->refresh()->used_bytes;
+
+    $copy = $drive->nodes()->copy($root, options: new CopyOptions(name: 'Copy'));
+    $branches = DriveTestHelpers::model($copy)->children()->orderBy('id')->get();
+    expect($branches->pluck('name')->all())->toBe(['Z', 'A'])
+        ->and($branches->firstOrFail()->children()->sole()->children()->sole()->name)->toBe('leaf.txt')
+        ->and($branches->firstOrFail('name', 'A')->children()->sole()->name)->toBe('Nested')
+        ->and($branches->firstOrFail('name', 'A')->children()->sole()->children()->count())->toBe(0)
+        ->and($drive->model()->refresh()->used_bytes)->toBe($used + 3);
+});

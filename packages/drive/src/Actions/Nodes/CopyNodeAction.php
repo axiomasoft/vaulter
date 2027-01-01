@@ -70,28 +70,39 @@ final readonly class CopyNodeAction
                     throw CrossDriveOperationException::between(fromStorageId: $context->driveId(), toStorageId: $destination->drive_id);
                 }
                 $this->tree->assertActiveFolder($destination);
-                $sources = $locked->filter(fn (Node $node): bool => in_array(Identity::stringify($node->id), $sourceIds, true));
+                $sourceSet = array_fill_keys($sourceIds, true);
+                $sources = $locked->filter(fn (Node $node): bool => isset($sourceSet[Identity::stringify($node->id)]));
+                $children = [];
                 // Freeze supported membership before creating even the destination root.
                 foreach ($sources as $member) {
                     if (!$this->tree->sameStorage($member, $context->driveId())) {
                         throw InvalidDestinationException::otherDrive($member, $context->driveId());
                     }
                     $this->lifecycles->assertCopySupported($member->kind);
+                    if ($member->trashed_at === null && (string) $member->id !== (string) $current->id) {
+                        $children[(string) $member->parent_id][] = $member;
+                    }
                 }
                 if ($current->trashed_at !== null) {
                     throw InvalidDestinationException::trashed($current);
                 }
                 $included = [(string) $current->id => true];
-                // Each pass adds at least one member or stops, so the loop is bounded by the
-                // member count and never by a depth that could drop deep descendants.
-                do {
-                    $before = count($included);
-                    foreach ($sources as $member) {
-                        if ($member->trashed_at === null && isset($included[(string) $member->parent_id])) {
-                            $included[(string) $member->id] = true;
+                // Only members reachable through live parents count towards limits and quota.
+                $level = [$current];
+                $height = 0;
+                while ($level !== []) {
+                    $next = [];
+                    foreach ($level as $parent) {
+                        foreach ($children[(string) $parent->id] ?? [] as $child) {
+                            $included[(string) $child->id] = true;
+                            $next[] = $child;
                         }
                     }
-                } while (count($included) > $before);
+                    if ($next !== []) {
+                        $height++;
+                    }
+                    $level = $next;
+                }
                 $sources = $sources->filter(fn (Node $member): bool => isset($included[(string) $member->id]));
                 if ($data->authorizedNodeIds !== null
                     && array_diff($sources->map(fn (Node $member): string => (string) $member->id)->all(), $data->authorizedNodeIds) !== []) {
@@ -105,7 +116,7 @@ final readonly class CopyNodeAction
                         $addedBytes += $member->size_bytes;
                     }
                 }
-                $this->assertLimits($context, $current, $destination, $sources->all());
+                $this->assertLimits($context, $destination, $sources->all(), $children, $height);
                 $resolvedName = $this->names->resolve(drive: $context->drive, parentId: $parentId,
                     name: $name ?? $current->name, onConflict: $data->onConflict,
                     policy: $this->policy->policy($context->drive)->names());
@@ -114,7 +125,7 @@ final readonly class CopyNodeAction
                 }
                 $copiedBytes = 0;
                 $copy = $this->copyNode(context: $context, source: $current, parentId: $parentId,
-                    name: $resolvedName, sources: $sources->all(), addedBytes: $copiedBytes);
+                    name: $resolvedName, children: $children, addedBytes: $copiedBytes);
                 if ($copiedBytes !== $addedBytes) {
                     throw new LogicException('Copy lifecycle byte accounting is inconsistent.');
                 }
@@ -132,44 +143,27 @@ final readonly class CopyNodeAction
      * and creates each copied folder with as many children as its source has live:
      * every one of them is a new excess if it breaks the drive policy.
      *
-     * @param array<string, Node> $sources the live members being copied, root included
+     * @param array<string, Node>          $sources  the live members being copied, root included
+     * @param array<array-key, list<Node>> $children
      */
-    private function assertLimits(DriveContext $context, Node $root, Node $destination, array $sources): void
+    private function assertLimits(DriveContext $context, Node $destination, array $sources, array $children, int $height): void
     {
         $this->policy->assertChildren(drive: $context->drive, parentId: $destination->id);
-
-        $children = [];
         foreach ($sources as $member) {
             if ($member->kind === NodeKind::File) {
-                // A copy creates a new file even when the original predates a
-                // lowered size limit. Apply admission before reserving bytes.
                 $this->policy->assertFileSize($context->drive, $member->size_bytes);
             }
-            if ((string) $member->id !== (string) $root->id) {
-                $children[(string) $member->parent_id][] = (string) $member->id;
-            }
         }
-        foreach ($children as $parentId => $ids) {
-            $this->policy->assertChildCount(drive: $context->drive, folderId: $parentId, children: count($ids));
-        }
-
-        $height = 0;
-        $level = [(string) $root->id];
-        while ($level !== []) {
-            $next = [];
-            foreach ($level as $id) {
-                array_push($next, ...($children[$id] ?? []));
+        foreach ($children as $parentId => $members) {
+            if (isset($sources[$parentId])) {
+                $this->policy->assertChildCount(drive: $context->drive, folderId: $parentId, children: count($members));
             }
-            if ($next !== []) {
-                $height++;
-            }
-            $level = $next;
         }
         $this->policy->assertDepth(drive: $context->drive, parent: $destination, height: $height);
     }
 
-    /** @param array<string, Node> $sources */
-    private function copyNode(DriveContext $context, Node $source, int|string $parentId, string $name, array $sources, int &$addedBytes): Node
+    /** @param array<array-key, list<Node>> $children */
+    private function copyNode(DriveContext $context, Node $source, int|string $parentId, string $name, array $children, int &$addedBytes): Node
     {
         $copy = $this->nodeStore->create([
             'drive_id' => $context->driveId(),
@@ -194,10 +188,8 @@ final readonly class CopyNodeAction
             // lifecycle created it. The returned snapshot must load that payload.
             $copy->unsetRelation('file');
         } else {
-            foreach ($sources as $child) {
-                if ((string) $child->parent_id === (string) $source->id && $child->trashed_at === null) {
-                    $this->copyNode(context: $context, source: $child, parentId: $copy->id, name: $child->name, sources: $sources, addedBytes: $addedBytes);
-                }
+            foreach ($children[(string) $source->id] ?? [] as $child) {
+                $this->copyNode(context: $context, source: $child, parentId: $copy->id, name: $child->name, children: $children, addedBytes: $addedBytes);
             }
         }
 

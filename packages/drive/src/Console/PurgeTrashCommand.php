@@ -64,7 +64,16 @@ final class PurgeTrashCommand extends Command
         $metrics->timing(name: 'vaulter_purge_duration_seconds', operation: function () use (
             $nodes, $purge, $metrics, $runner, $driveOptions, &$purgedRoots, &$purgedNodeCount, &$skipped, &$failed,
         ): void {
-            $candidates = $nodes->trashedBefore(Carbon::now())->get();
+            $override = self::retentionOverride($this->option('days'));
+            $minimumDays = $driveOptions->trash->retentionDays;
+            if ($override === null) {
+                foreach ($this->profiles->all() as $profile) {
+                    $minimumDays = min($minimumDays, $profile->getTrashRetentionDays() ?? $minimumDays);
+                }
+            }
+            // Drop trashed_at ordering so the ID cursor cannot skip older or newer roots.
+            $candidates = $nodes->trashedBefore(Carbon::now()->subDays($override ?? $minimumDays))
+                ->reorder()->lazyById(200);
             foreach ($candidates as $node) {
                 $context = null;
                 try {
@@ -73,7 +82,6 @@ final class PurgeTrashCommand extends Command
                         continue;
                     }
                     $context = DriveContext::system(drive: $drive, reason: 'retention');
-                    $override = self::retentionOverride($this->option('days'));
                     $days = $override ?? $this->profiles->get($drive->profile)->getTrashRetentionDays() ?? $driveOptions->trash->retentionDays;
                     $threshold = Carbon::now()->subDays($days);
                     // Each root is one root operation `drive.trash.purge`: the documents drain runs before its

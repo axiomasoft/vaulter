@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Content;
 
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use LogicException;
 use Packman\Attributes\Internal;
 use Vaulter\Custody\NodeDeletionGuard as CustodyNodeDeletionGuard;
@@ -88,14 +89,19 @@ final readonly class FileContentLifecycle implements NodeContentLifecycle
     private function lockFiles(iterable $sources): array
     {
         $sources = collect($sources)->filter(fn (Node $node): bool => $node->kind === NodeKind::File)->sortBy('id');
+        $fileModel = $this->config->model('file');
         $pairs = [];
-        foreach ($sources as $source) {
-            $file = $source->file()->lockForUpdate()->first();
-            if (!$file instanceof File || (string) $file->node_id !== (string) $source->id
-                || (string) $file->tenant_id !== (string) $source->tenant_id) {
-                throw new LogicException('File node has no consistent payload.');
+        foreach ($sources->chunk(500) as $chunk) {
+            $files = EscapedKeySet::whereIn($fileModel::query(), 'node_id', $chunk->pluck('id')->all())
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('node_id');
+            foreach ($chunk as $source) {
+                $file = $files->get($source->id);
+                if (!$file instanceof File || (string) $file->node_id !== (string) $source->id
+                    || (string) $file->tenant_id !== (string) $source->tenant_id) {
+                    throw new LogicException('File node has no consistent payload.');
+                }
+                $pairs[] = [$source, $file];
             }
-            $pairs[] = [$source, $file];
         }
 
         return $pairs;
@@ -166,17 +172,37 @@ final readonly class FileContentLifecycle implements NodeContentLifecycle
 
     public function purge(DriveContext $context, NodeSnapshot $node): void
     {
-        $row = $this->row($node);
-        $custodyState = CustodyNodeDeletionGuard::extractFromProperties($row->properties);
-        if ($custodyState !== []) {
-            $this->custodyGuard->assertDeletable($custodyState, operation: CustodyNodeDeletionGuard::OPERATION_PURGE);
+        $this->purgeMany($context, [$node]);
+    }
+
+    /** @param list<Node|NodeSnapshot> $nodes Locked file nodes or their snapshots. */
+    public function purgeMany(DriveContext $context, array $nodes): void
+    {
+        $nodeModel = $this->config->model('node');
+        $fileModel = $this->config->model('file');
+        $revisionModel = $this->config->model('file_revision');
+        $ids = array_map(static fn (Node|NodeSnapshot $node): int|string => $node->id, $nodes);
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $rows = EscapedKeySet::whereKey($nodeModel::query(), $chunk)->get()->keyBy('id');
+            foreach ($chunk as $id) {
+                $row = $rows->get($id) ?? throw (new ModelNotFoundException)->setModel($nodeModel, [$id]);
+                $custodyState = CustodyNodeDeletionGuard::extractFromProperties($row->properties);
+                if ($custodyState !== []) {
+                    $this->custodyGuard->assertDeletable($custodyState, operation: CustodyNodeDeletionGuard::OPERATION_PURGE);
+                }
+            }
+
+            $fileIds = [];
+            foreach (EscapedKeySet::whereIn($fileModel::query(), 'node_id', $chunk)->orderBy('id')->get(['id']) as $file) {
+                $fileIds[] = $file->id;
+            }
+            if ($fileIds === []) {
+                continue;
+            }
+            // detachAll bounds revision batches even for files with many retained versions.
+            $revisionIds = EscapedKeySet::whereIn($revisionModel::query(), 'file_id', $fileIds)->orderBy('id')->pluck('id')->all();
+            $this->links->detachAll($revisionIds);
+            $this->files->releaseHeads($fileIds);
         }
-        $file = $row->file()->first();
-        if (!$file instanceof File) {
-            return;
-        }
-        // Every revision's edges and pins go before the node's cascade deletes the rows.
-        $this->links->detachAll($file->versions()->orderBy('id')->pluck('id')->all());
-        $this->files->releaseHead($file);
     }
 }

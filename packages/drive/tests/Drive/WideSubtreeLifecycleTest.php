@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Carbon;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Content\FileContentLifecycle;
+use Vaulter\Drive\Content\RevisionBlobLinks;
 use Vaulter\Drive\Data\Security\NodeDeletionCheck;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\File;
@@ -13,6 +16,7 @@ use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Repositories\NodeStoreRepository;
 use Vaulter\Drive\Security\AllowNodeDeletionGuard;
+use Vaulter\Drive\Tests\Fixtures\RevisionBlobPins;
 
 it('keeps escaped key groups inside adjacent filters and preserves quoted keys', function (): void {
     $db = app(VaulterDatabase::class)->connection();
@@ -76,4 +80,67 @@ it('locks a wide subtree once in id order and bounds deletion checks and writes'
         $db->disableQueryLog();
         $db->flushQueryLog();
     }
+});
+
+it('purges file heads and all revision pins in bounded batches after checking persisted custody', function (): void {
+    $database = app(VaulterDatabase::class);
+    $db = $database->connection();
+    $schema = app(DatabaseOptions::class);
+    $db->table($schema->table('drives'))->insert(['id' => 1, 'owner_type' => 'team', 'owner_id' => '1', 'name' => 'drive']);
+    $context = DriveContext::system(Drive::query()->findOrFail(1), 'batch purge');
+    $hash = hash('sha256', 'abc');
+    $db->table($schema->table('blobs'))->insert([
+        'id' => 1, 'scope_key' => 'global', 'storage_key' => 'batch', 'sha256' => $hash, 'size_bytes' => 3,
+    ]);
+    $db->table($schema->table('nodes'))->insert(['id' => 502, 'drive_id' => 1, 'kind' => 'folder', 'name' => 'root', 'name_key' => 'root']);
+    // Two revisions per file take the first 500 files past the 900-binding limit.
+    foreach (array_chunk(range(1, 501), 50) as $ids) {
+        $db->table($schema->table('nodes'))->insert(array_map(static fn (int $id): array => [
+            'id' => $id, 'drive_id' => 1, 'parent_id' => 502, 'kind' => 'file', 'name' => "f$id", 'name_key' => "f$id",
+        ], $ids));
+        $db->table($schema->table('files'))->insert(array_map(static fn (int $id): array => [
+            'id' => $id, 'node_id' => $id,
+        ], $ids));
+        foreach ([1, 2] as $number) {
+            $db->table($schema->table('file_revisions'))->insert(array_map(static fn (int $id): array => [
+                'id' => 2 * $id + $number, 'file_id' => $id, 'number' => $number, 'blob_id' => 1,
+                'sha256' => $hash, 'size_bytes' => 3, 'original_name' => "f$id", 'status' => 'committed',
+            ], $ids));
+            $db->table($schema->table('file_revision_blobs'))->insert(array_map(static fn (int $id): array => [
+                'file_revision_id' => 2 * $id + $number, 'blob_id' => 1,
+            ], $ids));
+            $db->table($schema->table('blob_references'))->insert(array_map(static fn (int $id): array => [
+                'blob_id' => 1, 'owner_type' => RevisionBlobLinks::OWNER_TYPE,
+                'reference_key' => RevisionBlobLinks::referenceKey(2 * $id + $number),
+            ], $ids));
+        }
+    }
+    $db->table($schema->table('files'))->update(['current_revision_id' => $db->raw('2 * id + 2')]);
+    $nodes = array_values(Node::query()->where('parent_id', 502)->orderBy('id')->get()->all());
+    $lifecycle = app(FileContentLifecycle::class);
+    $last = $db->table($schema->table('nodes'))->where('id', 501);
+    $last->update(['properties' => json_encode(['custody' => ['litigation_hold' => true]], JSON_THROW_ON_ERROR)]);
+    expect(fn () => $database->transaction(fn () => $lifecycle->purgeMany($context, $nodes)))->toThrow(HttpException::class)
+        ->and(RevisionBlobPins::all())->toBe(1002)
+        ->and(File::query()->whereNotNull('current_revision_id')->count())->toBe(501);
+    $last->update(['properties' => null]);
+
+    $db->flushQueryLog();
+    $db->enableQueryLog();
+    try {
+        $database->transaction(function () use ($lifecycle, $nodes, $context): void {
+            expect($lifecycle->preparePurge($nodes))->toBe(3006);
+            $lifecycle->purgeMany($context, $nodes);
+        });
+        expect(count($db->getQueryLog()))->toBeLessThanOrEqual(24);
+        foreach ($db->getQueryLog() as $query) {
+            expect(count($query['bindings']))->toBeLessThanOrEqual(900);
+        }
+    } finally {
+        $db->disableQueryLog();
+        $db->flushQueryLog();
+    }
+    expect(RevisionBlobPins::all())->toBe(0)
+        ->and($db->table($schema->table('file_revision_blobs'))->count())->toBe(0)
+        ->and(File::query()->whereNotNull('current_revision_id')->count())->toBe(0);
 });
