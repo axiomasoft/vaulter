@@ -60,6 +60,7 @@ final readonly class CompleteUploadAction
         // level). A deadlock/serialization failure is retried by UploadOperations::complete()
         // through UploadSessionManager::withSession(attempts: 3) once everything rolled back.
         $commit = fn (): Node => $this->database->transaction(function () use ($context, $session, $deadline): Node {
+            $this->database->lockAggregate('drives', $session->drive_id);
             $locked = $this->sessions->acquireForPatch($session);
             $this->assertOwnership(context: $context, session: $locked);
             if ($locked->status === UploadStatus::Committed && $locked->input_fingerprint === null) {

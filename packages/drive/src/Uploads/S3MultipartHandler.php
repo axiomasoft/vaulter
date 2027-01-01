@@ -8,7 +8,6 @@ use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Internal;
 use RuntimeException;
 use Vaulter\Contracts\Observability\MetricsRecorder;
-use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Contracts\Uploads\UploadProtocolHandler;
 use Vaulter\Drive\Data\Snapshots\UploadSessionSnapshot;
@@ -53,10 +52,10 @@ final readonly class S3MultipartHandler implements UploadProtocolHandler
         private UploadPartStoreRepository $parts,
         private UploadSessionStoreRepository $sessions,
         private MetricsRecorder $metrics,
-        private VaulterDatabase $database,
         private DriveOptions $driveConfig,
         private UploadSessionReadRepository $reads,
         private DirectMultipartUpload $direct,
+        private UploadSessionManager $manager,
     ) {}
 
     /** The current session behind a snapshot: its status, totals and parts are the ones decided on. */
@@ -148,9 +147,7 @@ final readonly class S3MultipartHandler implements UploadProtocolHandler
     {
         $bytes = $this->readPartWithinLimit($chunk);
 
-        return $this->database->transaction(function () use ($session, $partNo, $byteOffset, $bytes): array {
-            $locked = $this->sessions->acquireForPatch($session);
-
+        return $this->manager->withSession($session, function (UploadSession $locked) use ($partNo, $byteOffset, $bytes): array {
             if (!$locked->status->isOpen()) {
                 throw ValidationException::withMessages([
                     'status' => "Upload session {$locked->upload_id} is not accepting parts (status {$locked->status->value}).",
@@ -159,9 +156,11 @@ final readonly class S3MultipartHandler implements UploadProtocolHandler
 
             // A replaced part counts once. The check is before the object write: storage
             // is not rolled back with the database transaction.
-            $incoming = strlen($bytes);
-            $projected = $this->recordedSize($locked) - $this->parts->sizeOf($locked, $partNo) + $incoming;
-            $this->assertProjectedSize($locked, $projected);
+            $growth = strlen($bytes) - $this->parts->sizeOf($locked, $partNo);
+            $this->assertProjectedSize($locked, $this->recordedSize($locked) + $growth);
+            if ($locked->total_size_bytes === null && $growth > 0) {
+                $this->manager->assertWithinStagingQuota($locked->drive_id, $growth);
+            }
 
             // The per-part key under the session's tmp/ prefix. Reclaimed with the session
             // on commit/abort/sweep.
