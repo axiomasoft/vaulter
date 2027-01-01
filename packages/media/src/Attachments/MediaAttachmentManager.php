@@ -8,7 +8,6 @@ use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
-use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -76,7 +75,6 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         private MediaConversionGenerator $conversionGenerator,
         private MediaUrlResolver $urlResolver,
         private MimeTypeInspector $mimeInspector,
-        private Dispatcher $dispatcher,
         private ?Closure $resolveScanner = null,
     ) {}
 
@@ -1068,7 +1066,11 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             if ($this->mediaOptions->conversions->queue !== null) {
                 $job->onQueue($this->mediaOptions->conversions->queue);
             }
-            $this->dispatcher->dispatch($job);
+            $job->afterCommit();
+            $this->database->afterCommit(static function () use ($job): void {
+                // PendingDispatch acquires the ShouldBeUnique lock.
+                dispatch($job);
+            });
         }
     }
 
