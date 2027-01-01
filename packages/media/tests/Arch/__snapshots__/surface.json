@@ -10726,6 +10726,32 @@
                 "@method static void reorder(Model $owner, string $collection, list<int|string> $attachmentIds)"
             ],
             "members": {
+                "method:availableblob": {
+                    "kind": "method",
+                    "name": "availableBlob",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": true,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "blobId",
+                            "type": "int|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Media\\Data\\Snapshots\\BlobSnapshot|null",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "method:getfacadeaccessor": {
                     "kind": "method",
                     "name": "getFacadeAccessor",
