@@ -39,9 +39,12 @@ final class TipTapRenderer
 
     public function toHtml(TipTapContent $content): string
     {
-        $html = $this->htmlNodes($this->children($content->toArray()));
+        $out = '';
+        foreach ($this->children($content->toArray()) as $node) {
+            $out .= $this->sanitizer->sanitize($this->htmlNode($node));
+        }
 
-        return $this->sanitizer->sanitize($html);
+        return $out;
     }
 
     public function toMarkdown(TipTapContent $content): string

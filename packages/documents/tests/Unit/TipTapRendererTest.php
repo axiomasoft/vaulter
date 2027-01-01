@@ -192,11 +192,30 @@ it('a legacy snapshot with a javascript: href reaches the renderer and is neutra
         ->and($html)->toContain('click me');
 });
 
+it('preserves over 100 KB of Cyrillic text and sanitizes the final paragraph', function (): void {
+    $text = str_repeat('Привет ', 9000);
+    $content = TipTapContent::decayFrom([
+        'type' => 'doc',
+        'content' => [
+            ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]],
+            ['type' => 'paragraph', 'content' => [[
+                'type' => 'text',
+                'text' => 'DOC-01-END',
+                'marks' => [['type' => 'link', 'attrs' => ['href' => 'javascript:alert(1)']]],
+            ]]],
+        ],
+    ]);
+
+    $html = app(TipTapRenderer::class)->toHtml($content);
+
+    expect($html)->toContain($text, 'DOC-01-END')->not->toContain('javascript:');
+});
+
 it('the second line of defence is REACHABLE: with a pass-through sanitizer the same snapshot leaks', function (): void {
     // Proof that the test can go red: replace the sanitizer with a transparent stub. If the
     // renderer cut href itself before the sanitizer, the second line would be fiction and this test would
     // stay green; it must fail, showing that the second line has a real input.
-    app()->instance(HtmlSanitizerInterface::class, new class implements HtmlSanitizerInterface
+    app()->instance('vaulter.documents.html_sanitizer', new class implements HtmlSanitizerInterface
     {
         public function sanitize(string $input): string
         {

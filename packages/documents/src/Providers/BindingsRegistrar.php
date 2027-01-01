@@ -25,6 +25,7 @@ use Vaulter\Documents\Configuration\DocumentsModelsOptions;
 use Vaulter\Documents\Configuration\DocumentsOptions;
 use Vaulter\Documents\Configuration\DocumentsRevisionsOptions;
 use Vaulter\Documents\Configuration\TipTapOptions;
+use Vaulter\Documents\Content\TipTap\TipTapRenderer;
 use Vaulter\Documents\Contracts\AtomicDocumentMutation;
 use Vaulter\Documents\Contracts\DocumentExporter;
 use Vaulter\Documents\Contracts\DocumentType;
@@ -94,14 +95,19 @@ final class BindingsRegistrar implements ModuleBindings
         $app->alias(DocumentsManager::class, 'vaulter.documents');
         $app->scoped(CollaborativeState::class, DatabaseCollaborativeState::class);
 
-        $app->scoped(HtmlSanitizerInterface::class, static function (): HtmlSanitizer {
+        $app->scoped('vaulter.documents.html_sanitizer', static function (): HtmlSanitizer {
             $config = (new HtmlSanitizerConfig)
                 ->allowSafeElements()
                 ->allowLinkSchemes(['https', 'http', 'mailto'])
-                ->allowMediaSchemes(['https', 'http']);
+                ->allowMediaSchemes(['https', 'http'])
+                ->withMaxInputLength(-1);
 
             return new HtmlSanitizer($config);
         });
+        $app->scopedIf(HtmlSanitizerInterface::class, static fn (Container $app): HtmlSanitizerInterface => $app->make('vaulter.documents.html_sanitizer'));
+        $app->when(TipTapRenderer::class)
+            ->needs(HtmlSanitizerInterface::class)
+            ->give(static fn (Container $app): HtmlSanitizerInterface => $app->make('vaulter.documents.html_sanitizer'));
     }
 
     public function boot(Application $app): void

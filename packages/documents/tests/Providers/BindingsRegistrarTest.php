@@ -12,10 +12,14 @@ use Packman\Extensions\Contracts\Composition\WithSlots;
 use Packman\Plugins\Contracts\Registry\ExtensionPlugin;
 use Packman\Plugins\Data\Plugin\PluginManifest;
 use Packman\Plugins\Laravel\PluginRegistrar;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Vaulter\Configuration\ConfigNormalizer;
 use Vaulter\CoreModule;
 use Vaulter\Documents\Content\DocumentContentLifecycle;
+use Vaulter\Documents\Content\TipTap\TipTapContent;
+use Vaulter\Documents\Content\TipTap\TipTapRenderer;
 use Vaulter\Documents\Contracts\CollaborationProtocolDriver;
 use Vaulter\Documents\Contracts\DocumentContent;
 use Vaulter\Documents\Contracts\DocumentExporter;
@@ -124,6 +128,24 @@ it('shares the sanitizer with the existing scheme allow-list', function (): void
     expect($app->make(HtmlSanitizerInterface::class))->toBe($sanitizer)
         ->and($decoded)->not->toContain('javascript:')
         ->and($decoded)->toContain('https://example.com', 'mailto:hi@example.com');
+});
+
+it('isolates TipTap rendering from the host sanitizer input limit', function (): void {
+    $host = new HtmlSanitizer((new HtmlSanitizerConfig)->allowSafeElements());
+    $this->app->instance(HtmlSanitizerInterface::class, $host);
+    (new BindingsRegistrar)->register($this->app);
+
+    $text = str_repeat('x', 32000).'END';
+    $content = TipTapContent::fromArray([
+        'type' => 'doc',
+        'content' => [
+            ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]],
+        ],
+    ]);
+
+    expect(app(HtmlSanitizerInterface::class))->toBe($host)
+        ->and($host->sanitize('<p>'.$text.'</p>'))->not->toContain('END')
+        ->and(app(TipTapRenderer::class)->toHtml($content))->toBe('<p>'.$text.'</p>');
 });
 
 it('provides the filename seam and leaves the optional collaboration transport unselected without its package', function (): void {
