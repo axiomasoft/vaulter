@@ -6,8 +6,9 @@ import { abortedError, type UploadRun } from './shared'
 const TUS_VERSION = '1.0.0'
 
 /** The authoritative server-side offset: HEAD reports min(on-disk, received_bytes). */
-export async function tusOffset(transport: Transport, uploadId: string): Promise<number> {
+export async function tusOffset(transport: Transport, uploadId: string, signal?: AbortSignal): Promise<number> {
   const response = await transport.raw('HEAD', `/uploads/${uploadId}`, {
+    signal,
     headers: { 'Tus-Resumable': TUS_VERSION, Accept: '*/*' },
   })
   const header = response.headers.get('Upload-Offset')
@@ -25,7 +26,7 @@ export async function tusOffset(transport: Transport, uploadId: string): Promise
  * empty PATCH, because the server commits on the final chunk.
  */
 export async function runTus(transport: Transport, uploadId: string, file: Blob, run: UploadRun): Promise<Node> {
-  let offset = await tusOffset(transport, uploadId)
+  let offset = await tusOffset(transport, uploadId, run.signal)
   run.onProgress?.(offset, run.total)
 
   do {
@@ -37,6 +38,7 @@ export async function runTus(transport: Transport, uploadId: string, file: Blob,
     let response: Response
     try {
       response = await transport.raw('PATCH', `/uploads/${uploadId}`, {
+        signal: run.signal,
         headers: {
           'Tus-Resumable': TUS_VERSION,
           'Content-Type': 'application/offset+octet-stream',

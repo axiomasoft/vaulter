@@ -383,7 +383,7 @@ describe('useDocument', () => {
     await nextTick()
 
     expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledWith('20', { type: 'doc', content: [1, 2, 3] }, { etag: '"20.1.5"' })
+    expect(update).toHaveBeenCalledWith('20', { type: 'doc', content: [1, 2, 3] }, { etag: '"20.1.5"' }, { signal: expect.any(AbortSignal) })
     // The next save is based on the ETag the server just answered.
     expect(vm.head.value?.etag).toBe('"20.1.6"')
   })
@@ -493,8 +493,8 @@ describe('useDocument — overlapping saves', () => {
     first.resolve(content({ v: 'C2' }, '"20.1.2"'))
     await Promise.all([a, b])
 
-    expect(update).toHaveBeenNthCalledWith(1, '20', { v: 'C2' }, { etag: '"20.1.1"' })
-    expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' })
+    expect(update).toHaveBeenNthCalledWith(1, '20', { v: 'C2' }, { etag: '"20.1.1"' }, { signal: expect.any(AbortSignal) })
+    expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' }, { signal: expect.any(AbortSignal) })
     expect(vm.conflict.value).toBeNull()
     expect(vm.head.value?.etag).toBe('"20.1.3"')
   })
@@ -643,7 +643,7 @@ describe('useDocument — overlapping saves', () => {
     expect(update).toHaveBeenCalledTimes(1)
 
     await vm.load()
-    expect(contentFn).toHaveBeenLastCalledWith('21')
+    expect(contentFn).toHaveBeenLastCalledWith('21', { signal: expect.any(AbortSignal) })
     vm.setContent({ v: 'unsaved-21' })
     unmount()
     vi.advanceTimersByTime(150)

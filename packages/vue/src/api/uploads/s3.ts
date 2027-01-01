@@ -18,6 +18,7 @@ export async function runS3(transport: Transport, uploadId: string, file: Blob, 
 
     const chunk = file.slice(sent, Math.min(sent + run.chunkSize, run.total))
     await transport.json<UploadPart>('POST', `/uploads/${uploadId}/parts`, {
+      signal: run.signal,
       query: { part_no: partNo },
       headers: { 'Content-Type': 'application/octet-stream' },
       body: chunk,
@@ -28,7 +29,7 @@ export async function runS3(transport: Transport, uploadId: string, file: Blob, 
     run.onProgress?.(sent, run.total)
   }
 
-  const { data } = await transport.json<{ data: Node }>('POST', `/uploads/${uploadId}/complete`)
+  const { data } = await transport.json<{ data: Node }>('POST', `/uploads/${uploadId}/complete`, { signal: run.signal })
 
   return data
 }

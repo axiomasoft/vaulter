@@ -103,6 +103,7 @@ export function useDocumentSession(
   })
 
   let generation = 0
+  let controller = new AbortController()
   let conflictGeneration = 0
   let timer: ReturnType<typeof setTimeout> | null = null
   // Loads and saves run one at a time. A second save started while the first is in flight must
@@ -123,6 +124,9 @@ export function useDocumentSession(
     () => {
       generation += 1
       conflictGeneration += 1
+      controller.abort()
+      controller = new AbortController()
+      queue = Promise.resolve()
       clearTimer()
       content.value = null
       base.value = null
@@ -144,6 +148,7 @@ export function useDocumentSession(
   if (getCurrentScope()) {
     onScopeDispose(() => {
       generation += 1
+      controller.abort()
       clearTimer()
     })
   }
@@ -156,7 +161,11 @@ export function useDocumentSession(
   }
 
   function load(loadOptions?: DocumentLoadOptions): Promise<DocumentContent> {
-    return enqueue(() => fetchHead(loadOptions))
+    const { signal } = controller
+    return enqueue(() => {
+      signal.throwIfAborted()
+      return fetchHead(loadOptions)
+    })
   }
 
   async function fetchHead(loadOptions?: DocumentLoadOptions): Promise<DocumentContent> {
@@ -174,7 +183,7 @@ export function useDocumentSession(
       base.value = null
     }
     try {
-      const loaded = await client.documents.content(currentId)
+      const loaded = await client.documents.content(currentId, { signal: controller.signal })
       if (myGen === generation) {
         head.value = loaded
         base.value = loaded
@@ -269,7 +278,7 @@ export function useDocumentSession(
     saving.value = true
     error.value = null
     try {
-      const saved = await client.documents.update(currentId, content.value, { etag })
+      const saved = await client.documents.update(currentId, content.value, { etag }, { signal: controller.signal })
       if (myGen === generation) {
         head.value = saved
         base.value = saved
@@ -284,7 +293,7 @@ export function useDocumentSession(
           // other author with the tag we are about to re-read.
           clearTimer()
           try {
-            const latest = await client.documents.content(currentId)
+            const latest = await client.documents.content(currentId, { signal: controller.signal })
             if (myGen === generation) {
               head.value = latest
             }
@@ -353,7 +362,7 @@ export function useDocumentSession(
   }
 
   function exportAs(format: string, exportOptions?: { revision?: string }): Promise<DocumentExport> {
-    return client.documents.export(toValue(nodeId), format, exportOptions)
+    return client.documents.export(toValue(nodeId), format, exportOptions, { signal: controller.signal })
   }
 
   function cloneSnapshot<T>(value: T): T {

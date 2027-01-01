@@ -83,9 +83,15 @@ describe('H06 · document conflict protection', () => {
     const { vm } = mountWith({ documents: { content: contentFn } }, () => useDocument(nodeId))
 
     const loadingFirst = vm.load()
+    await flushPromises()
+    const firstSignal = contentFn.mock.calls[0][1].signal
+    expect(firstSignal.aborted).toBe(false)
     nodeId.value = '2'
     await nextTick()
     const loadingSecond = vm.load()
+    expect(firstSignal.aborted).toBe(true)
+    await loadingSecond
+    expect(contentFn.mock.calls[1][1].signal.aborted).toBe(false)
 
     resolveFirst(doc({ v: 'doc-1-late' }, '"1.1.1"'))
     await Promise.all([loadingFirst, loadingSecond])
@@ -93,6 +99,22 @@ describe('H06 · document conflict protection', () => {
     expect(vm.content.value).toEqual({ v: 'doc-2' })
     expect(vm.base.value?.etag).toBe('"2.1.1"')
     expect(vm.head.value?.etag).toBe('"2.1.1"')
+  })
+
+  it('aborts an in-flight save when disposed', async () => {
+    const update = vi.fn((_id, _body, _match, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason))
+    }))
+    const { vm, unmount } = mountWith({
+      documents: { content: async () => doc({ v: 'original' }), update },
+    }, () => useDocument('20'))
+    await vm.load()
+    vm.setContent({ v: 'edited' })
+    const saving = vm.save()
+    await flushPromises()
+    expect(update).toHaveBeenCalledOnce()
+    unmount()
+    await expect(saving).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('never shows saved status after a checkpoint refusal in collaborative mode', async () => {
