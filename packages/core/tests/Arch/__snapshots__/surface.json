@@ -6000,6 +6000,14 @@
                     "deprecated": false,
                     "doc": []
                 },
+                "case:RetentionLocked": {
+                    "kind": "case",
+                    "name": "RetentionLocked",
+                    "value": "'vaulter.retention_locked'",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc": []
+                },
                 "case:RouteNotFound": {
                     "kind": "case",
                     "name": "RouteNotFound",
@@ -8635,6 +8643,157 @@
                     "doc_internal": false,
                     "doc": [
                         "@return array<string, mixed>"
+                    ]
+                }
+            }
+        },
+        "Vaulter\\Exceptions\\Custody\\RetentionLockedException": {
+            "kind": "class",
+            "surface": "Api",
+            "since": "1.0",
+            "modifiers": {
+                "abstract": false,
+                "final": true,
+                "readonly": false
+            },
+            "backing": null,
+            "extends": [
+                "Symfony\\Component\\HttpKernel\\Exception\\HttpException"
+            ],
+            "implements": [
+                "Packman\\Errors\\Contracts\\DescribesError",
+                "Vaulter\\Exceptions\\Contracts\\ProblemException"
+            ],
+            "traits": [
+                "Vaulter\\Exceptions\\Concerns\\ProvidesProblemDetails"
+            ],
+            "adaptations": [],
+            "attributes": [
+                "Packman\\Attributes\\Api(since: '1.0')"
+            ],
+            "deprecated": false,
+            "doc_internal": false,
+            "doc": [],
+            "members": {
+                "method:__construct": {
+                    "kind": "method",
+                    "name": "__construct",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "message",
+                            "type": "string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "reason",
+                            "type": "string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": true,
+                            "attributes": []
+                        },
+                        {
+                            "name": "profile",
+                            "type": "null|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": true,
+                            "attributes": []
+                        },
+                        {
+                            "name": "retainUntil",
+                            "type": "null|string",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": true,
+                            "attributes": []
+                        }
+                    ],
+                    "return": null,
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:errordescriptor": {
+                    "kind": "method",
+                    "name": "errorDescriptor",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "Packman\\Errors\\Data\\ErrorDescriptor",
+                    "attributes": [
+                        "Override"
+                    ],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:httpstatus": {
+                    "kind": "method",
+                    "name": "httpStatus",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:problemcode": {
+                    "kind": "method",
+                    "name": "problemCode",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:problemdetails": {
+                    "kind": "method",
+                    "name": "problemDetails",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "array",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@return array{reason: string, profile: ?string, retain_until: ?string}"
                     ]
                 }
             }

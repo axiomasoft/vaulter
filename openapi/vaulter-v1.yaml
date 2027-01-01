@@ -4629,7 +4629,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Problem423:
-      description: Content is unavailable (content_unavailable), or an active hold prevents deletion (vaulter.drive.deletion_blocked_by_hold).
+      description: Content is unavailable (content_unavailable), a hold prevents deletion (vaulter.drive.deletion_blocked_by_hold), or a legal hold or retention policy blocks the operation (retention_locked).
       headers:
         X-Vaulter-Api-Version:
           $ref: '#/components/headers/XVaulterApiVersion'
@@ -4787,6 +4787,7 @@ components:
           - registry_frozen
           - restore_destination_changed
           - restore_destination_required
+          - retention_locked
           - revision_not_found
           - revision_pinned
           - route_not_found
@@ -4903,6 +4904,7 @@ components:
         registry_frozen: {status: 500, retryable: never, receipt: never, module: core}
         restore_destination_changed: {status: 409, retryable: after_refetch, receipt: never, module: drive}
         restore_destination_required: {status: 409, retryable: never, receipt: cacheable, module: drive}
+        retention_locked: {status: 423, retryable: never, receipt: never, module: core}
         revision_not_found: {status: 404, retryable: never, receipt: never, module: drive}
         revision_pinned: {status: 409, retryable: never, receipt: cacheable, module: drive}
         route_not_found: {status: 404, retryable: never, receipt: never, module: core}

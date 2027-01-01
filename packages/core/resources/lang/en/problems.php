@@ -174,6 +174,10 @@ return [
         'title' => 'Restore destination required',
         'detail' => 'The original folder is gone; choose a destination folder.',
     ],
+    'retention_locked' => [
+        'title' => 'Retention lock',
+        'detail' => 'A legal hold or retention policy prevents this operation.',
+    ],
     'revision_not_found' => [
         'title' => 'Revision not found',
         'detail' => 'The revision does not exist or is not visible to you.',

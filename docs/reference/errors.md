@@ -110,6 +110,7 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 | [`registry_frozen`](#registry_frozen) | 500 | core | `never` | `never` | `Vaulter\Exceptions\Registry\RegistryFrozenException` |
 | [`restore_destination_changed`](#restore_destination_changed) | 409 | drive | `after_refetch` | `never` | `Vaulter\Drive\Exceptions\Nodes\RestoreDestinationChangedException` |
 | [`restore_destination_required`](#restore_destination_required) | 409 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\Nodes\RestoreDestinationRequiredException` |
+| [`retention_locked`](#retention_locked) | 423 | core | `never` | `never` | `Vaulter\Exceptions\Custody\RetentionLockedException` |
 | [`revision_not_found`](#revision_not_found) | 404 | drive | `never` | `never` | — |
 | [`revision_pinned`](#revision_pinned) | 409 | drive | `never` | `cacheable` | `Vaulter\Drive\Exceptions\RevisionPinnedException` |
 | [`route_not_found`](#route_not_found) | 404 | core | `never` | `never` | `Symfony\Component\HttpKernel\Exception\NotFoundHttpException` |
@@ -532,6 +533,12 @@ out of date. For handling errors in PHP see the [error guide](/guides/errors).
 **409** · drive · retryable `never` · receipt `cacheable`
 
 **Restore destination required** — The original folder is gone; choose a destination folder.
+
+### `retention_locked`
+
+**423** · core · retryable `never` · receipt `never`
+
+**Retention lock** — A legal hold or retention policy prevents this operation.
 
 ### `revision_not_found`
 

@@ -1228,6 +1228,7 @@ export interface components {
              * @example registry_frozen
              * @example restore_destination_changed
              * @example restore_destination_required
+             * @example retention_locked
              * @example revision_not_found
              * @example revision_pinned
              * @example route_not_found
@@ -1916,7 +1917,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Content is unavailable (content_unavailable), or an active hold prevents deletion (vaulter.drive.deletion_blocked_by_hold). */
+        /** @description Content is unavailable (content_unavailable), a hold prevents deletion (vaulter.drive.deletion_blocked_by_hold), or a legal hold or retention policy blocks the operation (retention_locked). */
         Problem423: {
             headers: {
                 "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];

@@ -39,6 +39,7 @@ enum VaulterErrorCode: string implements ErrorCode
     case RateLimited = 'vaulter.rate_limited';
     case RegistryFrozen = 'vaulter.registry_frozen';
     case ReplayedProblem = 'vaulter.replayed_problem';
+    case RetentionLocked = 'vaulter.retention_locked';
     case RouteNotFound = 'vaulter.route_not_found';
     case StaleWrite = 'vaulter.stale_write';
     case StreamFlushFailed = 'vaulter.stream_flush_failed';

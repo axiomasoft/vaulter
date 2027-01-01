@@ -17,6 +17,7 @@ export type VaulterErrorCode =
   | 'operation_in_progress'
   | 'stale_write'
   | 'content_unavailable'
+  | 'retention_locked'
   | (string & {})
 
 /**

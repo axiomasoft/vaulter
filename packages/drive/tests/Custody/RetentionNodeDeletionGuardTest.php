@@ -53,6 +53,7 @@ use Vaulter\Drive\Security\AllowNodeDeletionGuard;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
+use Vaulter\Exceptions\Custody\RetentionLockedException;
 use Vaulter\ValueObjects\Access\Actor;
 
 it('registers all statutory calendar and event-driven retention profiles and enforces monotonic extension', function (): void {
@@ -127,11 +128,14 @@ it('blocks delete, new version overwrite, supersede, restore, and in-place .sig.
             try {
                 $callable();
                 test()->fail("Expected HTTP 423 ERR_LEGAL_HOLD for [{$label}] operation [{$op}].");
-            } catch (HttpException $e) {
-                expect($e->getStatusCode())->toBe(423)
+            } catch (RetentionLockedException $e) {
+                expect($e)->toBeInstanceOf(HttpException::class)
+                    ->and($e->getStatusCode())->toBe(423)
                     ->and($e->getMessage())->toContain('ERR_LEGAL_HOLD')
-                    ->and($e->getMessage())->toContain('vaulter.custody.retention_locked')
-                    ->and($e->getHeaders()['X-Vaulter-Error-Code'] ?? null)->toBe('ERR_LEGAL_HOLD');
+                    ->and($e->problemCode())->toBe('retention_locked')
+                    ->and($e->errorDescriptor()->code)->toBe('vaulter.retention_locked')
+                    ->and($e->errorDescriptor()->details)->toBe($e->problemDetails())
+                    ->and($e->getHeaders())->toBe([]);
             }
         }
 

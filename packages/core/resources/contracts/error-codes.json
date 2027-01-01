@@ -280,6 +280,17 @@
         {
             "package": "axiomasoft/vaulter-core",
             "enum": "Vaulter\\Errors\\VaulterErrorCode",
+            "case": "RetentionLocked",
+            "code": "vaulter.retention_locked",
+            "type": "urn:packman:problem:vaulter.retention_locked",
+            "status": 423,
+            "title": "Retention lock",
+            "retryable": false,
+            "category": "validation"
+        },
+        {
+            "package": "axiomasoft/vaulter-core",
+            "enum": "Vaulter\\Errors\\VaulterErrorCode",
             "case": "RouteNotFound",
             "code": "vaulter.route_not_found",
             "type": "urn:packman:problem:vaulter.route_not_found",

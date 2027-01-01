@@ -6284,7 +6284,7 @@ export const VaulterDocumentNode: __VLS_WithSlots_2<typeof __VLS_component_2, __
 export const VaulterDrive: __VLS_WithSlots_5<typeof __VLS_component_5, __VLS_Slots_5>;
 
 // @public
-export type VaulterErrorCode = 'api_version_mismatch' | 'node_sequence_mismatch' | 'document_state_mismatch' | 'precondition_required' | 'validation_failed' | 'invalid_node_name' | 'permission_denied' | 'node_not_found' | 'idempotency_key_reused' | 'operation_in_progress' | 'stale_write' | 'content_unavailable' | (string & {});
+export type VaulterErrorCode = 'api_version_mismatch' | 'node_sequence_mismatch' | 'document_state_mismatch' | 'precondition_required' | 'validation_failed' | 'invalid_node_name' | 'permission_denied' | 'node_not_found' | 'idempotency_key_reused' | 'operation_in_progress' | 'stale_write' | 'content_unavailable' | 'retention_locked' | (string & {});
 
 // Warning: (ae-forgotten-export) The symbol "__VLS_WithSlots_6" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "__VLS_component_6" needs to be exported by the entry point index.d.ts

@@ -13971,6 +13971,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Exceptions/Custody/RetentionLockedException.php",
+            "fqcn": "Vaulter\\Exceptions\\Custody\\RetentionLockedException",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Exceptions\\Custody\\RetentionLockedException",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Exceptions\\Custody\\RetentionLockedException"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Exceptions/Database/ConcurrentUpdateException.php",
             "fqcn": "Vaulter\\Exceptions\\Database\\ConcurrentUpdateException",
             "kind": "final-class",

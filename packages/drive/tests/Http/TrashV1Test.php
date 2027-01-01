@@ -99,6 +99,36 @@ it('refuses a purge with a stale tag and deletes nothing', function (): void {
         ->and($this->drive->quota()->usedBytes)->toBe($used);
 });
 
+it('returns a localized retention problem when a legal hold blocks deletion', function (string $locale, string $detail, ?string $until): void {
+    $folder = V1::folder($this->drive, 'held');
+    $this->drive->nodes()->trash($folder->id);
+    $custody = ['retention_profile' => 'LITIGATION_HOLD', 'retention_until' => $until];
+    app(VaulterDatabase::class)->write(static fn () => Node::query()->whereKey($folder->id)->update([
+        'properties' => json_encode(['custody' => $custody], JSON_THROW_ON_ERROR),
+    ]));
+    app()->setLocale($locale);
+
+    $this->deleteJson(V1::url('nodes/'.$folder->id), [], ['If-Match' => DriveV1::trashedEtag($this, $this->driveId, $folder->id)])
+        ->assertStatus(423)
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertHeader('Content-Language', $locale)
+        ->assertHeaderMissing('X-Vaulter-Error-Code')
+        ->assertHeaderMissing('X-Vaulter-Problem-Code')
+        ->assertJsonPath('status', 423)
+        ->assertJsonPath('code', 'retention_locked')
+        ->assertJsonPath('detail', $detail)
+        ->assertJsonPath('meta', [
+            'reason' => 'litigation_hold_active',
+            'profile' => 'LITIGATION_HOLD',
+            'retain_until' => $until,
+        ]);
+
+    expect(Node::query()->whereKey($folder->id)->exists())->toBeTrue();
+})->with([
+    'en' => ['en', 'A legal hold or retention policy prevents this operation.', '2040-01-01T00:00:00+00:00'],
+    'ru' => ['ru', 'Операция недоступна, пока действует судебный запрет или срок обязательного хранения.', null],
+]);
+
 it('purges a trashed node with its listed tag and answers 204', function (): void {
     $file = V1::file($this->drive, 'gone.txt');
     $this->drive->nodes()->trash($file->id);

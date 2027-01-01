@@ -273,6 +273,7 @@ Vaulter\Errors\VaulterErrorCode api since 1.0 enum: string implements Packman\Er
   case RateLimited = 'vaulter.rate_limited'
   case RegistryFrozen = 'vaulter.registry_frozen'
   case ReplayedProblem = 'vaulter.replayed_problem'
+  case RetentionLocked = 'vaulter.retention_locked'
   case RouteNotFound = 'vaulter.route_not_found'
   case StaleWrite = 'vaulter.stale_write'
   case StreamFlushFailed = 'vaulter.stream_flush_failed'
@@ -417,6 +418,13 @@ Vaulter\Exceptions\Configuration\InvalidConfigurationException api since 1.0 fin
   public function problemCode(): string
 
 Vaulter\Exceptions\Contracts\ProblemException api since 1.0 interface
+  public function httpStatus(): int
+  public function problemCode(): string
+  public function problemDetails(): array
+
+Vaulter\Exceptions\Custody\RetentionLockedException api since 1.0 final class extends Symfony\Component\HttpKernel\Exception\HttpException implements Packman\Errors\Contracts\DescribesError, Vaulter\Exceptions\Contracts\ProblemException uses Vaulter\Exceptions\Concerns\ProvidesProblemDetails
+  public function __construct(string $message, string $reason, ?string $profile, ?string $retainUntil)
+  public function errorDescriptor(): Packman\Errors\Data\ErrorDescriptor
   public function httpStatus(): int
   public function problemCode(): string
   public function problemDetails(): array

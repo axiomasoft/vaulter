@@ -13,6 +13,7 @@ use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Vaulter\Exceptions\Access\MissingActorException;
 use Vaulter\Exceptions\Concurrency\StaleWriteException;
+use Vaulter\Exceptions\Custody\RetentionLockedException;
 use Vaulter\Exceptions\Database\ConcurrentUpdateException;
 use Vaulter\Exceptions\Database\WriteOutsideOperationException;
 use Vaulter\Exceptions\Http\PreconditionRequiredException;
@@ -62,6 +63,7 @@ final class CoreProblemCodes implements ProblemCodeSource
             'precondition_required' => new ProblemSpec(428, PreconditionRequiredException::class, Retryable::AfterRefetch),
             'rate_limited' => new ProblemSpec(429, ThrottleRequestsException::class, Retryable::WithBackoff),
             'registry_frozen' => new ProblemSpec(500, RegistryFrozenException::class),
+            'retention_locked' => new ProblemSpec(423, RetentionLockedException::class),
             'route_not_found' => new ProblemSpec(404, NotFoundHttpException::class),
             // The If-Match of a write names a version that is no longer current: deterministic, so a receipt stores it.
             'stale_write' => new ProblemSpec(412, StaleWriteException::class, Retryable::AfterRefetch, ReceiptPolicy::Cacheable),
