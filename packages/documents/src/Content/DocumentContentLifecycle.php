@@ -92,7 +92,7 @@ final readonly class DocumentContentLifecycle implements NodeContentLifecycle
             stateFormat: $original->syncState?->collab_state_format,
         ));
 
-        // Inline content is not part of the drive quota.
+        // The writer already reserved the working payload and first checkpoint.
         return new CopyResult(addedBytes: 0);
     }
 

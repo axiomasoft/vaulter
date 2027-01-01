@@ -27,6 +27,7 @@ use Vaulter\Documents\Models\Revisions\DocumentRevision;
 use Vaulter\Documents\Repositories\Documents\DocumentStoreRepository;
 use Vaulter\Documents\Repositories\Revisions\DocumentRevisionStoreRepository;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\DriveStoreRepository;
 use Vaulter\Drive\Repositories\NodeStoreRepository;
 use Vaulter\Kernel;
 use Vaulter\Support\Identity;
@@ -51,6 +52,7 @@ final readonly class DocumentStateWriter
         private DocumentStoreRepository $documents,
         private DocumentRevisionStoreRepository $revisions,
         private NodeStoreRepository $nodes,
+        private DriveStoreRepository $drives,
         private Container $container,
         private VaulterDatabase $database,
         private ContentDecoder $decoder,
@@ -100,11 +102,16 @@ final readonly class DocumentStateWriter
 
         $epochChanged = $change->cause === StateWriteCause::Restore || $change->cause === StateWriteCause::Transition;
 
+        // savePayload mutates the loaded model. Take the old size before either capture
+        // and reserve only the net change after both retention passes.
+        $delta = -($payload->content_size ?? 0);
+
         // Preserve a dirty binary checkpoint before replacing it or closing its generation.
         $replacesCheckpoint = $change->cause === StateWriteCause::Update && $sync?->collab_state !== null;
         if (($epochChanged || $replacesCheckpoint) && $locked->hasUncheckpointedChanges()) {
             $this->capture(
                 document: $locked,
+                delta: $delta,
                 label: null,
                 keepForever: false,
                 autosave: true,
@@ -157,6 +164,7 @@ final readonly class DocumentStateWriter
         if ($change->forceCheckpoint || $locked->current_revision_id === null || $checkpointDue) {
             $checkpoint = $this->capture(
                 document: $locked,
+                delta: $delta,
                 label: $change->label,
                 keepForever: $change->keepForever,
                 autosave: !$change->forceCheckpoint,
@@ -165,7 +173,10 @@ final readonly class DocumentStateWriter
             );
         }
 
-        $this->nodes->touch($this->node($locked), $change->actorId);
+        $size = $locked->payload->content_size ?? 0;
+        $node = $this->node($locked);
+        $this->applyQuota($node, $delta + $size, acknowledged: $change->cause === StateWriteCause::Collaboration);
+        $this->nodes->touchContent($node, $change->actorId, $size);
 
         return new DocumentStateResult(changed: true, document: $locked, checkpoint: $checkpoint, epochChanged: $epochChanged);
     }
@@ -207,14 +218,36 @@ final readonly class DocumentStateWriter
     {
         $this->assertTransaction();
 
-        return $this->capture(
+        $delta = 0;
+        $revision = $this->capture(
             document: $locked,
+            delta: $delta,
             label: $label,
             keepForever: $keepForever,
             autosave: false,
             restoredFrom: null,
             actorId: $actorId,
         );
+        $this->applyQuota($this->node($locked), $delta);
+
+        return $revision;
+    }
+
+    private function applyQuota(Node $node, int $delta, bool $acknowledged = false): void
+    {
+        if ($delta === 0) {
+            return;
+        }
+
+        $drive = $node->storage()->firstOrFail();
+        if ($acknowledged) {
+            // Purge must be able to drain edits already accepted by the collaboration log.
+            $this->drives->adjustUsedBytes($drive, $delta);
+
+            return;
+        }
+
+        $this->drives->reserveBytes($drive, $delta);
     }
 
     /**
@@ -273,6 +306,7 @@ final readonly class DocumentStateWriter
 
     private function capture(
         Document $document,
+        int &$delta,
         ?string $label,
         bool $keepForever,
         bool $autosave,
@@ -318,7 +352,8 @@ final readonly class DocumentStateWriter
             'last_checkpoint_at' => $now,
         ]);
 
-        $this->revisions->prune(
+        $delta += $payload->content_size ?? 0;
+        $delta -= $this->revisions->prune(
             document: $document,
             max: $this->container->make(DocumentsOptions::class)->revisions->limit,
             headId: $revision->id,

@@ -23,6 +23,7 @@ use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Actions\Drives\PurgeDriveStepAction;
 use Vaulter\Drive\Enums\DriveStatus;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Quota\QuotaCalculator;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Kernel;
 
@@ -194,6 +195,27 @@ it('never waits on the drainer inside a transaction', function (): void {
 
     expect(fn () => app(VaulterDatabase::class)->transaction(fn () => $this->documents->content($this->id)))->toThrow(DocumentStatePendingException::class)
         ->and(FakePendingStateDrainer::$calls)->toBe([]);
+});
+
+it('accounts for acknowledged edits above full quota before purging the document', function (): void {
+    guardMark($this->id, 3);
+    $this->handle->nodes()->trash($this->id);
+    $drive = $this->handle->model()->refresh();
+    $limit = $drive->used_bytes;
+    app(VaulterDatabase::class)->write(fn () => $drive->forceFill(['quota_bytes' => $limit])->save());
+
+    guardDrainer(publish: true);
+    FakePendingStateDrainer::$behaviour = static function (PendingMarker $marker) use ($drive, $limit): void {
+        guardSettle($marker->nodeId);
+        expect($drive->refresh()->used_bytes)->toBeGreaterThan($limit)
+            ->and(app(QuotaCalculator::class)->usedBytes($drive->id))->toBe($drive->used_bytes);
+    };
+
+    $this->handle->trash()->purge($this->id);
+
+    expect(FakePendingStateDrainer::$calls)->toHaveCount(1)
+        ->and(Document::query()->where('node_id', $this->id)->exists())->toBeFalse()
+        ->and($drive->refresh()->used_bytes)->toBe(0);
 });
 
 it('drains a trashed pending document before the purge transaction, then purges it', function (): void {

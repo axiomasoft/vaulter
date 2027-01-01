@@ -13,6 +13,7 @@ use Vaulter\Documents\Tests\Document\DocumentTestHelpers;
 use Vaulter\Documents\Tests\Fixtures\GrantedDocuments;
 use Vaulter\Documents\Tests\Fixtures\StateWrites;
 use Vaulter\Drive\Facades\Vaulter;
+use Vaulter\Drive\Quota\QuotaCalculator;
 use Vaulter\Testing\Concurrency\ForkRace;
 
 /**
@@ -62,5 +63,5 @@ it('lets a rename with expectedSequence succeed beside a parallel content write:
         ->and($node->name)->toBe('race rename')
         ->and($document->state_version)->toBe($stateVersion)
         ->and($document->collab_epoch)->toBe($epoch)
-        ->and($drive->refresh()->used_bytes)->toBe(0);
+        ->and($drive->refresh()->used_bytes)->toBe(app(QuotaCalculator::class)->usedBytes($drive->id));
 })->with('content writers');

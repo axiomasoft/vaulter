@@ -60,6 +60,7 @@ final readonly class CopyNodeAction
                 // commit a child under the source after this subtree is read and before
                 // the row locks, and the copy then omits that child.
                 $this->database->lockAggregate('drives', $context->driveId());
+                $this->storageStore->lock($context->driveId());
                 $this->lifecycle->assertWritable($context);
                 $sourceIds = array_map(Identity::stringify(...), $this->nodes->subtree($source)->modelKeys());
                 $locked = $this->tree->lock([...$sourceIds, $parentId]);

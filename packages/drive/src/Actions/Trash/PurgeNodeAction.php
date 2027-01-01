@@ -28,6 +28,7 @@ use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
 use Vaulter\Drive\Operations\NodeLocator;
 use Vaulter\Drive\Operations\NodeSequence;
+use Vaulter\Drive\Quota\QuotaCalculator;
 use Vaulter\Drive\Repositories\DriveStoreRepository;
 use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Repositories\NodeStoreRepository;
@@ -42,6 +43,7 @@ final readonly class PurgeNodeAction
         private NodeReadRepository $nodes,
         private NodeStoreRepository $store,
         private DriveStoreRepository $storageStore,
+        private QuotaCalculator $quota,
         private VaulterDatabase $database,
         private TreeGuard $tree,
         private NodeContentLifecycleRegistry $lifecycles,
@@ -73,6 +75,7 @@ final readonly class PurgeNodeAction
     {
         return $this->database->transaction(function () use ($node, $context, $data, $threshold): int {
             $this->database->lockAggregate('drives', $context->driveId());
+            $this->storageStore->lock($context->driveId());
             $this->lifecycle->assertWritable($context);
             if ($threshold !== null) {
                 $candidate = $this->nodes->trashedBefore($threshold)->whereKey($node->id)->first();
@@ -93,9 +96,13 @@ final readonly class PurgeNodeAction
             if ($current->trashed_at === null && !$data->bypassTrashRequirement) {
                 throw NodeNotTrashedException::forNode($current);
             }
+            $documentIds = [];
             foreach ($locked as $member) {
                 if (!$this->tree->sameStorage($member, $context->driveId())) {
                     throw InvalidDestinationException::otherDrive($member, $context->driveId());
+                }
+                if ($member->kind === NodeKind::Document) {
+                    $documentIds[] = $member->id;
                 }
                 if ($member->kind !== NodeKind::Folder) {
                     $this->lifecycles->forKind($member->kind);
@@ -127,6 +134,9 @@ final readonly class PurgeNodeAction
             ));
             // Every retained revision of every purged file leaves the quota.
             $freedBytes = app(FileContentLifecycle::class)->preparePurge($locked);
+            foreach (array_chunk($documentIds, 500) as $chunk) {
+                $freedBytes += $this->quota->documentBytes($chunk);
+            }
             if ($freedBytes > 0) {
                 $this->storageStore->adjustUsedBytes(storage: $context->drive, delta: -$freedBytes);
             }

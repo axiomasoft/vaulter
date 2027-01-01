@@ -14,6 +14,7 @@ return [
         'Document/AtomicDocumentMutationTest.php',
         'Document/DocumentHeadIntegrityTest.php',
         'Document/DocumentPurgeLifecycleTest.php',
+        'Document/DocumentQuotaTest.php',
         'Document/DocumentStateVersionTest.php',
         'Document/DocumentStateWriterTest.php',
         'Document/DocumentTreeInvariantsTest.php',

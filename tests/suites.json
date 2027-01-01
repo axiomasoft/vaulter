@@ -1611,6 +1611,7 @@
             "packages/documents/tests/Document/DocumentNodeApiTest.php",
             "packages/documents/tests/Document/DocumentNodeTest.php",
             "packages/documents/tests/Document/DocumentPurgeLifecycleTest.php",
+            "packages/documents/tests/Document/DocumentQuotaTest.php",
             "packages/documents/tests/Document/DocumentRevisionImmutabilityTest.php",
             "packages/documents/tests/Document/DocumentSchemaWritableTest.php",
             "packages/documents/tests/Document/DocumentStateVersionTest.php",

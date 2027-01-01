@@ -12,6 +12,7 @@ use Vaulter\Documents\Repositories\Documents\DocumentReadRepository;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Repositories\DriveStoreRepository;
 use Vaulter\Drive\Support\DriveLifecycle;
 use Vaulter\Drive\Support\TreeGuard;
 
@@ -25,6 +26,7 @@ final readonly class DocumentWriteLock
 {
     public function __construct(
         private VaulterDatabase $database,
+        private DriveStoreRepository $drives,
         private TreeGuard $tree,
         private DriveLifecycle $lifecycle,
         private DocumentReadRepository $documents,
@@ -44,6 +46,7 @@ final readonly class DocumentWriteLock
     public function lockNode(DriveContext $context, int|string $nodeId): Node
     {
         $this->database->lockAggregateShared('drives', $context->driveId());
+        $this->drives->lock($context->driveId());
         $this->lifecycle->assertWritable($context);
         $current = $this->tree->lock([$nodeId])->first() ?? throw NodeNotFoundException::forId($nodeId);
         if (!$this->tree->sameStorage($current, $context->driveId())) {
