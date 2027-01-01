@@ -157,7 +157,9 @@ export interface VaulterClient {
   uploads: {
     /** Open a resumable session and return the runner (`start()` / `abort()`). */
     start(driveId: DriveId, file: Blob, options?: StartUploadOptions, request?: RequestOptions): ResumableUpload
-    /** Poll a session (its `received_bytes` is the authoritative resume offset). */
+    /** Resume with the original file and the same chunk size if overridden. */
+    resume(uploadId: string, file: Blob, options?: ResumableUploadOptions, request?: RequestOptions): ResumableUpload
+    /** Poll a session for its status and recorded progress. */
     show(uploadId: string, request?: RequestOptions): Promise<UploadSession>
   }
 
@@ -357,17 +359,14 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
 
   function startUpload(driveId: DriveId, file: Blob, opts: StartUploadOptions = {}, request?: RequestOptions): ResumableUpload {
     const protocol = opts.protocol ?? 'tus'
-    let uploadId: string | null = null
-    let aborted = false
-
-    async function start(): Promise<Node> {
+    return uploadRunner(async () => {
       // The server completes a multipart session only from bytes it assembled, so an empty file
       // cannot go through it; fail before creating a session nobody can finish.
       if (protocol === 's3' && file.size === 0) {
         throw new Error('[Vaulter] An empty file cannot be uploaded through S3 multipart; use files.upload() or tus.')
       }
 
-      const session = (await transport.json<Envelope<UploadSession>>('POST', `/drives/${driveId}/uploads`, {
+      return (await transport.json<Envelope<UploadSession>>('POST', `/drives/${driveId}/uploads`, {
         ...request,
         json: {
           protocol: protocol === 's3' ? 's3-multipart' : 'tus',
@@ -380,40 +379,66 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
         },
         etag: opts.replace?.etag,
       })).data
-      uploadId = session.upload_id
+    }, file, opts, request)
+  }
 
-      // abort() ran while the session was being created: it had nothing to delete yet.
-      if (aborted) {
-        await abortUpload()
-        throw abortedError()
+  function uploadRunner(
+    source: string | (() => Promise<UploadSession>),
+    file: Blob,
+    opts: ResumableUploadOptions,
+    request?: RequestOptions,
+  ): ResumableUpload {
+    const controller = new AbortController()
+    const signal = request?.signal ? AbortSignal.any([controller.signal, request.signal]) : controller.signal
+    const parts = new Map<number, number>()
+    let session: UploadSession | undefined
+    let running: Promise<Node> | undefined
+
+    async function transfer(): Promise<Node> {
+      signal.throwIfAborted()
+      if (!session) {
+        session = typeof source === 'function'
+          ? await source()
+          : await data<UploadSession>('GET', `/uploads/${source}`, { ...request, signal })
+        // A pending create must finish so abort can delete the newly allocated session.
+        if (controller.signal.aborted && session.protocol === 'tus') {
+          await abortTus(transport, session.upload_id)
+        }
+        signal.throwIfAborted()
+        for (const part of session.parts ?? []) parts.set(part.part_no, part.size)
       }
 
-      const run = {
-        signal: request?.signal,
-        total: file.size,
-        chunkSize: opts.chunkSize ?? (session.chunk_size > 0 ? session.chunk_size : DEFAULT_CHUNK_SIZE),
-        onProgress: opts.onProgress,
-        isAborted: () => aborted,
+      if (session.protocol === 'direct' || (session.total_size_bytes != null && session.total_size_bytes !== file.size)) {
+        throw new Error('[Vaulter] Incompatible upload session or file size.')
       }
-
-      return protocol === 's3'
-        ? runS3(transport, uploadId, file, run)
-        : runTus(transport, uploadId, file, run)
+      const chunkSize = opts.chunkSize ?? (session.chunk_size > 0 ? session.chunk_size : DEFAULT_CHUNK_SIZE)
+      if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('[Vaulter] Invalid chunk size.')
+      const run = { signal, total: file.size, chunkSize, onProgress: opts.onProgress }
+      return session.protocol === 's3-multipart'
+        ? runS3(transport, session.upload_id, file, run, parts)
+        : runTus(transport, session.upload_id, file, run)
     }
 
-    // Only tus has a server-side abort; an s3-multipart session simply expires.
-    async function abortUpload(): Promise<void> {
-      if (uploadId !== null && protocol === 'tus') {
-        await abortTus(transport, uploadId)
-      }
+    function start(): Promise<Node> {
+      // Share concurrent starts and the completed result. Only failed transfers need restarting.
+      running ??= transfer().catch((error) => {
+        running = undefined
+        throw error
+      })
+      return running
     }
 
     async function abort(): Promise<void> {
-      aborted = true
-      await abortUpload()
+      if (controller.signal.aborted) return
+      controller.abort(abortedError())
+      if (session?.protocol === 'tus') await abortTus(transport, session.upload_id)
     }
 
-    return { start, abort }
+    return {
+      get uploadId() { return session?.upload_id ?? (typeof source === 'string' ? source : null) },
+      start,
+      abort,
+    }
   }
 
   const grantsPage = (nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<GrantPage> =>
@@ -526,6 +551,7 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
 
     uploads: {
       start: startUpload,
+      resume: (id, file, opts, request) => uploadRunner(id, file, opts ?? {}, request),
       show: (uploadId, request) => data('GET', `/uploads/${uploadId}`, request),
     },
 

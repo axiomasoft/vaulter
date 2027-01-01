@@ -55,7 +55,7 @@ export type ChangeUpsert = Schemas['ChangeUpsert']
 /** A minimal remove: the operation and the reader-scoped sync key, nothing else. */
 export type ChangeRemove = Schemas['ChangeRemove']
 export type Comment = Schemas['Comment']
-export type UploadSession = Schemas['UploadSession']
+export type UploadSession = Schemas['UploadSession'] & { parts?: UploadPart[] }
 export type UploadPart = Schemas['UploadPart']
 export type CollaborationSession = Schemas['CollaborationSession']
 export type AbilitiesExplained = Schemas['AbilitiesExplained']
