@@ -148,6 +148,7 @@
             "class": "Vaulter\\Media\\Console\\GcBlobsCommand",
             "description": "Garbage-collect unreferenced Vaulter blobs (two-phase, race-safe — H.3)",
             "exit_codes": [
+                "FAILURE",
                 "SUCCESS"
             ],
             "hidden": false,

@@ -15403,6 +15403,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/media/src/Cas/BlobMaintenanceFailure.php",
+            "fqcn": "Vaulter\\Media\\Cas\\BlobMaintenanceFailure",
+            "kind": "final-class",
+            "note": null,
+            "owner": "media",
+            "package": "media",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Media\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Media\\Cas\\BlobMaintenanceFailure"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/media/src/Cas/BlobPinReferences.php",
             "fqcn": "Vaulter\\Media\\Cas\\BlobPinReferences",
             "kind": "final-class",

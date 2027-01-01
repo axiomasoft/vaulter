@@ -94,7 +94,8 @@ it('orders an ingest of the same bytes after a sweep paused between the unlink a
 
     expect($outcomes[1]->ok)->toBeTrue($outcomes[1]->message ?? '')
         ->and($outcomes[1]->value)->toBe((string) $blob->getKey())
-        ->and($sweepCommits ? $outcomes[0]->ok : $outcomes[0]->failedWith(RuntimeException::class))->toBeTrue($outcomes[0]->message ?? '')
+        ->and($outcomes[0]->ok)->toBeTrue($outcomes[0]->message ?? '')
+        ->and($outcomes[0]->value['failed'] ?? 0)->toBe($sweepCommits ? 0 : 1)
         ->and(CasTestHelpers::pins($blob))->toBe(1);
     pinRaceAssertPinnedHasBytes($blob, $bytes);
 })->with(['sweep commits' => true, 'sweep rolls back' => false]);
