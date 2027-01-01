@@ -27,7 +27,11 @@ return [
         'max_seconds' => env('VAULTER_SCRUB_MAX_SECONDS'),
     ],
     // Same value grammar and vaulter.schedule.enabled switch as the core schedule keys.
-    'schedule' => ['blobs_gc' => 'dailyAt:04:00', 'blobs_reconcile' => 'weeklyOn:0,04:30'],
+    'schedule' => [
+        'blobs_gc' => 'dailyAt:04:00',
+        'blobs_reconcile' => 'weeklyOn:0,04:30',
+        'blobs_orphans' => null, // Set a frequency for a report-only disk walk.
+    ],
     'content_store' => Sha256ContentStore::class,
     'storage_driver' => FlysystemStorageDriver::class,
     'blob_store' => BlobStore::class,
