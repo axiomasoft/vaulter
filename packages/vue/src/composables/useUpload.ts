@@ -1,6 +1,7 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useVaulterClient } from './useVaulterClient'
 import type { StartUploadOptions, VaulterClient } from '../api/client'
+import type { ResumableUploadOptions } from '../api/uploads/shared'
 import type { DriveId, Node, NodeId } from '../api/types'
 
 export interface UseUploadReturn {
@@ -16,6 +17,10 @@ export interface UseUploadReturn {
   upload: (file: Blob, options?: { parentId?: NodeId | null, name?: string }) => Promise<Node>
   /** A resumable upload (tus by default, `protocol: 's3'` for multipart), reporting progress. */
   uploadResumable: (file: Blob, options?: StartUploadOptions) => Promise<Node>
+  /** Session id retained after a transfer failure. */
+  uploadId: Ref<string | null>
+  /** Continue a session with its original file. */
+  resumeUpload: (id: string, file: Blob, options?: ResumableUploadOptions) => Promise<Node>
   /** Abort the active resumable upload. */
   abort: () => Promise<void>
 }
@@ -31,6 +36,7 @@ export interface UseUploadReturn {
 export function useUpload(driveId: DriveId, client: VaulterClient = useVaulterClient()): UseUploadReturn {
   const uploading = ref(false)
   const error = ref<unknown>(null)
+  const uploadId = ref<string | null>(null)
   const sent = ref(0)
   const total = ref(0)
 
@@ -43,6 +49,7 @@ export function useUpload(driveId: DriveId, client: VaulterClient = useVaulterCl
     error.value = null
     sent.value = 0
     total.value = file.size
+    uploadId.value = null
     try {
       const node = await client.files.upload(driveId, file, options)
       sent.value = total.value
@@ -55,20 +62,25 @@ export function useUpload(driveId: DriveId, client: VaulterClient = useVaulterCl
     }
   }
 
-  async function uploadResumable(file: Blob, options?: StartUploadOptions): Promise<Node> {
+  async function transfer(file: Blob, options?: StartUploadOptions, id?: string): Promise<Node> {
     uploading.value = true
     error.value = null
     sent.value = 0
     total.value = file.size
 
-    const resumable = client.uploads.start(driveId, file, {
+    uploadId.value = id ?? null
+    const opts: StartUploadOptions = {
       ...options,
       onProgress: (bytesSent, bytesTotal) => {
+        uploadId.value = resumable.uploadId
         sent.value = bytesSent
         total.value = bytesTotal
         options?.onProgress?.(bytesSent, bytesTotal)
       },
-    })
+    }
+    const resumable = id === undefined
+      ? client.uploads.start(driveId, file, opts)
+      : client.uploads.resume(id, file, opts)
     active = resumable
 
     try {
@@ -78,6 +90,7 @@ export function useUpload(driveId: DriveId, client: VaulterClient = useVaulterCl
       throw caught
     } finally {
       uploading.value = false
+      uploadId.value = resumable.uploadId
       active = null
     }
   }
@@ -86,5 +99,9 @@ export function useUpload(driveId: DriveId, client: VaulterClient = useVaulterCl
     await active?.abort()
   }
 
-  return { uploading, error, sent, total, progress, upload, uploadResumable, abort }
+  return {
+    uploading, error, sent, total, progress, upload, uploadId, abort,
+    uploadResumable: (file, options) => transfer(file, options),
+    resumeUpload: (id, file, options) => transfer(file, options, id),
+  }
 }

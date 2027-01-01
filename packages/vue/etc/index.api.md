@@ -5621,6 +5621,7 @@ export interface RestrictInheritanceOptions extends IfMatch {
 export interface ResumableUpload {
     abort(): Promise<void>;
     start(): Promise<Node_2>;
+    readonly uploadId: string | null;
 }
 
 // @public (undocumented)
@@ -5738,7 +5739,9 @@ export type UploadPart = Schemas['UploadPart'];
 export type UploadProtocol = 'tus' | 's3';
 
 // @public (undocumented)
-export type UploadSession = Schemas['UploadSession'];
+export type UploadSession = Schemas['UploadSession'] & {
+    parts?: UploadPart[];
+};
 
 // @public
 export function useActivity(scope: {
@@ -6039,12 +6042,14 @@ export interface UseUploadReturn {
     // (undocumented)
     error: Ref<unknown>;
     progress: ComputedRef<number>;
+    resumeUpload: (id: string, file: Blob, options?: ResumableUploadOptions) => Promise<Node_2>;
     sent: Ref<number>;
     total: Ref<number>;
     upload: (file: Blob, options?: {
         parentId?: NodeId | null;
         name?: string;
     }) => Promise<Node_2>;
+    uploadId: Ref<string | null>;
     // (undocumented)
     uploading: Ref<boolean>;
     uploadResumable: (file: Blob, options?: StartUploadOptions) => Promise<Node_2>;
@@ -6265,6 +6270,7 @@ export interface VaulterClient {
     // (undocumented)
     uploads: {
         start(driveId: DriveId, file: Blob, options?: StartUploadOptions, request?: RequestOptions): ResumableUpload;
+        resume(uploadId: string, file: Blob, options?: ResumableUploadOptions, request?: RequestOptions): ResumableUpload;
         show(uploadId: string, request?: RequestOptions): Promise<UploadSession>;
     };
 }

@@ -249,6 +249,25 @@ describe('useUpload', () => {
     expect(vm.total.value).toBe(10)
   })
 
+  it('retains the session id after a failed transfer and resumes through the client', async () => {
+    const file = new Blob(['abc'])
+    const start = vi.fn(() => ({ uploadId: 'u1', start: vi.fn().mockRejectedValue(new Error('offline')) }))
+    const resume = vi.fn().mockImplementation((id, _file, options) => ({
+      uploadId: id,
+      start: async () => {
+        options.onProgress(3, 3)
+        return makeFile({ id: '50' })
+      },
+    }))
+    const { vm } = mountWith({ uploads: { start, resume } }, () => useUpload('7'))
+    await expect(vm.uploadResumable(file)).rejects.toThrow('offline')
+    expect(vm.uploadId.value).toBe('u1')
+    await vm.resumeUpload('u1', file)
+    expect(resume).toHaveBeenCalledWith('u1', file, expect.any(Object))
+    expect(vm.progress.value).toBe(1)
+    expect(vm.error.value).toBeNull()
+  })
+
   it('captures the error and resets the uploading flag on failure', async () => {
     const upload = vi.fn().mockRejectedValue(new Error('boom'))
     const { vm } = mountWith({ files: { upload } }, () => useUpload('7'))
