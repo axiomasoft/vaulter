@@ -243,8 +243,7 @@ new name broke the base rules or the profile's name policy. Nothing is trimmed. 
 of `empty`, `path_alias` (`.`/`..`), `separator` (`/`, `\`), `control_char`, `reserved_char`
 (`< > : " | ? *` under `portable-v1`, or invalid UTF-8), `trailing_dot_or_space`,
 `leading_or_trailing_space`, `reserved_name` (Windows device names, `desktop.ini`, `.DS_Store`)
-or `too_long` (over 255 UTF-8 bytes or UTF-16 code units). Names are stored in Unicode NFC
-when ext-intl is installed.
+or `too_long` (over 255 UTF-8 bytes or UTF-16 code units). Drive requires `ext-intl` and stores new names in Unicode NFC.
 
 ## folder-children-limit-exceeded
 

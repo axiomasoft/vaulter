@@ -1105,6 +1105,7 @@
             "packages/drive/tests/Drive/PurgeDriveLegalHoldForceRlsTest.php",
             "packages/drive/tests/Drive/QuotaLedgerTest.php",
             "packages/drive/tests/Drive/R07CommandActivityContractsTest.php",
+            "packages/drive/tests/Drive/RecomputeNameKeysTest.php",
             "packages/drive/tests/Drive/RecountDrivesTest.php",
             "packages/drive/tests/Drive/RevisionBlobLinksTest.php",
             "packages/drive/tests/Drive/RevisionDeletionLivenessTest.php",
