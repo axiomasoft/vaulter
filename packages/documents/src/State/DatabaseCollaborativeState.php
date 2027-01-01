@@ -104,7 +104,7 @@ final readonly class DatabaseCollaborativeState implements CollaborativeState
             trashed: $current->trashed_at !== null,
             binding: $document->collaborationBinding(),
             collabState: $document->syncState?->collab_state,
-            content: $document->payload->content ?? [],
+            content: $this->decoder->payloadOf($document->type, $document->payload) ?? [],
             driveStatus: $driveStatus instanceof DriveStatus ? $driveStatus : null,
             collabStateSize: $document->syncState?->collab_state_size,
             writeMode: $document->write_mode->value,

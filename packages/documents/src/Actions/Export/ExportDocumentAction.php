@@ -73,7 +73,7 @@ final readonly class ExportDocumentAction
                 $typeKey = $revision->type ?? $document->type;
                 $type = $this->decoder->writable($typeKey);
                 $exporter = $this->exporters->for($type->key(), $data->format);
-                $read = $this->decoder->read($typeKey, $source->payload?->content, $source->schema_version);
+                $read = $this->decoder->read($typeKey, $this->decoder->payloadOf($typeKey, $source->payload), $source->schema_version);
 
                 return new DocumentExport(
                     bytes: $exporter->export($read->content, $type),
