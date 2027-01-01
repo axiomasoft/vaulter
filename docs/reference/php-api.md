@@ -65,6 +65,21 @@ See [`DriveHandle`](/concepts/nodes-and-revisions) for the handle's full method 
 returns immutable snapshots and `Page<T>` lists (`$drive->snapshot()`, `$drive->quota()`,
 `$drive->nodes()->children()`); models are internal — see [API compatibility](/reference/compatibility).
 
+### Drive-wide listings
+
+`$drive->actingAs($actor)->listings()` provides flat, cursor-paginated reads. All three methods
+require View on the root and check access to each target.
+
+| Method | Result | Scope |
+| --- | --- | --- |
+| `nodes(?ListOptions $options = null, bool $trashed = false, ?string $search = null)` | `Page<NodeSnapshot>` | Visible live nodes including the root, or explicit trash roots. Supports name search, kind and sort options. |
+| `grants(?ListOptions $options = null, ?string $role = null)` | `Page<GrantSnapshot>` | Direct grants on live nodes with View and Manage, optionally filtered by role. |
+| `shares(?ListOptions $options = null, ?bool $revoked = null)` | `Page<ShareLinkSnapshot>` | Links on live nodes with View and Share. Pass `true` for revoked links or `false` for unrevoked links. |
+
+Grants and shares use descending ID order and accept only `perPage` and `cursor` in `ListOptions`.
+Pass `$page->nextCursor` to the next call with the same actor, drive and filters. A page may be empty
+when the scan budget runs out before a visible result. Continue until the cursor is null.
+
 ## Profiles
 
 ### `profiles(): ProfileRegistry`

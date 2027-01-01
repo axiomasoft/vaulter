@@ -10,9 +10,11 @@ use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\SearchOptions;
+use Vaulter\Drive\Data\Sharing\ShareLinkInput;
 use Vaulter\Drive\Data\Snapshots\Mapping\NodeSnapshotMapper;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Exceptions\Nodes\InvalidCursorException;
+use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Http\Resources\Drive\NodeResource;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
@@ -311,3 +313,70 @@ if (getenv('VAULTER_OFFICE_LISTING_PROFILE') === '1') {
         }
     })->with([1000, 10000])->with([true, false]);
 }
+
+it('seeks over denied grants and shares and binds continuation to the reader and filter', function (): void {
+    config()->set('vaulter-drive.features.share_links', true);
+    config()->set('vaulter-drive.listing.scan_budget', 1);
+    $root = $this->storage->rootNode()->firstOrFail();
+    AccessTestHelpers::grant($root, RoleRegistry::READER, GrantScope::Item);
+    AccessTestHelpers::grant($root, RoleRegistry::READER, GrantScope::Item, subjectId: 2);
+    $managed = AccessTestHelpers::folder($this->storage, null, 'managed');
+    $allowed = AccessTestHelpers::grant($managed, RoleRegistry::OWNER);
+    // The actor can see the folder but may neither manage it nor see its links.
+    AccessTestHelpers::grant($this->folder, RoleRegistry::OWNER, subjectId: 2);
+    $drive = app(Vaulter::class)->drive($this->storage);
+    $system = $drive->asSystem('fixture');
+    $link = $system->shares()->create($managed->id, new ShareLinkInput);
+    $system->shares()->create($this->folder->id, new ShareLinkInput);
+
+    $read = $drive->actingAs($this->actor)->listings();
+    $grants = $read->grants(role: RoleRegistry::OWNER);
+    $shares = $read->shares();
+    foreach ([$grants, $shares] as $page) {
+        expect($page->items)->toBe([])->and($page->scanned)->toBe(1)->and($page->hasMore())->toBeTrue();
+    }
+    $afterGrant = new ListOptions(cursor: $grants->nextCursor);
+    $afterShare = new ListOptions(cursor: $shares->nextCursor);
+    expect(array_column($read->grants($afterGrant, RoleRegistry::OWNER)->items, 'id'))->toBe([(string) $allowed->id])
+        ->and(array_column($read->shares($afterShare)->items, 'id'))->toBe([$link->link->id]);
+    expect(fn () => $read->grants($afterGrant))->toThrow(InvalidCursorException::class)
+        ->and(fn () => $read->shares($afterGrant))->toThrow(InvalidCursorException::class)
+        ->and(fn () => $read->shares($afterShare, revoked: false))->toThrow(InvalidCursorException::class)
+        ->and(fn () => $drive->actingAs(AccessTestHelpers::user(2))->listings()->shares($afterShare))->toThrow(InvalidCursorException::class);
+});
+
+it('lists flat visible nodes with a scoped cursor and requires root view for drive-wide reads', function (): void {
+    $actor = app(Vaulter::class)->drive($this->storage)->actingAs($this->actor);
+    $read = $actor->listings();
+    expect(fn () => $read->nodes())->toThrow(NodeNotFoundException::class);
+    AccessTestHelpers::grant($this->storage->rootNode()->firstOrFail(), RoleRegistry::READER, GrantScope::Item);
+    $a = AccessTestHelpers::folder($this->storage, $this->folder, 'hit-a');
+    AccessTestHelpers::folder($this->storage, $this->folder, 'hit-b', inheritGrants: false);
+    $c = AccessTestHelpers::folder($this->storage, $this->folder, 'hit-c');
+    $options = new ListOptions(perPage: 1);
+    $page = $read->nodes($options, search: 'HIT');
+    expect(array_column($page->items, 'id'))->toBe([(string) $a->id]);
+    $next = $options->cursor($page->nextCursor);
+    expect(array_column($read->nodes($next, search: 'HIT')->items, 'id'))->toBe([(string) $c->id])
+        ->and(fn () => $read->nodes($next, search: 'other'))->toThrow(InvalidCursorException::class);
+});
+
+it('paginates access records independently of their node and drops trashed targets', function (): void {
+    config()->set('vaulter-drive.features.share_links', true);
+    AccessTestHelpers::grant($this->storage->rootNode()->firstOrFail(), RoleRegistry::OWNER);
+    $drive = app(Vaulter::class)->drive($this->storage)->actingAs($this->actor);
+    $read = $drive->listings();
+    $first = $drive->shares()->create($this->folder->id, new ShareLinkInput)->link;
+    $second = $drive->shares()->create($this->folder->id, new ShareLinkInput)->link;
+    $options = new ListOptions(perPage: 1);
+    $page = $read->shares($options);
+    expect(array_column($page->items, 'id'))->toBe([$second->id])
+        ->and($page->hasMore())->toBeTrue();
+    $page = $read->shares($options->cursor($page->nextCursor));
+    expect(array_column($page->items, 'id'))->toBe([$first->id])
+        ->and($page->hasMore())->toBeFalse();
+    $drive->nodes()->trash($this->folder->id);
+    expect($read->shares()->items)->toBe([])
+        ->and($read->grants(role: RoleRegistry::READER)->items)->toBe([])
+        ->and(array_column($read->nodes(trashed: true)->items, 'id'))->toBe([(string) $this->folder->id]);
+});

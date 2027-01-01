@@ -6,16 +6,14 @@ namespace Vaulter\Filament\Support;
 
 use Carbon\CarbonImmutable;
 use Packman\Attributes\Internal;
+use Vaulter\Data\Page;
 use Vaulter\Drive\Contracts\DriveHandle;
-use Vaulter\Drive\Enums\Access\Ability;
+use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Enums\Sharing\ShareAudience;
-use Vaulter\Exceptions\VaulterException;
 
 /**
- * The share-link rows of the panel table: for every live node the acting admin may view and
- * share, the links the handle's share operations list. The raw token is never part of a row,
- * only its non-secret prefix.
+ * Share links the actor may inspect. Only the non-secret prefix reaches the table.
  *
  * @phpstan-type ShareRow array{id: string, node_id: string, drive_id: string, token_prefix: string, role_key: string, audience: ShareAudience, scope: GrantScope, status: string, use_count: int, max_uses: ?int, expires_at: ?CarbonImmutable, revoked_at: ?CarbonImmutable, created_at: CarbonImmutable}
  */
@@ -32,50 +30,49 @@ final class PanelShares
 
     private function __construct() {}
 
-    /** @return list<ShareRow> */
-    public static function rows(): array
+    /**
+     * @param  array<string, mixed> $filters
+     * @return list<ShareRow>
+     */
+    public static function rows(?DriveHandle $handle = null, ?PanelListing $listing = null, ?string $search = null, array $filters = []): array
     {
+        if ($handle === null) {
+            return PanelListing::acrossDrives(self::rows(...));
+        }
+
+        $listing ??= new PanelListing;
+        $filter = match (PanelRecords::filterValue($filters, 'revoked')) {
+            '1' => true,
+            '0' => false,
+            default => null,
+        };
+        $listings = $handle->listings();
+        $shares = $listing->collect(static fn (ListOptions $options): Page => $listings->shares($options, $filter));
+        $driveId = $handle->snapshot()->id;
         $rows = [];
-        $handles = [];
-
-        foreach (PanelNodes::rows() as $node) {
-            if ($node['trashed_at'] !== null || ($node['abilities'][Ability::Share->value] ?? false) !== true) {
-                continue;
-            }
-
-            $handle = $handles[$node['drive_id']] ??= PanelDrives::handle($node['drive_id']);
-            if (!$handle instanceof DriveHandle) {
-                continue;
-            }
-
-            try {
-                foreach ($handle->shares()->list($node['id']) as $share) {
-                    $revoked = $share->revokedAt === null ? null : CarbonImmutable::instance($share->revokedAt);
-                    $expires = $share->expiresAt === null ? null : CarbonImmutable::instance($share->expiresAt);
-                    $rows[] = [
-                        'id' => $share->id,
-                        'node_id' => $share->nodeId,
-                        'drive_id' => $node['drive_id'],
-                        'token_prefix' => $share->tokenPrefix,
-                        'role_key' => $share->role,
-                        'audience' => $share->audience,
-                        'scope' => $share->scope,
-                        'status' => match (true) {
-                            $revoked !== null => self::REVOKED,
-                            $expires?->isPast() === true => self::EXPIRED,
-                            $share->maxUses !== null && $share->useCount >= $share->maxUses => self::EXHAUSTED,
-                            default => self::LIVE,
-                        },
-                        'use_count' => $share->useCount,
-                        'max_uses' => $share->maxUses,
-                        'expires_at' => $expires,
-                        'revoked_at' => $revoked,
-                        'created_at' => CarbonImmutable::instance($share->createdAt),
-                    ];
-                }
-            } catch (VaulterException) {
-                // A node whose links the handle refuses (feature off, no Share) contributes no rows.
-            }
+        foreach ($shares as $share) {
+            $revoked = $share->revokedAt === null ? null : CarbonImmutable::instance($share->revokedAt);
+            $expires = $share->expiresAt === null ? null : CarbonImmutable::instance($share->expiresAt);
+            $rows[] = [
+                'id' => $share->id,
+                'node_id' => $share->nodeId,
+                'drive_id' => $driveId,
+                'token_prefix' => $share->tokenPrefix,
+                'role_key' => $share->role,
+                'audience' => $share->audience,
+                'scope' => $share->scope,
+                'status' => match (true) {
+                    $revoked !== null => self::REVOKED,
+                    $expires?->isPast() === true => self::EXPIRED,
+                    $share->maxUses !== null && $share->useCount >= $share->maxUses => self::EXHAUSTED,
+                    default => self::LIVE,
+                },
+                'use_count' => $share->useCount,
+                'max_uses' => $share->maxUses,
+                'expires_at' => $expires,
+                'revoked_at' => $revoked,
+                'created_at' => CarbonImmutable::instance($share->createdAt),
+            ];
         }
 
         return $rows;

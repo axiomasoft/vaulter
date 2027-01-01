@@ -16,6 +16,7 @@ use Vaulter\Drive\Data\Snapshots\QuotaSnapshot;
 use Vaulter\Drive\Exceptions\InvalidDriveStateException;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Operations\ChangeOperations;
+use Vaulter\Drive\Operations\DriveListings;
 use Vaulter\Drive\Profiles\Profile;
 use Vaulter\Exceptions\Concurrency\StaleWriteException;
 use Vaulter\ValueObjects\Access\Actor;
@@ -81,6 +82,9 @@ interface DriveHandle
     public function withIdempotencyKey(string $key, ?string $requestFingerprint = null): static;
 
     public function root(): NodeSnapshot;
+
+    /** Flat, actor-authorized pages across this drive. */
+    public function listings(): DriveListings;
 
     public function nodes(): NodeOperations;
 

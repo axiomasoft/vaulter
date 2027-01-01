@@ -6,40 +6,58 @@ namespace Vaulter\Filament\Support;
 
 use Carbon\CarbonImmutable;
 use Packman\Attributes\Internal;
+use Vaulter\Data\Page;
 use Vaulter\Drive\Contracts\DriveHandle;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Enums\Access\Ability;
 use Vaulter\Drive\Enums\NodeKind;
 use Vaulter\Exceptions\VaulterException;
-use Vaulter\Support\Identity;
 
 /**
  * Flat node rows for the panel table, read through the authorized handle's public
  * listings and ability batches. A node the handle does not list is not a row, and an
  * action is offered only when the handle's abilities allow it.
  *
- * The walk is bounded: the panel is an inspection surface, not a browser, so a very
- * large drive shows its first {@see self::LIMIT} nodes instead of exhausting memory.
- *
  * @phpstan-type NodeRow array{id: string, drive_id: string, parent_id: ?string, kind: NodeKind, name: string, size_bytes: int, trashed_at: ?CarbonImmutable, created_at: CarbonImmutable, abilities: array<string, bool>}
  */
 #[Internal]
 final class PanelNodes
 {
-    public const int LIMIT = 2000;
-
-    private const int PAGE = 200;
-
     private function __construct() {}
 
-    /** @return list<NodeRow> */
-    public static function rows(): array
+    /**
+     * @param  array<string, mixed> $filters
+     * @return list<NodeRow>
+     */
+    public static function rows(?DriveHandle $handle = null, ?PanelListing $listing = null, ?string $search = null, array $filters = []): array
     {
-        $rows = [];
+        if ($handle === null) {
+            return PanelListing::acrossDrives(static fn (DriveHandle $drive, PanelListing $read): array => [
+                ...self::rows($drive, $read),
+                ...self::rows($drive, $read, filters: ['trashed_at' => ['value' => true]]),
+            ]);
+        }
 
-        foreach (PanelDrives::handles() as $handle) {
-            foreach (self::snapshots($handle, self::LIMIT - count($rows)) as $snapshot) {
+        $listing ??= new PanelListing;
+        $kind = PanelRecords::filterValue($filters, 'kind');
+        $trashed = PanelRecords::filterValue($filters, 'trashed_at') === '1';
+        if ($kind !== null && NodeKind::tryFrom($kind) === null) {
+            return [];
+        }
+
+        $listings = $handle->listings();
+        $snapshots = $listing->collect(static fn (ListOptions $options): Page => $listings->nodes(
+            $kind === null ? $options : $options->kinds([NodeKind::from($kind)]),
+            $trashed,
+            $search,
+        ));
+
+        $rows = [];
+        $nodes = $handle->nodes();
+        foreach (array_chunk($snapshots, 200) as $chunk) {
+            $abilities = $nodes->abilitiesMany($chunk);
+            foreach ($chunk as $snapshot) {
                 $rows[] = [
                     'id' => $snapshot->id,
                     'drive_id' => $snapshot->driveId,
@@ -49,15 +67,12 @@ final class PanelNodes
                     'size_bytes' => $snapshot->sizeBytes,
                     'trashed_at' => $snapshot->trashedAt === null ? null : CarbonImmutable::instance($snapshot->trashedAt),
                     'created_at' => CarbonImmutable::instance($snapshot->createdAt),
-                    'abilities' => [],
+                    'abilities' => $abilities[$snapshot->id]->flags ?? [],
                 ];
-            }
-            if (count($rows) >= self::LIMIT) {
-                break;
             }
         }
 
-        return self::withAbilities($rows);
+        return $rows;
     }
 
     /**
@@ -112,19 +127,6 @@ final class PanelNodes
         return null;
     }
 
-    /** @return array<string, string> drive id => name */
-    public static function driveOptions(): array
-    {
-        $options = [];
-
-        foreach (PanelDrives::handles() as $handle) {
-            $snapshot = $handle->snapshot();
-            $options[$snapshot->id] = $snapshot->name;
-        }
-
-        return $options;
-    }
-
     /**
      * Folders the actor could move `$exceptId` into. The node itself and every folder
      * under it are absent: the move operation rejects that cycle, and the picker
@@ -134,102 +136,32 @@ final class PanelNodes
      */
     private static function movableFolders(DriveHandle $handle, string $exceptId): array
     {
-        $folders = array_values(array_filter(
-            self::snapshots($handle, self::LIMIT, live: true),
-            static fn (NodeSnapshot $node): bool => $node->kind === NodeKind::Folder,
-        ));
+        $listings = $handle->listings();
+        $folders = (new PanelListing)->collect(static fn (ListOptions $options): Page => $listings->nodes($options->kinds([NodeKind::Folder])));
+        // A flat page may omit an ancestor (hidden or beyond the cap). Only offer
+        // folders with a complete path to the root that avoids the moving node.
         $children = [];
+        $pending = [];
         foreach ($folders as $folder) {
-            if ($folder->parentId !== null) {
+            if ($folder->id === $exceptId) {
+                continue;
+            }
+            if ($folder->parentId === null) {
+                $pending[] = $folder->id;
+            } else {
                 $children[$folder->parentId][] = $folder->id;
             }
         }
-        $excluded = [$exceptId => true];
-        $pending = [$exceptId];
+        $reachable = [];
         while ($pending !== []) {
             $id = array_pop($pending);
-            foreach ($children[$id] ?? [] as $child) {
-                if (!isset($excluded[$child])) {
-                    $excluded[$child] = true;
-                    $pending[] = $child;
-                }
-            }
+            $reachable[$id] = true;
+            array_push($pending, ...($children[$id] ?? []));
         }
 
         return array_values(array_filter(
             $folders,
-            static fn (NodeSnapshot $folder): bool => !isset($excluded[$folder->id]),
+            static fn (NodeSnapshot $folder): bool => isset($reachable[$folder->id]),
         ));
-    }
-
-    /** @return list<NodeSnapshot> */
-    private static function snapshots(DriveHandle $handle, int $limit, bool $live = false): array
-    {
-        $found = [$handle->root()];
-        $queue = [$handle->root()->id];
-
-        try {
-            while ($queue !== [] && count($found) < $limit) {
-                $folder = array_shift($queue);
-                $cursor = null;
-                do {
-                    $page = $handle->nodes()->children($folder, new ListOptions(perPage: self::PAGE, cursor: $cursor));
-                    foreach ($page as $node) {
-                        $found[] = $node;
-                        if ($node->kind === NodeKind::Folder) {
-                            $queue[] = $node->id;
-                        }
-                    }
-                    $cursor = $page->nextCursor;
-                } while ($cursor !== null && count($found) < $limit);
-            }
-
-            $cursor = null;
-            while (!$live && count($found) < $limit) {
-                $page = $handle->trash()->list(new ListOptions(perPage: self::PAGE, cursor: $cursor));
-                foreach ($page as $node) {
-                    $found[] = $node;
-                }
-                $cursor = $page->nextCursor;
-                if ($cursor === null) {
-                    break;
-                }
-            }
-        } catch (VaulterException) {
-            // A listing the actor may not read contributes what was collected so far.
-        }
-
-        return array_slice($found, 0, $limit);
-    }
-
-    /**
-     * @param  list<NodeRow> $rows
-     * @return list<NodeRow>
-     */
-    private static function withAbilities(array $rows): array
-    {
-        $byDrive = [];
-        foreach ($rows as $row) {
-            $byDrive[$row['drive_id']][] = $row['id'];
-        }
-
-        $abilities = [];
-        foreach ($byDrive as $driveId => $ids) {
-            $handle = PanelDrives::handle($driveId);
-            if ($handle === null) {
-                continue;
-            }
-            foreach (array_chunk($ids, 200) as $chunk) {
-                foreach ($handle->nodes()->abilitiesMany($chunk) as $id => $set) {
-                    $abilities[Identity::stringify($id)] = $set->flags;
-                }
-            }
-        }
-
-        return array_map(static function (array $row) use ($abilities): array {
-            $row['abilities'] = $abilities[$row['id']] ?? [];
-
-            return $row;
-        }, $rows);
     }
 }

@@ -40,6 +40,7 @@ use Vaulter\Drive\Idempotency\DriveSnapshotCodec;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Operations\ChangeOperations;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Operations\DriveListings;
 use Vaulter\Drive\Operations\NodeLocator;
 use Vaulter\Drive\Operations\UploadOperations;
 use Vaulter\Drive\Profiles\Profile;
@@ -198,6 +199,11 @@ final readonly class DriveHandle implements Contract
         $this->container->make(OperationGuard::class)->authorize($context, Ability::View, $root);
 
         return $this->container->make(NodeSnapshotMapper::class)->map($root, $context->actor->ref());
+    }
+
+    public function listings(): DriveListings
+    {
+        return $this->operations(DriveListings::class);
     }
 
     public function nodes(): NodeOperations

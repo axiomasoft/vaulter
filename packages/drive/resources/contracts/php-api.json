@@ -4527,6 +4527,16 @@
                     "return": "Vaulter\\Drive\\Contracts\\FolderOperations",
                     "doc": []
                 },
+                "listings": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Vaulter\\Drive\\Operations\\DriveListings",
+                    "doc": []
+                },
                 "nodes": {
                     "visibility": "public",
                     "static": false,
@@ -10126,6 +10136,16 @@
                     "by_reference": false,
                     "parameters": [],
                     "return": "Vaulter\\Drive\\Contracts\\FolderOperations",
+                    "doc": []
+                },
+                "listings": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "Vaulter\\Drive\\Operations\\DriveListings",
                     "doc": []
                 },
                 "nodes": {
@@ -19602,6 +19622,120 @@
                     "hooks": []
                 }
             },
+            "constants": [],
+            "enum_backing": null,
+            "enum_cases": []
+        },
+        "Vaulter\\Drive\\Operations\\DriveListings": {
+            "kind": "class",
+            "layer": "api",
+            "since": "1.0",
+            "final": true,
+            "readonly": true,
+            "abstract": false,
+            "extends": [],
+            "implements": [],
+            "uses": [],
+            "doc": [],
+            "methods": {
+                "grants": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "options",
+                            "type": "?Vaulter\\Drive\\Data\\ListOptions",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        },
+                        {
+                            "name": "role",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "Vaulter\\Data\\Page",
+                    "doc": []
+                },
+                "nodes": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "options",
+                            "type": "?Vaulter\\Drive\\Data\\ListOptions",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        },
+                        {
+                            "name": "trashed",
+                            "type": "bool",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "false",
+                            "flags": 0
+                        },
+                        {
+                            "name": "search",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "Vaulter\\Data\\Page",
+                    "doc": []
+                },
+                "shares": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "options",
+                            "type": "?Vaulter\\Drive\\Data\\ListOptions",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        },
+                        {
+                            "name": "revoked",
+                            "type": "?bool",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "Vaulter\\Data\\Page",
+                    "doc": []
+                }
+            },
+            "properties": {},
             "constants": [],
             "enum_backing": null,
             "enum_cases": []

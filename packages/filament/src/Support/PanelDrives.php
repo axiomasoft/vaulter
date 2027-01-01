@@ -14,6 +14,7 @@ use Vaulter\Drive\Contracts\DriveHandle;
  * @method static list<DriveHandle>          handles()
  * @method static DriveHandle|null           handle(string $driveId)
  * @method static list<string>               ids()
+ * @method static array<int|string, string>  options()
  * @method static list<array<string, mixed>> rows()
  */
 #[Internal]

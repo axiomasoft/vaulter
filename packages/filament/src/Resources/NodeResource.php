@@ -20,8 +20,6 @@ use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
-use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Override;
@@ -37,6 +35,7 @@ use Vaulter\Exceptions\VaulterException;
 use Vaulter\Filament\Resources\Concerns\ConfiguresNavigationGroup;
 use Vaulter\Filament\Resources\NodeResource\Pages\ListNodes;
 use Vaulter\Filament\Support\PanelDrives;
+use Vaulter\Filament\Support\PanelListing;
 use Vaulter\Filament\Support\PanelNodes;
 use Vaulter\Filament\Support\PanelRecord;
 use Vaulter\Filament\Support\PanelRecords;
@@ -87,8 +86,11 @@ final class NodeResource extends Resource
     #[Override]
     public static function table(Table $table): Table
     {
+        $listing = new PanelListing;
+
         return $table
-            ->records(self::records(...))
+            ->records($listing->records(PanelNodes::rows(...)))
+            ->description($listing->description(...))
             ->paginationMode(PaginationMode::Simple)
             ->columns([
                 IconColumn::make('kind')
@@ -133,12 +135,9 @@ final class NodeResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                $listing->filter(),
                 SelectFilter::make('kind')
                     ->options(self::kindOptions()),
-
-                SelectFilter::make('drive_id')
-                    ->label('Storage')
-                    ->options(fn (): array => self::storageOptions()),
 
                 TernaryFilter::make('trashed_at')
                     ->label('Trashed')
@@ -184,30 +183,6 @@ final class NodeResource extends Resource
         // Folders/files are created through the Drive Operations, not a
         // flat resource form. The browser-style create lives on the table actions.
         return false;
-    }
-
-    /**
-     * @param  array<string, mixed>                    $filters
-     * @return Paginator<string, array<string, mixed>>
-     */
-    private static function records(?string $search, array $filters, ?string $sortColumn, ?string $sortDirection, int $page, int|string $recordsPerPage): Paginator
-    {
-        $rows = collect(PanelNodes::rows());
-
-        $kind = PanelRecords::filterValue($filters, 'kind');
-        $drive = PanelRecords::filterValue($filters, 'drive_id');
-        $trashed = PanelRecords::filterValue($filters, 'trashed_at');
-
-        $rows = $rows
-            ->when($kind !== null, fn (Collection $rows): Collection => $rows->filter(fn (array $row): bool => $row['kind']->value === $kind))
-            ->when($drive !== null, fn (Collection $rows): Collection => $rows->filter(fn (array $row): bool => $row['drive_id'] === $drive))
-            ->filter(fn (array $row): bool => match ($trashed) {
-                '1' => $row['trashed_at'] !== null,
-                default => $row['trashed_at'] === null,
-            })
-            ->when(is_string($search) && $search !== '', fn (Collection $rows): Collection => $rows->filter(fn (array $row): bool => str_contains(mb_strtolower($row['name']), mb_strtolower((string) $search))));
-
-        return PanelRecords::paginate(array_values($rows->all()), $sortColumn, $sortDirection, $page, $recordsPerPage, 'created_at');
     }
 
     /**
@@ -410,12 +385,6 @@ final class NodeResource extends Resource
     private static function driveFor(array $record): DriveHandle
     {
         return PanelDrives::handle(Identity::stringify($record['drive_id'])) ?? throw NodeNotFoundException::forId(self::nodeId($record));
-    }
-
-    /** @return array<int|string, string> */
-    private static function storageOptions(): array
-    {
-        return PanelNodes::driveOptions();
     }
 
     /**

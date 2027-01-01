@@ -135,6 +135,14 @@ grant on a nested folder reaches it through the API or the Vue client, not throu
 
 ### Drive / permissions domain
 
+The node, grant, share and activity tables show one drive at a time. Choose **Storage** in the filters.
+The panel selects the drive automatically when you can open only one.
+
+Each table loads up to 2,000 records in ten [cursor pages](/reference/php-api#drive-wide-listings).
+The header warns when a read fails or the scan stops with more candidates to check. Sorting, grant
+subject search and activity verb filtering apply to the loaded records. For a complete audit, follow
+the drive API's cursors until `nextCursor` is null.
+
 #### DriveResource
 
 A **read-mostly** view of the ownable, polymorphic disk roots. Drives are provisioned by
@@ -170,16 +178,14 @@ The heart of the panel: the unified `folder | file | document | shortcut` node t
 PanelDrives::handle($driveId)->nodes()->rename(node: $id, name: $name);
 ```
 
-- **Rows**: Filament custom records built from the handle's listings (`children()` walked per drive,
-  plus `trash()->list()`), bounded to the first 2000 nodes. There is no Eloquent query behind the table. Only
-  the drives whose root the admin can view contribute rows.
+- `listings()->nodes()` returns a flat list of visible nodes. The drive applies name search, kind
+  and trash filters before the panel limit.
 - **Table**: a kind icon (`folder` → folder, `file` → document, `document` → document-text,
   `shortcut` → arrow-top-right), name (root rows show `(root)`), kind badge, storage, parent, size,
   trashed-at, created-at.
 - **Filters**: kind (`SelectFilter` over `NodeKind` cases), storage, and a `Trashed` ternary
   (`Live only` / `Trashed only`).
-- **Trashed**: trashed rows come from the trash listing, so the Trashed filter flips between the two sets;
-  purged nodes no longer exist. Sorting, search (by name) and filters run over the loaded rows.
+- **Trashed only** shows explicit trash roots. Purged nodes disappear from the list.
 - **Create**: disabled — folders/files are created through the drive operations, not a resource form.
 - **Pages**: `index` only.
 
@@ -207,8 +213,8 @@ $handle->access()->grant($nodeId, new GrantInput(
 ));
 ```
 
-- **Rows**: for every live node the admin may view and manage, the grants the handle's `access()` operations list
-  (a node the handle refuses contributes no row), bounded like the node table.
+- `listings()->grants()` returns direct grants on live nodes the admin can view and manage.
+  The drive applies the role filter before the panel limit.
 - **Table**: node, subject (`type #id`), role badge, scope, expires-at (`Never` when null), created-at.
   Filter: role.
 - **Form fields**: node, subject type (a registered morph alias such as `user` / `role` / `team`),
@@ -250,7 +256,8 @@ $minted = Vaulter::drive($owner)->actingAs($user)->shares()->create($node, new S
 //   app(\Vaulter\Drive\Configuration\SharingOptions::class)->urlBase() . '/' . $minted->token
 ```
 
-- **Rows**: the share links the handle's `shares()` operations list for every node the admin may manage.
+- `listings()->shares()` returns links on live nodes the admin can view and share.
+  The drive applies the revoked filter before the panel limit.
 - **Table**: node, `token_prefix…` badge, role, scope, a computed status badge
   (`Live` / `Revoked` / `Expired` / `Exhausted`), use count (`n / max` when
   capped), expires-at, created-at. Filter: a `Revoked` ternary.
@@ -264,8 +271,8 @@ A **read-only** view of the append-only `v_activity` audit log — verb, actor, 
 model is append-only by construction, so the resource is non-creatable, non-editable and
 non-deletable (`canCreate`/`canEdit`/`canDelete` all return `false`).
 
-- **Rows**: each listed drive's `activity()->forDrive(...)` entries — the drive's own projection decides which
-  entries and fields the admin sees — bounded to the first 2000.
+- `activity()->forDrive(...)` determines which entries and fields the admin sees. The panel reuses
+  that projection for the same actor and drive within a request.
 - **Table**: verb badge, actor (`type #id`), target (`type #id`), drive, when. Filter: verb
   (`SelectFilter` over the event catalogue).
 - **Details**: a read-only modal with Event / Actor / Target / Request sections (the Request section includes

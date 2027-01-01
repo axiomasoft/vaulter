@@ -16,6 +16,7 @@ use Vaulter\Drive\Enums\NodeSort;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Models\NodeUserState;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Support\NodeName;
 
 #[Internal]
 final readonly class NodePageQuery
@@ -36,6 +37,17 @@ final readonly class NodePageQuery
         }
 
         return $query->whereNull('trashed_at');
+    }
+
+    public function flat(DriveContext $context, ListOptions $options, bool $trash, ?string $search): NodePage
+    {
+        $query = $this->candidates($context, $trash);
+        if ($search !== null && $search !== '') {
+            $escaped = addcslashes(NodeName::key($search), '%_\\');
+            $query->whereRaw('name_key like ? escape ?', ['%'.$escaped.'%', '\\']);
+        }
+
+        return $this->page($context, $query, $options, $trash ? 'flat-trash' : 'flat', [$search]);
     }
 
     /**
