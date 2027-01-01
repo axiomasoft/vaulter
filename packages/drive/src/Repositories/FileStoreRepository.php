@@ -73,4 +73,13 @@ final class FileStoreRepository
     {
         $file->forceFill(['current_revision_id' => null])->save();
     }
+
+    /** @param list<int|string> $fileIds */
+    public function releaseHeads(array $fileIds): void
+    {
+        $model = $this->vaulterConfig->model('file');
+        foreach (array_chunk($fileIds, 500) as $chunk) {
+            EscapedKeySet::whereKey($model::query(), $chunk)->update(['current_revision_id' => null]);
+        }
+    }
 }

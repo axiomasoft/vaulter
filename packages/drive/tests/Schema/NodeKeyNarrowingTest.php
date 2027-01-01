@@ -6,7 +6,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Vaulter\Drive\Models\Node;
-use Vaulter\Drive\Repositories\NodeReadRepository;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 
 it('preserves string keys and base filters in a large escaped key predicate (R27)', function (): void {
     Schema::create('r27_string_keys', static function (Blueprint $table): void {
@@ -22,21 +22,19 @@ it('preserves string keys and base filters in a large escaped key predicate (R27
 
     $model = (new Node)->setTable('r27_string_keys')->setKeyType('string');
     $query = $model->newQuery()->where('position', 1);
-    // Exercise the common private predicate also used by sharedWith and anchor
-    // loading, independently of the candidate-set producer and its key format.
-    $method = new ReflectionMethod(NodeReadRepository::class, 'whereKeyInBounded');
+    // Exercise the shared key predicate also used by sharedWith, anchor
+    // loading, and subtree writes, independently of the candidate-set producer.
     $ids = [...$keys, 'other-position', ...array_map(static fn (int $i): string => 'missing-'.$i, range(1, 901))];
-    $method->invoke(app(NodeReadRepository::class), $query, $ids);
+    EscapedKeySet::whereKey($query, $ids);
 
     expect($query->toBase()->pluck('id')->all())->toEqualCanonicalizing($keys)
         ->and($query->getBindings())->toBe([1]);
 });
 
 it('keeps empty and small key sets exact at the binding boundary (R27)', function (int $size): void {
-    $method = new ReflectionMethod(NodeReadRepository::class, 'whereKeyInBounded');
     $query = Node::query();
     $ids = $size === 0 ? [] : range(1, $size);
-    $method->invoke(app(NodeReadRepository::class), $query, $ids);
+    EscapedKeySet::whereKey($query, $ids);
 
     expect($query->count())->toBe(0)
         ->and(count($query->getBindings()))->toBeLessThanOrEqual(900);

@@ -2545,6 +2545,21 @@
         },
         {
             "default": {
+                "default": 262144,
+                "env": "VAULTER_UPLOAD_MIN_CHUNK_BYTES"
+            },
+            "env": "VAULTER_UPLOAD_MIN_CHUNK_BYTES",
+            "id": "config:vaulter-drive.uploads.resumable.min_chunk_size",
+            "owner": "drive",
+            "registered_defaults": true,
+            "root": "vaulter-drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": {
                 "default": 24,
                 "env": "VAULTER_UPLOAD_SESSION_TTL_HOURS"
             },
@@ -2947,6 +2962,17 @@
             },
             "env": "VAULTER_GC_GRACE_HOURS",
             "id": "config:vaulter-media.gc.grace_hours",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": 3600,
+            "id": "config:vaulter-media.gc.integrity_check_interval_seconds",
             "owner": "media",
             "registered_defaults": true,
             "root": "vaulter-media",
@@ -4488,6 +4514,20 @@
                 67108864
             ],
             "id": "env:VAULTER_UPLOAD_MAX_CHUNK_BYTES",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/config/vaulter-drive.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "config_keys": [
+                "vaulter-drive.uploads.resumable.min_chunk_size"
+            ],
+            "defaults": [
+                262144
+            ],
+            "id": "env:VAULTER_UPLOAD_MIN_CHUNK_BYTES",
             "owner": "drive",
             "source": {
                 "file": "packages/drive/config/vaulter-drive.php",

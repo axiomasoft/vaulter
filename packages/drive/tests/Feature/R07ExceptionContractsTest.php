@@ -145,6 +145,7 @@ it('R07Exception keeps OffsetMismatchException message, problem code and headers
 });
 
 it('R07Exception surfaces offset mismatch over HTTP as a problem with the tus headers, never the log message', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     $storage = Vaulter::drive(DriveTestHelpers::host())->model();
     $uploadId = $this->postJson('api/vaulter/v1/drives/'.$storage->getKey().'/uploads', [
         'name' => 'r07-offset.bin',

@@ -245,7 +245,7 @@ final readonly class FileOperations implements Contract
             // owner runs inside the same attempt, never as a second write(). The actor is authorized
             // again here, in the attempt: the check before staging only spares denied callers the
             // bytes, and a grant revoked while the content was staged must not commit.
-            return $this->write($verb, function () use ($parent, $target, $input, $conflict, $source, $name, $mime, $reader, $prepared, $clientModifiedAt): IngestReceipt {
+            return $this->ingest->withPreparedBlob($this->context, $prepared, fn (Closure $attach): IngestReceipt => $this->write($verb, function () use ($attach, $parent, $target, $input, $conflict, $source, $name, $mime, $reader, $prepared, $clientModifiedAt): IngestReceipt {
                 if ($parent !== null) {
                     $this->guard->authorizeCreate($this->context, $this->locator->find($this->context, $parent->id));
                 }
@@ -254,7 +254,7 @@ final readonly class FileOperations implements Contract
                 }
 
                 try {
-                    return $this->ingest->receipt($this->context, $input);
+                    return $attach($input);
                 } catch (NodeNameConflictException $exception) {
                     if ($conflict !== OnNameConflict::AddRevision || $parent === null) {
                         throw $exception;
@@ -268,9 +268,9 @@ final readonly class FileOperations implements Contract
                     }
                     $revision = new IngestFileInput(storage: $this->context->drive, stream: $reader, originalName: $source->name(), mimeType: $mime ?? $source->declaredMimeType(), targetNode: $this->file($sibling, Ability::Edit), prepared: $prepared, clientModifiedAt: $clientModifiedAt);
 
-                    return $this->ingest->receipt($this->context, $revision);
+                    return $attach($revision);
                 }
-            });
+            }));
         } finally {
             $prepared?->discard();
             $source->releaseIfOwned($reader);

@@ -26,6 +26,7 @@ use Vaulter\Drive\Exceptions\Nodes\CrossDriveOperationException;
 use Vaulter\Drive\Exceptions\Nodes\InvalidDestinationException;
 use Vaulter\Drive\Exceptions\Quota\QuotaExceededException;
 use Vaulter\Drive\Exceptions\QuotaExceededException as CoreQuotaExceededException;
+use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\File;
 use Vaulter\Drive\Models\FileRevision;
 use Vaulter\Drive\Models\Node;
@@ -43,6 +44,7 @@ use Vaulter\Drive\Uploads\Inspection\UploadInspection;
 use Vaulter\Drive\Uploads\PreparedUpload;
 use Vaulter\Drive\Uploads\StagedUpload;
 use Vaulter\Events\EventRecorder;
+use Vaulter\Media\Cas\BlobStore as DefaultBlobStore;
 use Vaulter\Media\Configuration\MediaOptions;
 use Vaulter\Media\Contracts\Cas\BlobStore;
 use Vaulter\Media\Data\Snapshots\BlobSnapshot;
@@ -53,15 +55,8 @@ use Vaulter\Support\Identity;
 use Vaulter\Support\LoadTier;
 
 /**
- * Commit an upload into the Drive (commit flow): stage → quota → BlobStore.commitStaged
- * (content-addressed dedup) → File + FileRevision(number) + version↔blob edge
- * → file node (current_revision_id, mime, size, extension).
- *
- * Quota (eager): every retained revision counts with its full
- * logical size, so the incoming size is reserved against the storage's quota_bytes
- * by a conditional UPDATE WITHIN the transaction, before CAS promotion — whether the
- * bytes deduplicate or not. Preparation happens once outside SQL so transaction
- * retries reuse the same bytes.
+ * Promote staged content once, then reserve the full logical size of each retained
+ * revision and publish the blob with its revision in the Drive transaction.
  *
  * Two paths share one Action:
  *   - new file → create Node(kind=file) + File + FileRevision(number=1);
@@ -106,14 +101,56 @@ final readonly class IngestFileAction
     /** Like {@see execute()}, plus the revision this call created (the shared head may already have moved on). */
     public function receipt(DriveContext $context, IngestFileInput $data): IngestReceipt
     {
-        return $this->metrics->timing(
-            name: 'vaulter_upload_chunk_duration_seconds',
-            operation: fn (): IngestReceipt => $this->executeUpload($context, $data),
-            labels: [
-                'protocol' => 'single',
-                'tier' => LoadTier::label(),
-            ],
+        $prepared = $data->prepared ?? $this->prepare($context, $data);
+        try {
+            return $this->withPreparedBlob($context, $prepared, fn (Closure $attach): IngestReceipt => $attach($data));
+        } finally {
+            if ($data->prepared === null) {
+                $prepared->discard();
+            }
+        }
+    }
+
+    /**
+     * Reuse one preparation across the caller's entire retry loop, including OperationRunner.
+     * Each attempt can attach the same bytes to the destination it resolves under lock.
+     *
+     * @param Closure(Closure(IngestFileInput): IngestReceipt): IngestReceipt $write
+     */
+    #[Internal]
+    public function withPreparedBlob(DriveContext $context, PreparedUpload $prepared, Closure $write): IngestReceipt
+    {
+        $drive = $context->drive;
+        $this->assertWithinQuota($drive, $prepared->facts->size);
+
+        // Dedup off mints a new scope per call. Keep it stable across retries.
+        $scope = BlobScope::forUpload(
+            $this->mediaConfig->dedupScope()->value,
+            $drive->tenant_id === null ? null : (string) $drive->tenant_id,
+            (string) $context->driveId(),
         );
+        $store = $this->blobs;
+        if ($store instanceof DefaultBlobStore && $this->database->connection()->transactionLevel() === 0) {
+            $blob = $store->prepareStaged($prepared->staged, $scope, $drive->disk);
+            $commit = fn (): Blob => $store->commitPrepared($blob, $prepared->staged);
+        } else {
+            // Custom stores and resumable completion (already inside its session transaction).
+            $commit = fn (): Blob => $this->committedRow($store->commitStaged($prepared->staged, $scope, $drive->disk));
+        }
+
+        try {
+            return $write(fn (IngestFileInput $data): IngestReceipt => $this->metrics->timing(
+                name: 'vaulter_upload_chunk_duration_seconds',
+                operation: fn (): IngestReceipt => $this->executeUpload($context, $data, $prepared, $commit),
+                labels: ['protocol' => 'single', 'tier' => LoadTier::label()],
+            ));
+        } catch (Throwable $failure) {
+            if (isset($blob) && $store instanceof DefaultBlobStore) {
+                $store->discardPrepared($blob);
+            }
+
+            throw $failure;
+        }
     }
 
     public function prepare(DriveContext $context, IngestFileInput $data): PreparedUpload
@@ -132,26 +169,22 @@ final readonly class IngestFileAction
         }
     }
 
-    private function executeUpload(DriveContext $context, IngestFileInput $data): IngestReceipt
+    /** @param Closure(): Blob $commit */
+    private function executeUpload(DriveContext $context, IngestFileInput $data, PreparedUpload $prepared, Closure $commit): IngestReceipt
     {
         $destination = $data->isNewVersion() ? null : [
             'name' => $this->policy->name(drive: $context->drive, name: $data->resolvedName()),
             'parentId' => $this->tree->destinationId(storage: $data->storage, into: $data->into),
         ];
-        $ownsPreparation = $data->prepared === null;
-        $prepared = $data->prepared ?? $this->prepare($context, $data);
         $facts = $prepared->facts;
         $data = new IngestFileInput(storage: $context->drive, stream: $data->stream, originalName: $data->originalName,
             mimeType: $facts->detectedMimeType, into: $data->into, name: $data->name, targetNode: $data->targetNode,
             expectedSequence: $data->expectedSequence, onConflict: $data->onConflict, prepared: $prepared, declaredMimeType: $facts->declaredMimeType, clientModifiedAt: $data->clientModifiedAt);
-        $staged = $prepared->staged;
+        $size = $facts->size;
 
         try {
-            // A fast refusal before any lock; the conditional UPDATE below is authoritative.
-            $this->assertWithinQuota(data: $data, delta: $staged->sizeBytes());
-
-            $receipt = $this->database->transaction(function () use ($context, $data, $staged, $destination): IngestReceipt {
-                // Lock order: drive → nodes → file → quota → CAS, so concurrent writers never deadlock.
+            $receipt = $this->database->transaction(function () use ($context, $data, $size, $destination, $commit): IngestReceipt {
+                // Lock order: drive → nodes → file → quota → CAS → revision pin.
                 $this->database->lockAggregateShared('drives', $data->storage->id);
                 $this->lifecycle->assertWritable($context);
 
@@ -179,24 +212,10 @@ final readonly class IngestFileAction
 
                 $admissionSequence = $this->scans->next($context);
 
-                $size = $staged->sizeBytes();
                 if ($size > 0) {
                     $this->storageStore->reserveBytes(storage: $data->storage, delta: $size);
                 }
 
-                $storageId = $data->storage->getKey();
-                if (!is_int($storageId) && !is_string($storageId)) {
-                    throw new LogicException('An upload requires a persisted storage identifier.');
-                }
-
-                // One scope for the commit and a re-commit: 'off' mints a new scope per call.
-                $scope = BlobScope::forUpload(
-                    $this->mediaConfig->dedupScope()->value,
-                    $data->storage->tenant_id === null ? null : (string) $data->storage->tenant_id,
-                    (string) $storageId,
-                );
-                // The store answers with a snapshot; the row it describes is read back by id in this transaction to be linked.
-                $commit = fn (): Blob => $this->committedRow($this->blobs->commitStaged(staged: $staged, scope: $scope, disk: $data->storage->disk));
                 $blob = $commit();
 
                 if ($file instanceof File) {
@@ -212,17 +231,13 @@ final readonly class IngestFileAction
 
             $this->metrics->counter(
                 name: 'vaulter_upload_bytes_total',
-                amount: $staged->sizeBytes(),
+                amount: $size,
                 labels: ['protocol' => 'single'],
             );
 
             return $receipt;
         } catch (CoreQuotaExceededException $e) {
             throw $e instanceof QuotaExceededException ? $e : new QuotaExceededException($e->getMessage(), $e->getCode(), $e);
-        } finally {
-            if ($ownsPreparation) {
-                $prepared->discard();
-            }
         }
     }
 
@@ -391,26 +406,26 @@ final readonly class IngestFileAction
      * quota_bytes. A null quota is unlimited; an empty upload never trips
      * the check.
      */
-    private function assertWithinQuota(IngestFileInput $data, int $delta): void
+    private function assertWithinQuota(Drive $drive, int $delta): void
     {
-        $quota = $data->storage->quota_bytes;
+        $quota = $drive->quota_bytes;
 
         if ($quota === null || $delta <= 0) {
             return;
         }
 
-        if ($data->storage->used_bytes + $delta > $quota) {
+        if ($drive->used_bytes + $delta > $quota) {
             throw QuotaExceededException::forStorage(
-                storageId: $data->storage->id,
+                storageId: $drive->id,
                 quotaBytes: $quota,
-                usedBytes: $data->storage->used_bytes,
+                usedBytes: $drive->used_bytes,
                 incomingBytes: $delta,
             );
         }
     }
 
     /**
-     * The destination folder is locked before the bytes are committed, so it cannot
+     * The destination folder is locked before the node is inserted, so it cannot
      * be trashed or replaced by a file between the check and the insert, nor fill
      * past the drive policy's children limit.
      */

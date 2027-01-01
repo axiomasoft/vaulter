@@ -70,9 +70,8 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
         // Conditional create. On an object store this maps to If-None-Match: * so
         // a concurrent uploader of identical bytes cannot clobber; we surface the
         // "already there" race as a false return (re-SELECT + reuse). On a
-        // local/sqlite test disk there is no conditional PUT, so we degrade to a
-        // best-effort exists() guard — the per-(scope,sha256) lock in BlobStore is
-        // the real serialiser there.
+        // local/sqlite test disk there is no conditional PUT, so we degrade to an
+        // early exists() check followed by atomic publication in promoteViaTemp().
         if ($ifNoneMatch && $filesystem->exists($key)) {
             return false;
         }
@@ -329,7 +328,7 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
         return ['version' => is_string($version) && $version !== '' && $version !== 'null' ? $version : $etag, 'etag' => $etag];
     }
 
-    /** @return array{version:string,etag:string}|null */
+    /** @return array{version:string,etag:string,size:?int}|null */
     public function identify(string $key, ?string $disk, ?string $version = null, ?string $etag = null): ?array
     {
         $filesystem = $this->s3Disk($disk);
@@ -340,7 +339,9 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
         try {
             $options = $this->s3Address($filesystem, $key) + $this->readConditions($version, $etag) + self::requestOptions();
 
-            return $this->objectIdentity($client->execute($client->getCommand('HeadObject', $options)));
+            $result = $client->execute($client->getCommand('HeadObject', $options));
+
+            return $this->objectIdentity($result) + ['size' => is_int($result['ContentLength']) ? $result['ContentLength'] : null];
         } catch (AwsException $exception) {
             if ($exception->getStatusCode() === 404) {
                 return null;
@@ -422,15 +423,19 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
             throw $exception;
         }
 
-        // Conditional-create only (CAS promote, $ifNoneMatch): a concurrent uploader
-        // of the SAME content-address may have promoted its (byte-identical) object
-        // first, so drop our temp and treat it as a dedup hit rather than clobber it.
-        // The plain overwrite path (e.g. an S3 part re-upload REPLACING its bytes)
-        // must fall through and move over the existing key.
+        // A rename can clobber a concurrent winner between exists() and move().
+        // Publish the completed local file only if the destination is still free.
+        if ($ifNoneMatch && $filesystem instanceof FilesystemAdapter && $filesystem->getAdapter() instanceof LocalFilesystemAdapter) {
+            try {
+                return @link($filesystem->path($tempKey), $filesystem->path($key));
+            } finally {
+                @unlink($filesystem->path($tempKey));
+            }
+        }
         if ($ifNoneMatch && $filesystem->exists($key)) {
             $this->deleteQuietly($filesystem, $tempKey);
 
-            return true;
+            return false;
         }
 
         // Atomic promotion: a rename on the local disk (same directory ⇒ same
@@ -520,13 +525,13 @@ final class FlysystemStorageDriver implements ListableStorageDriver, StorageDriv
         }
     }
 
-    public function deleteTrackedObject(string $key, ?string $disk, string $version): void
+    public function deleteTrackedObject(string $key, ?string $disk, string $version, bool $leaveMarker = true): void
     {
         $filesystem = $this->s3Disk($disk) ?? throw new RuntimeException('Version deletion requires an S3 disk.');
         $client = $filesystem->getClient();
         $address = $this->s3Address($filesystem, $key);
         // Leave a delete marker so previous versions cannot become the latest object.
-        if ($this->identify($key, $disk) !== null) {
+        if ($leaveMarker && $this->identify($key, $disk) !== null) {
             $client->execute($client->getCommand('DeleteObject', $address + self::requestOptions()));
         }
         try {

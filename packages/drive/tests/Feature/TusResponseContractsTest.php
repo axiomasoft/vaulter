@@ -10,6 +10,7 @@ use Vaulter\Drive\Tests\Uploads\UploadTestHelpers;
 use Vaulter\Testing\Fixtures\TestUser;
 
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     Storage::fake('local');
     $this->actingAs((new TestUser)->forceFill(['id' => 17]));
 });
@@ -88,4 +89,19 @@ it('continues metadata whitelisting after an unknown key and lets headers overri
 
     expect(UploadTestHelpers::clientMetadata(UploadSession::query()->where('upload_id', $uploadId)->sole()))
         ->toBe(['filename' => 'header.bin']);
+});
+
+it('refuses small non-final chunks with 422 and allows a smaller final chunk', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 4);
+    $drive = Vaulter::drive(DriveTestHelpers::host())->model();
+    $id = $this->postJson('api/vaulter/v1/drives/'.$drive->id.'/uploads', [
+        'name' => 'min.bin', 'total_size_bytes' => 5,
+    ])->assertCreated()->json('data.upload_id');
+    foreach ([['abc', 0, 422], ['abcd', 0, 204], ['e', 4, 201]] as [$body, $offset, $status]) {
+        $this->call('PATCH', 'api/vaulter/v1/uploads/'.$id, server: [
+            'HTTP_TUS_RESUMABLE' => '1.0.0',
+            'CONTENT_TYPE' => 'application/offset+octet-stream',
+            'HTTP_UPLOAD_OFFSET' => (string) $offset,
+        ], content: $body)->assertStatus($status);
+    }
 });

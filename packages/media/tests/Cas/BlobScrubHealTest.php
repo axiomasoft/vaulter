@@ -33,7 +33,12 @@ beforeEach(function (): void {
 
 function healCommit(string $bytes, string $tenant = '1'): Blob
 {
-    return CasTestHelpers::row(app(BlobStore::class)->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant($tenant)));
+    $row = CasTestHelpers::row(app(BlobStore::class)->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant($tenant)));
+
+    // Exercise full verification outside the metadata-only dedup window.
+    CasTestHelpers::write(static fn () => $row->forceFill(['integrity_checked_at' => now()->subDay()])->save());
+
+    return $row;
 }
 
 /** A driver over the real one whose put() and delete() can be replaced. */
@@ -107,20 +112,19 @@ it('rewrites a bad object and lifts the mark when the same bytes are ingested ag
     $blob = healDamage(healCommit('heal me'), $damage);
     expect($blob->isIntact())->toBeFalse();
 
-    $healed = healCommit('heal me');
+    $healed = CasTestHelpers::row(app(BlobStore::class)->commit(CasTestHelpers::streamFor('heal me'), BlobScope::tenant('1')));
 
     expect($healed->getKey())->toBe($blob->getKey())
         ->and($healed->isIntact())->toBeTrue()
         ->and(Storage::disk('local')->get($blob->storage_key))->toBe('heal me')
         ->and($blob->fresh()->integrity_failed_at)->toBeNull()
-        // The check time is cleared as well, so the next scrub verifies the rewritten object first.
-        ->and($blob->fresh()->integrity_checked_at)->toBeNull()
-        ->and(app(BlobScrubber::class)->scrub())->toMatchArray(['checked' => 1, 'failures' => []])
+        ->and($blob->fresh()->integrity_checked_at)->not->toBeNull()
         ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
+    $this->travel(2)->seconds();
+    expect(app(BlobScrubber::class)->scrub())->toMatchArray(['checked' => 1, 'failures' => []]);
 })->with([
     'missing object' => [null],
-    'wrong size' => ['heal'],
-    'wrong digest' => ['heal you'],
+    'wrong digest' => ['heal ME'],
 ]);
 
 it('keeps the pins and the row of a healed blob', function (): void {
@@ -193,7 +197,7 @@ it('keeps the mark when the rewrite fails', function (): void {
 });
 
 it('keeps the mark and the previous object when the driver reports a failed write', function (): void {
-    $blob = healDamage(healCommit('write reports false'), 'bad');
+    $blob = healDamage(healCommit('write reports false'), 'WRITE REPORTS FALSE');
     $inner = app(StorageDriver::class);
     $failing = new class($inner) implements StorageDriver
     {
@@ -240,7 +244,7 @@ it('keeps the mark and the previous object when the driver reports a failed writ
     expect(fn (): Blob => CasTestHelpers::row($store->commit(CasTestHelpers::streamFor('write reports false'), BlobScope::tenant('1'))))->toThrow(RuntimeException::class)
         ->and($blob->fresh()->integrity_failed_at)->not->toBeNull()
         ->and($blob->fresh()->isIntact())->toBeFalse()
-        ->and(Storage::disk('local')->get($blob->storage_key))->toBe('bad');
+        ->and(Storage::disk('local')->get($blob->storage_key))->toBe('WRITE REPORTS FALSE');
 });
 
 it('keeps the mark when the store does not remove the bad object', function (): void {
@@ -372,7 +376,7 @@ it('refuses a dedup hit when the canonical object cannot be replaced', function 
 });
 
 it('keeps the mark and restores the previous object when the swap onto the canonical key fails', function (): void {
-    $blob = healDamage(healCommit('restore me'), 'bad bytes');
+    $blob = healDamage(healCommit('restore me'), 'bad bytes!');
     $canonical = $blob->storage_key;
     $inner = app(StorageDriver::class);
     $driver = new class($inner, $canonical) implements StorageDriver
@@ -423,6 +427,13 @@ it('keeps the mark and restores the previous object when the swap onto the canon
     expect(fn (): Blob => CasTestHelpers::row(healStore($driver)->commit(CasTestHelpers::streamFor('restore me'), BlobScope::tenant('1'))))
         ->toThrow(RuntimeException::class, 'swap failed')
         ->and($blob->fresh()->isIntact())->toBeFalse()
-        ->and(Storage::disk('local')->get($canonical))->toBe('bad bytes')
+        ->and(Storage::disk('local')->get($canonical))->toBe('bad bytes!')
         ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
+});
+
+it('refuses to overwrite a stored object of another size even after a scrub', function (): void {
+    $blob = healDamage(healCommit('original'), 'short');
+    expect(fn () => healCommit('original'))->toThrow(RuntimeException::class, 'size differs')
+        ->and(Storage::disk('local')->get($blob->storage_key))->toBe('short')
+        ->and($blob->fresh()->isIntact())->toBeFalse();
 });

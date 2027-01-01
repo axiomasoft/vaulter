@@ -116,6 +116,10 @@
                             "type": "integer",
                             "default": 24
                         },
+                        "integrity_check_interval_seconds": {
+                            "type": "integer",
+                            "default": 3600
+                        },
                         "orphan_grace_hours": {
                             "type": "integer",
                             "default": 24

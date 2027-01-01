@@ -50,6 +50,7 @@ it('warns about the marked blobs and names the way to heal them', function (): v
     $store->commit(CasTestHelpers::streamFor('third is fine'), BlobScope::tenant('1'));
     Storage::disk('local')->delete($first->storage_key);
     Storage::disk('local')->put($second->storage_key, 'x');
+    $this->travel(2)->seconds();
     app(BlobScrubber::class)->scrub();
 
     $findings = blobIntegrityFindings();
@@ -67,6 +68,7 @@ it('lists no more blobs than the sample limit', function (): void {
     foreach (['a damaged', 'b damaged', 'c damaged'] as $bytes) {
         Storage::disk('local')->delete(CasTestHelpers::row($store->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant('1')))->storage_key);
     }
+    $this->travel(2)->seconds();
     app(BlobScrubber::class)->scrub();
 
     $findings = blobIntegrityFindings(sampleLimit: 2);
@@ -79,10 +81,11 @@ it('goes back to ok after the ingest heals the blobs, and changes nothing it rep
     $store = app(BlobStore::class);
     $blob = CasTestHelpers::row($store->commit(CasTestHelpers::streamFor('heal then ok'), BlobScope::tenant('1')));
     Storage::disk('local')->delete($blob->storage_key);
+    $this->travel(2)->seconds();
     app(BlobScrubber::class)->scrub();
     $before = DB::table((new Blob)->getTable())->get()->all();
+    expect(blobIntegrityFindings()[0]->status)->toBe(CheckStatus::Warning);
 
-    blobIntegrityFindings();
     blobIntegrityFindings();
     $store->commit(CasTestHelpers::streamFor('heal then ok'), BlobScope::tenant('1'));
 

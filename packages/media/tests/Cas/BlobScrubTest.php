@@ -36,7 +36,10 @@ beforeEach(function (): void {
 
 function scrubCommit(string $bytes, string $tenant = '1'): Blob
 {
-    return CasTestHelpers::row(app(BlobStore::class)->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant($tenant)));
+    $row = CasTestHelpers::row(app(BlobStore::class)->commit(CasTestHelpers::streamFor($bytes), BlobScope::tenant($tenant)));
+
+    // Seed the never-checked queue even though ingest now records a verification.
+    return scrubSet($row, ['integrity_checked_at' => null]);
 }
 
 /** Set columns of a blob row as the scrub (or an operator) would have left them. */

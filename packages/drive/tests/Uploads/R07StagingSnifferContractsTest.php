@@ -99,6 +99,7 @@ it('HEAD offset uses the smaller of staged bytes and recorded received_bytes', f
 });
 
 it('rejects a PATCH that would grow past max_bytes after a partial upload', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 0);
     config()->set('vaulter-drive.uploads.max_file_size', 6);
     $session = UploadTestHelpers::session(UploadTestHelpers::storage(), totalSizeBytes: 20);
     $handler = app(TusUploadHandler::class);

@@ -18,6 +18,7 @@ use Vaulter\Testing\Fixtures\TestUser;
  * the controllers and exercised by the DriveAuthorization tests.
  */
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     StorageFacade::fake('local');
     config()->set('vaulter-media.dedup.scope', 'tenant');
     $this->actingAs((new TestUser)->forceFill(['id' => 1]));

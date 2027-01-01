@@ -105,7 +105,7 @@ class UploadSession extends Model
     }
 
     /**
-     * The normalised S3-multipart parts; empty for a tus session.
+     * Ordered tus chunks or S3 multipart records.
      *
      * @return HasMany<UploadPart, $this>
      */

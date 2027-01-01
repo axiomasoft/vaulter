@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Vaulter\Drive\Actions\Uploads\CompleteUploadAction;
@@ -11,6 +13,7 @@ use Vaulter\Drive\Enums\Uploads\UploadProtocol;
 use Vaulter\Drive\Enums\Uploads\UploadStatus;
 use Vaulter\Drive\Exceptions\Quota\QuotaExceededException;
 use Vaulter\Drive\Exceptions\Uploads\OffsetMismatchException;
+use Vaulter\Drive\Exceptions\Uploads\StagedUploadMissingException;
 use Vaulter\Drive\Exceptions\Uploads\UploadConflictException;
 use Vaulter\Drive\Models\FileRevision;
 use Vaulter\Drive\Models\Node;
@@ -27,6 +30,7 @@ use Vaulter\Media\Models\Cas\Blob;
 beforeEach(fn () => DriveTestHelpers::insideOperation());
 
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     Storage::fake('local');
     config()->set('vaulter-media.dedup.scope', 'tenant');
 });
@@ -225,7 +229,7 @@ it('abort cleans the staged temp and marks the session aborted', function (): vo
 
     app(TusUploadHandler::class)->patch($session->refresh(), UploadTestHelpers::streamFor('half bytes'), 0);
 
-    $stagedKey = app(StagedUpload::class)->keyFor($session);
+    $stagedKey = app(StagedUpload::class)->keyFor($session).'.parts';
     Storage::disk('local')->assertExists($stagedKey);
 
     app(UploadSessionManager::class)->abort($session->refresh());
@@ -264,4 +268,84 @@ it('new version: a resumable upload onto an existing node bumps the number', fun
     expect($file->revision_count)->toBe(2)
         ->and($updated->file()->value('current_revision_id'))->not->toEqual($firstVersionId)
         ->and($file->currentRevision->number)->toBe(2);
+});
+
+it('completes legacy single-object sessions with or without a new PATCH', function (bool $resume): void {
+    $session = initiateTus(6);
+    $prefix = $resume ? 'abc' : 'abcdef';
+    app(StagedUpload::class)->write($session, $prefix.'.rolled-back');
+    $session->forceFill(['received_bytes' => strlen($prefix), 'status' => UploadStatus::Uploading])->save();
+    if ($resume) {
+        app(TusUploadHandler::class)->patch($session, UploadTestHelpers::streamFor('def'), 3);
+    }
+    app(UploadSessionManager::class)->markAssembled($session->refresh());
+    $node = app(CompleteUploadAction::class)->execute(DriveContext::system($session->storage, 'legacy tus'), $session->refresh());
+    expect($node->file->currentRevision->sha256)->toBe(hash('sha256', 'abcdef'));
+})->with([true, false]);
+
+it('refuses a missing, truncated or corrupt tus part before publishing', function (?string $replacement): void {
+    $session = initiateTus(6);
+    $handler = app(TusUploadHandler::class);
+    $handler->patch($session, UploadTestHelpers::streamFor('abc'), 0);
+    $handler->patch($session, UploadTestHelpers::streamFor('def'), 3);
+    $key = app(StagedUpload::class)->keyFor($session).'.parts/'.$session->parts()->where('part_no', 1)->sole()->etag;
+    $disk = Storage::disk('local');
+    $replacement === null ? $disk->delete($key) : $disk->put($key, $replacement);
+    app(UploadSessionManager::class)->markAssembled($session->refresh());
+    expect(fn () => app(CompleteUploadAction::class)->execute(DriveContext::system($session->storage, 'tus integrity'), $session->refresh()))
+        ->toThrow(StagedUploadMissingException::class);
+    expect(FileRevision::query()->count())->toBe(0);
+})->with([null, 'ab', 'xyz']);
+
+it('rejects retransmits and appends when the last acknowledged part is damaged', function (?string $replacement): void {
+    $session = initiateTus(9);
+    $handler = app(TusUploadHandler::class);
+    $handler->patch($session, UploadTestHelpers::streamFor('abc'), 0);
+    $handler->patch($session, UploadTestHelpers::streamFor('def'), 3);
+    $key = app(StagedUpload::class)->keyFor($session).'.parts/'.$session->parts()->where('part_no', 2)->sole()->etag;
+    $disk = Storage::disk('local');
+    $replacement === null ? $disk->delete($key) : $disk->put($key, $replacement);
+
+    expect(fn () => $handler->patch($session, UploadTestHelpers::streamFor('def'), 3))
+        ->toThrow(StagedUploadMissingException::class);
+    expect(fn () => $handler->patch($session, UploadTestHelpers::streamFor('ghi'), 6))
+        ->toThrow(StagedUploadMissingException::class);
+    expect($session->refresh()->received_bytes)->toBe(6)
+        ->and($session->parts()->count())->toBe(2);
+})->with([null, 'de']);
+
+it('retains the recorded object when the commit acknowledgement fails', function (): void {
+    $session = initiateTus(3);
+    $handler = app(TusUploadHandler::class);
+    Event::listen(TransactionCommitted::class, function () use ($session): void {
+        if ($session->parts()->exists()) {
+            throw new RuntimeException('Lost commit response');
+        }
+    });
+
+    expect(fn () => $handler->patch($session, UploadTestHelpers::streamFor('abc'), 0))
+        ->toThrow(RuntimeException::class, 'Lost commit response');
+    $key = app(StagedUpload::class)->keyFor($session).'.parts/'.$session->parts()->sole()->etag;
+    expect(Storage::disk('local')->get($key))->toBe('abc');
+});
+
+it('deletes only the losing object on a confirmed offset conflict', function (): void {
+    $session = initiateTus(6);
+    $handler = app(TusUploadHandler::class);
+    $directory = app(StagedUpload::class)->keyFor($session).'.parts';
+    $disk = Storage::disk('local');
+    // Let another PATCH win just after the losing request takes its snapshot.
+    $won = false;
+    Event::listen(TransactionCommitted::class, function () use (&$won, $handler, $session): void {
+        if (!$won) {
+            $won = true;
+            $handler->patch($session, UploadTestHelpers::streamFor('xyz'), 0);
+        }
+    });
+
+    expect(fn () => $handler->patch($session, UploadTestHelpers::streamFor('abc'), 0))
+        ->toThrow(OffsetMismatchException::class);
+    $winner = $directory.'/'.$session->parts()->sole()->etag;
+    expect($disk->files($directory))->toBe([$winner])
+        ->and($disk->get($winner))->toBe('xyz');
 });

@@ -2730,6 +2730,15 @@
                             "optional": true,
                             "default": "new \\Vaulter\\Drive\\Configuration\\ResumableMetadataOptions()",
                             "flags": 1
+                        },
+                        {
+                            "name": "minChunkSize",
+                            "type": "int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "262144",
+                            "flags": 1
                         }
                     ],
                     "return": null,

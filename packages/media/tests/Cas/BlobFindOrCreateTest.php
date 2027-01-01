@@ -38,7 +38,7 @@ it('returns the REAL id (regression for the null id from ON CONFLICT DO NOTHING)
     expect($result['created'])->toBeTrue()
         ->and($result['blob']->getKey())->not->toBeNull()
         ->and($result['blob']->exists)->toBeTrue()
-        ->and($result['blob']->status)->toBe(BlobStatus::Committed);
+        ->and($result['blob']->status)->toBe(BlobStatus::Pending);
 });
 
 it('a second find-or-create of the same bytes gives created=false and the same id', function (): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Media\Cas\BlobGarbageCollector;
 use Vaulter\Media\Cas\BlobLock;
 use Vaulter\Media\Cas\BlobStore;
 use Vaulter\Media\Cas\FlysystemStorageDriver;
@@ -12,25 +13,19 @@ use Vaulter\Media\Configuration\MediaOptions;
 use Vaulter\Media\Contracts\Cas\ContentStore;
 use Vaulter\Media\Contracts\Cas\StagedObject;
 use Vaulter\Media\Data\Snapshots\BlobSnapshot;
+use Vaulter\Media\Enums\Cas\BlobStatus;
+use Vaulter\Media\Exceptions\Cas\BlobUnavailableException;
 use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Media\Repositories\Cas\BlobStoreRepository;
 use Vaulter\Media\Tests\Cas\CasTestHelpers;
 use Vaulter\Media\ValueObjects\Cas\BlobScope;
 
-/**
- * Commit atomicity: if the transaction rolls back, no blob row is left
- * behind. The staged temp file is always discarded. (The physical object is only
- * promoted for a newly created row, so a roll back before promotion leaves the
- * disk clean too.)
- */
 beforeEach(function (): void {
     Storage::fake('local');
     config()->set('vaulter-media.dedup.scope', 'tenant');
 });
 
-it('rollback leaves no dangling blob row', function (): void {
-    // A ContentStore whose promote() blows up mid-transaction forces a rollback
-    // after the row INSERT — proving the INSERT is inside the tx and reverts.
+it('leaves a failed promotion unpinnable until the pending sweep reclaims its bytes', function (): void {
     $exploding = new class implements ContentStore
     {
         private readonly ContentStore $inner;
@@ -47,6 +42,7 @@ it('rollback leaves no dangling blob row', function (): void {
 
         public function promote(StagedObject $staged, string $key, ?string $disk = null): void
         {
+            $this->inner->promote($staged, $key, $disk);
             throw new RuntimeException('promote boom');
         }
 
@@ -82,9 +78,19 @@ it('rollback leaves no dangling blob row', function (): void {
     expect(fn (): BlobSnapshot => $store->commit(stringStream('boom bytes'), scope: BlobScope::forUpload((string) config('vaulter-media.dedup.scope'), (string) 1, 'unused')))
         ->toThrow(RuntimeException::class, 'promote boom');
 
-    // The transaction rolled back: zero rows, zero objects.
-    expect(Blob::query()->count())->toBe(0)
-        ->and(Storage::disk('local')->allFiles())->toBe([]);
+    $pending = Blob::query()->sole();
+    expect($pending->status)->toBe(BlobStatus::Pending)
+        ->and($pending->committed_at)->toBeNull()
+        ->and($store->read($pending->id))->toBeNull()
+        ->and(fn () => CasTestHelpers::pin($pending))->toThrow(BlobUnavailableException::class)
+        ->and(CasTestHelpers::pins($pending))->toBe(0);
+    Storage::disk('local')->assertExists($pending->storage_key);
+    $gc = app(BlobGarbageCollector::class);
+    expect($gc->sweepPending(1)['swept'])->toBe(0);
+    $this->travel(2)->hours();
+    expect($gc->sweepPending(1)['swept'])->toBe(1)
+        ->and($pending->fresh()->status)->toBe(BlobStatus::Deleted);
+    Storage::disk('local')->assertMissing($pending->storage_key);
 });
 
 it('the staged temp file is deleted after a successful commit', function (): void {

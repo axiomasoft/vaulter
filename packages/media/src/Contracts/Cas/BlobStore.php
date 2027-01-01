@@ -11,11 +11,12 @@ use Vaulter\Media\ValueObjects\Cas\BlobScope;
 /**
  * The high-level content-addressed blob lifecycle: the race-free CAS.
  *
- * commit() prepares bytes; commitStaged() accepts already prepared bytes →
- * find-or-create the blob by its per-scope dedup key inside ONE locked
- * transaction, resurrecting a tombstoned match and promoting bytes only when the
- * row is newly created (a dedup hit skips the physical write). There is NO
- * synchronous ref_count++ — the liveness truth is the pins of the blob
+ * commit() stages bytes; commitStaged() reserves the address, promotes or
+ * verifies the object, then publishes under the address lock. At transaction
+ * level zero, normal promotion and verification run outside SQL transactions.
+ * Destructive repairs hold the address lock. A caller's outer transaction
+ * remains open throughout the commit.
+ * The liveness truth is the pins of the blob
  * ({@see BlobPins}), and ref_count is a reconciled cache of them. An owner
  * pins the committed blob in the same transaction that records its reference.
  */

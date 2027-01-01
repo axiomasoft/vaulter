@@ -35,6 +35,7 @@ return [
         'Feature/QuotaReserveTest.php',
         'Drive/DrivePurgeTest.php',
         'Drive/PurgeDriveLegalHoldForceRlsTest.php',
+        'Drive/WideSubtreeLifecycleTest.php',
         'PublicApi/LifecycleBoundaryTest.php',
         'PublicApi/NodeSequenceContractTest.php',
         'Content/ScanEvidenceBoundaryTest.php',

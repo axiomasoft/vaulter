@@ -28,7 +28,9 @@ it('collects a post-promote SQL rollback only after grace under the lossless loc
     $scope = BlobScope::tenant('019a0000-1234-7000-8000-123456789abc');
     $bytes = 'promoted then rollback';
     expect(fn (): Blob => CasTestHelpers::row(app(BlobStore::class)->commit(CasTestHelpers::streamFor($bytes), $scope)))->toThrow(RuntimeException::class);
-    expect(Blob::query()->count())->toBe(0);
+    expect(Blob::query()->where('status', BlobStatus::Committed)->count())->toBe(0)
+        ->and(Blob::query()->sole()->status)->toBe(BlobStatus::Pending);
+    Blob::query()->delete();
     app()->instance(ContentStore::class, $content);
     $key = $content->keyFor($scope, hash('sha256', $bytes));
     expect(app(BlobReconciler::class)->sweepOrphans('local', 24, true)['pruned'])->toBe(0);

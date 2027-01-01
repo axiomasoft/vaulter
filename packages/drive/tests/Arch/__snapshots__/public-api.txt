@@ -211,7 +211,7 @@ Vaulter\Drive\Configuration\ResumableMetadataOptions
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
 
 Vaulter\Drive\Configuration\ResumableUploadsOptions
-  __construct(bool $enabled = true, int $chunkSize = 8388608, int $maxChunkSize = 67108864, int $sessionTtlHours = 24, int $completeTimeoutSeconds = 60, int $maxActiveSessionsPerActor = 20, \Vaulter\Drive\Configuration\ResumableMetadataOptions $metadata = Vaulter\Drive\Configuration\ResumableMetadataOptions)
+  __construct(bool $enabled = true, int $chunkSize = 8388608, int $maxChunkSize = 67108864, int $sessionTtlHours = 24, int $completeTimeoutSeconds = 60, int $maxActiveSessionsPerActor = 20, \Vaulter\Drive\Configuration\ResumableMetadataOptions $metadata = Vaulter\Drive\Configuration\ResumableMetadataOptions, int $minChunkSize = 262144)
   fromArray(mixed $raw, string $path, \Packman\Config\Laravel\ConfigurationValidator $validator): \self
 
 Vaulter\Drive\Configuration\ScanOptions

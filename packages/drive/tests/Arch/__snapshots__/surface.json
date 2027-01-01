@@ -5265,6 +5265,15 @@
                             "by_ref": false,
                             "promoted": true,
                             "attributes": []
+                        },
+                        {
+                            "name": "minChunkSize",
+                            "type": "int",
+                            "default": "262144",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": true,
+                            "attributes": []
                         }
                     ],
                     "return": null,
@@ -5424,6 +5433,25 @@
                     "abstract": false,
                     "final": false,
                     "type": "Vaulter\\Drive\\Configuration\\ResumableMetadataOptions",
+                    "default": null,
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "property:minChunkSize": {
+                    "kind": "property",
+                    "name": "minChunkSize",
+                    "visibility": "public",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": true,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "int",
                     "default": null,
                     "hooks": [],
                     "attributes": [],

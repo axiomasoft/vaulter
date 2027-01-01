@@ -21,6 +21,7 @@ final readonly class ResumableUploadsOptions
         public int $completeTimeoutSeconds = 60,
         public int $maxActiveSessionsPerActor = 20,
         public ResumableMetadataOptions $metadata = new ResumableMetadataOptions,
+        public int $minChunkSize = 262_144,
     ) {}
 
     public static function fromArray(mixed $raw, string $path, ConfigurationValidator $validator): self
@@ -34,6 +35,7 @@ final readonly class ResumableUploadsOptions
         $validator->rejectUnknownKeys($raw, [
             'enabled',
             'chunk_size',
+            'min_chunk_size',
             'max_chunk_size',
             'session_ttl_hours',
             'complete_timeout_seconds',
@@ -43,15 +45,20 @@ final readonly class ResumableUploadsOptions
 
         $enabled = array_key_exists('enabled', $raw) ? (bool) $raw['enabled'] : true;
         $chunkSize = $raw['chunk_size'] ?? 8_388_608;
+        $minChunkSize = $raw['min_chunk_size'] ?? 262_144;
         $maxChunkSize = $raw['max_chunk_size'] ?? 67_108_864;
+        $chunkSize = max(is_numeric($chunkSize) ? (int) $chunkSize : 8_388_608, 1);
+        $minChunkSize = max(is_numeric($minChunkSize) ? (int) $minChunkSize : 262_144, 0);
+        $maxChunkSize = max(is_numeric($maxChunkSize) ? (int) $maxChunkSize : 67_108_864, 0);
         $ttl = $raw['session_ttl_hours'] ?? 24;
         $timeout = $raw['complete_timeout_seconds'] ?? 60;
         $maxActive = $raw['max_active_sessions_per_actor'] ?? 20;
 
         return new self(
             enabled: $enabled,
-            chunkSize: max(is_numeric($chunkSize) ? (int) $chunkSize : 8_388_608, 1),
-            maxChunkSize: max(is_numeric($maxChunkSize) ? (int) $maxChunkSize : 67_108_864, 0),
+            chunkSize: $chunkSize,
+            minChunkSize: min($minChunkSize, $chunkSize, $maxChunkSize > 0 ? $maxChunkSize : PHP_INT_MAX),
+            maxChunkSize: $maxChunkSize,
             sessionTtlHours: max(is_numeric($ttl) ? (int) $ttl : 24, 1),
             completeTimeoutSeconds: min(max(is_numeric($timeout) ? (int) $timeout : 60, 1), 300),
             maxActiveSessionsPerActor: max(is_numeric($maxActive) ? (int) $maxActive : 20, 0),

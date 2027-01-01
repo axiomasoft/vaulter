@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Psr7\StreamWrapper;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Vaulter\Drive\Contracts\DriveHandleFactory;
 use Vaulter\Drive\Exceptions\Uploads\OffsetMismatchException;
 use Vaulter\Drive\Models\Uploads\UploadSession;
+use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
 use Vaulter\Drive\Tests\Uploads\UploadTestHelpers;
 use Vaulter\Drive\Uploads\StagedUpload;
 use Vaulter\Drive\Uploads\TusUploadHandler;
+use Vaulter\Drive\Uploads\UploadsOf;
 
 /**
  * The Blocker race: two concurrent tus PATCH that read the SAME
@@ -16,9 +21,8 @@ use Vaulter\Drive\Uploads\TusUploadHandler;
  * (the losing chunk's bytes vanish while received_bytes still advances). SQLite
  * serialises writes and would show green on the defective code (pre-mortem R4), so
  * this test drives REAL concurrency with two forked processes on PostgreSQL,
- * released together by a barrier. The fix (a row lock held over the whole
- * read-modify-write window) makes exactly one PATCH win; the other is rejected as a
- * conflict.
+ * released together by a barrier. The final compare-and-set under the session lock
+ * makes exactly one PATCH win. The other receives a conflict.
  *
  * Provisioning: DB_CONNECTION=pgsql (+ DB_HOST/PORT/DATABASE/USERNAME/PASSWORD) on a
  * PHP build with pdo_pgsql and pcntl. Skipped otherwise.
@@ -116,7 +120,7 @@ it('two concurrent PATCHes at the same offset: exactly one applies and the final
     $final = UploadSession::query()->findOrFail($sessionKey);
 
     $staged = app(StagedUpload::class);
-    $stream = $staged->readStream($final);
+    $stream = $staged->diskFor($final)->readStream($staged->keyFor($final).'.parts/'.$final->parts()->sole()->etag);
     $stagedSha = $stream !== null ? hashStream($stream) : null;
 
     // Cleanup.
@@ -143,6 +147,7 @@ it('two concurrent PATCHes at the same offset: exactly one applies and the final
  * in-memory sqlite CI DB, would not catch).
  */
 it('the offset comes from the FRESH locked row, not from the stale model argument', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 0);
     Storage::fake('local');
 
     $storage = UploadTestHelpers::storage();
@@ -195,3 +200,54 @@ function hashStream(mixed $stream): string
 
     return hash_final($ctx);
 }
+
+it('writes only the incoming tus part outside both session transactions and retries by digest', function (): void {
+    DriveTestHelpers::insideOperation();
+    $disk = Storage::fake('local');
+    $drive = UploadTestHelpers::storage();
+    $first = str_repeat('abc', 100000);
+    $session = UploadTestHelpers::session($drive, totalSizeBytes: strlen($first) + 1, parentId: $drive->root_node_id);
+    $uploads = UploadsOf::handle(app(DriveHandleFactory::class)->forDrive($drive)->asSystem('tus parts'));
+    $proxy = Mockery::mock($disk);
+    $writes = [];
+    $proxy->shouldNotReceive('readStream');
+    $proxy->shouldReceive('writeStream')->twice()->andReturnUsing(function ($key, $stream) use ($disk, &$writes) {
+        expect(DB::transactionLevel())->toBe(0);
+        $writes[$key] = fstat($stream)['size'];
+
+        return $disk->writeStream($key, $stream);
+    });
+    Storage::set('local', $proxy);
+    try {
+        $uploads->patch($session, UploadTestHelpers::streamFor($first), 0);
+        $uploads->patch($session, UploadTestHelpers::streamFor('!'), strlen($first));
+        $retry = StreamWrapper::getResource(Utils::streamFor($first));
+        stream_set_chunk_size($retry, 1024);
+        expect($uploads->patch($session, $retry, 0)['offset'])->toBe(strlen($first) + 1)
+            ->and(array_values($writes))->toBe([strlen($first), 1])
+            ->and($session->parts()->orderBy('part_no')->pluck('part_sha256')->all())->toBe([hash('sha256', $first), hash('sha256', '!')]);
+        expect(fn () => $uploads->patch($session, UploadTestHelpers::streamFor('abc'), 0))->toThrow(OffsetMismatchException::class);
+    } finally {
+        Storage::set('local', $disk);
+    }
+    $disk->put(app(StagedUpload::class)->keyFor($session).'.parts/orphan', 'unrecorded');
+    app(StagedUpload::class)->discard($session);
+    expect($disk->allFiles())->toBeEmpty();
+});
+
+it('deletes only the losing object when a competing PATCH commits during storage IO', function (): void {
+    $disk = Storage::fake('local');
+    $session = UploadTestHelpers::session(UploadTestHelpers::storage(), totalSizeBytes: 4);
+    $handler = app(TusUploadHandler::class);
+    $proxy = Mockery::mock($disk);
+    $proxy->shouldReceive('writeStream')->once()->andReturnUsing(function ($key, $stream) use ($disk, $handler, $session) {
+        Storage::set('local', $disk);
+        $handler->patch($session, UploadTestHelpers::streamFor('wins'), 0);
+
+        return $disk->writeStream($key, $stream);
+    });
+    Storage::set('local', $proxy);
+    expect(fn () => $handler->patch($session, UploadTestHelpers::streamFor('lost'), 0))->toThrow(OffsetMismatchException::class);
+    $key = app(StagedUpload::class)->keyFor($session).'.parts/'.$session->parts()->sole()->etag;
+    expect($disk->allFiles())->toBe([$key])->and($disk->get($key))->toBe('wins');
+});

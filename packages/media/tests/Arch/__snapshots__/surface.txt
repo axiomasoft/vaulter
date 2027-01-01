@@ -110,6 +110,7 @@ Vaulter\Media\Configuration\MediaOptions api since 1.0 final readonly class impl
   public Vaulter\Media\Configuration\DedupScope $dedupScope
   public string $disk
   public int $gcGraceHours
+  public int $integrityCheckIntervalSeconds
   public int $orphanGraceHours
   public ?string $scanScanner
   public ?string $scheduleBlobsGc

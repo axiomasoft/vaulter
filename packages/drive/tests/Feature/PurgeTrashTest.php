@@ -3,13 +3,18 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage as StorageFacade;
+use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Data\UploadSource;
 use Vaulter\Drive\Enums\Events\DriveEventType;
 use Vaulter\Drive\Facades\Vaulter;
 use Vaulter\Drive\Models\Activity\Activity;
+use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Profiles\Profile;
+use Vaulter\Drive\Profiles\ProfileRegistry;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
 use Vaulter\Drive\Tests\Fixtures\RevisionBlobPins;
@@ -65,12 +70,19 @@ it('frees the blob edges of a purged file subtree (GC-eligible)', function (): v
     $blob = Blob::query()->firstOrFail();
     expect(RevisionBlobPins::edges($blob))->toBe(1)->and(RevisionBlobPins::pins($blob))->toBe(1);
 
+    $drive->files()->addRevision($fileNode, UploadSource::fromString('new head', 'p.txt'));
+    $drive->files()->upload(UploadSource::fromString('keep', 'other.txt'));
+    expect($drive->model()->refresh()->used_bytes)->toBe(20);
+
     DriveTestHelpers::model($fileNode)->forceFill(['trashed_at' => Carbon::now()->subDays(40), 'trash_root_id' => $fileNode->id])->save();
 
     $this->artisan('vaulter:trash:purge')->assertSuccessful();
 
     // The edge is detached — the blob is now unreferenced (GC-eligible).
-    expect(RevisionBlobPins::edges($blob->refresh()))->toBe(0)->and(RevisionBlobPins::pins($blob->refresh()))->toBe(0);
+    expect(RevisionBlobPins::edges($blob->refresh()))->toBe(0)
+        ->and(RevisionBlobPins::pins($blob->refresh()))->toBe(0)
+        ->and(RevisionBlobPins::all())->toBe(1)
+        ->and($drive->model()->refresh()->used_bytes)->toBe(4);
 });
 
 it('cascades the physical purge to file/version rows on PostgreSQL', function (): void {
@@ -106,7 +118,7 @@ it('does not physically purge a node restored between candidate materialisation 
     $restoredOnce = false;
 
     // Fires when the candidate row is hydrated by PurgeTrashCommand's initial
-    // `trashedBefore()->get()` — i.e. strictly BEFORE the per-node purge
+    // `trashedBefore()->reorder()->lazyById(200)` — i.e. strictly BEFORE the per-node purge
     // transaction opens. Simulates the owning user calling `restore` in the
     // TOCTOU window between candidate materialisation and the transaction that
     // physically (and irreversibly, ADR-0016) deletes the subtree.
@@ -183,4 +195,43 @@ it('prints and counts the skipped roots when one root fails and still purges the
     expect(Node::query()->whereKey($ok->getKey())->exists())->toBeFalse()
         ->and(Node::query()->whereKey($bad->getKey())->exists())->toBeTrue()
         ->and(OutboxEvent::query()->where('type', DriveEventType::NodePurged->value)->count())->toBe(1);
+});
+
+it('pages candidates by id using the shortest profile window before rechecking the drive', function (): void {
+    $profiles = new ProfileRegistry;
+    $profiles->register((new Profile)->key('default')->trashRetentionDays(30));
+    $profiles->register((new Profile)->key('short')->trashRetentionDays(7));
+    $profiles->freeze();
+    app()->instance(ProfileRegistry::class, $profiles);
+
+    $db = app(VaulterDatabase::class)->connection();
+    $db->table((new Drive)->getTable())->insert(['id' => 1, 'owner_type' => 'team', 'owner_id' => '1', 'name' => 'drive']);
+    $table = (new Node)->getTable();
+    $db->table($table)->insert(['id' => 1, 'drive_id' => 1, 'kind' => 'folder', 'name' => 'root', 'name_key' => 'root']);
+    foreach (array_chunk(range(2, 203), 50) as $ids) {
+        $db->table($table)->insert(array_map(static fn (int $id): array => [
+            'id' => $id, 'drive_id' => 1, 'parent_id' => 1, 'kind' => 'folder', 'name' => "f$id", 'name_key' => "f$id",
+            'trash_root_id' => $id, 'trashed_at' => Carbon::now()->subDays($id === 203 ? 5 : 10)->subMinutes($id),
+        ], $ids));
+    }
+
+    $seen = [];
+    $firstPage = null;
+    Node::retrieved(static function (Node $node) use (&$seen): void {
+        if (!app(OperationRunner::class)->inOperation()) {
+            $seen[] = (int) $node->id;
+        }
+    });
+    Drive::retrieved(static function () use (&$firstPage, &$seen): void {
+        $firstPage ??= count($seen);
+    });
+
+    expect(Artisan::call('vaulter:trash:purge'))->toBe(0)
+        ->and(Artisan::output())->toContain('Purged 0 trashed subtrees.');
+    expect($firstPage)->toBe(200)
+        ->and($seen)->toBe(range(2, 202))
+        ->and($db->table($table)->whereNotNull('trashed_at')->count())->toBe(202);
+    $seen = [];
+    expect(Artisan::call('vaulter:trash:purge', ['--days' => 15]))->toBe(0);
+    expect($seen)->toBe([]);
 });

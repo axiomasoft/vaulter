@@ -10,6 +10,7 @@ use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Contracts\Security\NodeDeletionGuard;
 use Vaulter\Drive\Data\Security\NodeDeletionCheck;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 
 /**
  * Default Drive deletion guard.
@@ -47,8 +48,7 @@ final class AllowNodeDeletionGuard implements NodeDeletionGuard
             ]));
 
             /** @var iterable<int, Node> $nodes */
-            $nodes = $nodeClass::query()
-                ->whereIn('id', $ids)
+            $nodes = EscapedKeySet::whereKey($nodeClass::query(), $ids)
                 ->whereNotNull('properties')
                 ->get(['id', 'properties']);
         }

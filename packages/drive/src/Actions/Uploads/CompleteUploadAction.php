@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Actions\Uploads;
 
+use GuzzleHttp\Psr7\LimitStream;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use Psr\Http\Message\StreamInterface;
@@ -14,6 +15,7 @@ use Vaulter\Drive\Actions\Files\IngestFileAction;
 use Vaulter\Drive\Content\UploadCleanupReconciler;
 use Vaulter\Drive\Data\Files\IngestFileInput;
 use Vaulter\Drive\Enums\Access\Ability;
+use Vaulter\Drive\Enums\Uploads\UploadProtocol;
 use Vaulter\Drive\Enums\Uploads\UploadStatus;
 use Vaulter\Drive\Exceptions\Access\PermissionDeniedException;
 use Vaulter\Drive\Exceptions\Files\UploadRejectedException;
@@ -90,15 +92,19 @@ final readonly class CompleteUploadAction
                 $identity = $this->direct->identity($locked) ?? throw UploadConflictException::forClosedSession($locked->upload_id);
                 $stream = $this->direct->open($locked, $identity);
             } else {
-                $stream = $this->staged->readStream($locked);
+                $stream = $this->staged->tusStream($locked, $deadline) ?? $this->staged->readStream($locked);
             }
             $prepared = null;
             try {
-                if (!is_resource($stream)) {
+                if (!$stream instanceof StreamInterface && !is_resource($stream)) {
                     throw new RuntimeException("Cannot commit upload session [{$locked->upload_id}]: no staged bytes are present.");
                 }
                 // Every staged chunk read is bounded by what is left of the request budget.
-                $input = $this->input(context: $context, session: $locked, stream: $deadline->bound(stream: $stream, uploadId: $locked->upload_id));
+                $reader = $stream instanceof StreamInterface ? $stream : $deadline->bound(stream: $stream, uploadId: $locked->upload_id);
+                if ($locked->protocol === UploadProtocol::Tus && is_resource($stream)) {
+                    $reader = new LimitStream($reader, $locked->received_bytes);
+                }
+                $input = $this->input(context: $context, session: $locked, stream: $reader);
                 try {
                     $prepared = $this->ingest->prepare(context: $context, data: $input);
                 } catch (UploadRejectedException $exception) {
@@ -128,7 +134,9 @@ final readonly class CompleteUploadAction
                 try {
                     $prepared?->discard();
                 } finally {
-                    if (is_resource($stream)) {
+                    if ($stream instanceof StreamInterface) {
+                        $stream->close();
+                    } elseif (is_resource($stream)) {
                         fclose($stream);
                     }
                 }

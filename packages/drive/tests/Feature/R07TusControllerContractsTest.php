@@ -17,6 +17,7 @@ use Vaulter\Testing\Fixtures\TestUser;
 beforeEach(fn () => DriveTestHelpers::insideOperation());
 
 beforeEach(function (): void {
+    config()->set('vaulter-drive.uploads.resumable.min_chunk_size', 1);
     StorageFacade::fake('local');
     $this->actingAs((new TestUser)->forceFill(['id' => 17]));
 });

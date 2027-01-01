@@ -130,12 +130,21 @@ final readonly class PurgeNodeAction
             if ($freedBytes > 0) {
                 $this->storageStore->adjustUsedBytes(storage: $context->drive, delta: -$freedBytes);
             }
+            $fileNodes = [];
+            $fileLifecycle = null;
             foreach ($locked as $member) {
-                if ($member->kind !== NodeKind::Folder) {
-                    // The member is locked in this transaction; the lifecycle reads its facts, its own aggregates by id.
-                    $this->lifecycles->forKind($member->kind)->purge(context: $context, node: $this->snapshots->facts($member));
+                if ($member->kind === NodeKind::Folder) {
+                    continue;
+                }
+                $handler = $this->lifecycles->forKind($member->kind);
+                if ($handler instanceof FileContentLifecycle) {
+                    $fileLifecycle = $handler;
+                    $fileNodes[] = $member;
+                } else {
+                    $handler->purge(context: $context, node: $this->snapshots->facts($member));
                 }
             }
+            $fileLifecycle?->purgeMany($context, $fileNodes);
             // Physical deletion in this same transaction preserves all payload FK cascades.
             $this->store->purgeSubtree(collect($ids));
             $this->recorder->record(new NodePurged(storageId: $context->driveId(), nodeIds: $ids, freedBytes: $freedBytes,

@@ -55,13 +55,6 @@ final class NodeReadRepository
      */
     public const int DEFAULT_MAX_DEPTH = 64;
 
-    /**
-     * Keep small sets bound, with room for storage, parent and cursor bindings even
-     * on SQLite builds limited to 999 variables. Larger sets use escaped SQL literals
-     * and add no bindings, regardless of the number of grant-reachable nodes.
-     */
-    private const int WHERE_IN_BIND_LIMIT = 900;
-
     public function __construct(
         private readonly DriveOptions $vaulterConfig,
         private readonly AccessResolver $access,
@@ -91,7 +84,7 @@ final class NodeReadRepository
         $model = $query->getModel();
         $keys = array_filter($ids, static fn (int|string $id): bool => Identity::fitsKey($model, $id));
 
-        return $query->whereNull($model->qualifyColumn('trashed_at'))->whereKey(array_values($keys));
+        return EscapedKeySet::whereKey($query->whereNull($model->qualifyColumn('trashed_at')), $keys);
     }
 
     /**
@@ -222,7 +215,7 @@ final class NodeReadRepository
             return;
         }
         $model = $this->vaulterConfig->model('node');
-        foreach (array_chunk($edge, self::WHERE_IN_BIND_LIMIT) as $chunk) {
+        foreach (array_chunk($edge, EscapedKeySet::BIND_LIMIT) as $chunk) {
             if ($model::query()->whereIn('parent_id', $chunk)->exists()) {
                 throw TreeTraversalIncompleteException::forBound($bound);
             }
@@ -309,7 +302,7 @@ final class NodeReadRepository
         $table = $connection->getQueryGrammar()->wrapTable($query->getModel()->getTable());
         $separator = $query->getModel()->getPathSeparator();
         $initialPath = $grammar->compileInitialPath('id', '__acl_path');
-        $seed = $this->whereKeyInBounded($query, $parentIds)
+        $seed = EscapedKeySet::whereKey($query, $parentIds)
             ->select(['id', 'parent_id', 'drive_id', 'inherit_grants'])->selectRaw('id as origin, 0 as depth');
         $strict = app(TenancyOptions::class)->enabled;
         if ($strict) {
@@ -607,7 +600,7 @@ final class NodeReadRepository
             return $query->whereRaw('1 = 0');
         }
 
-        return $this->whereKeyInBounded($query, $candidateIds);
+        return EscapedKeySet::whereKey($query, $candidateIds);
     }
 
     /**
@@ -654,7 +647,7 @@ final class NodeReadRepository
             ->with('storage');
 
         /** @var Collection<int, Node> $candidates */
-        $candidates = $this->whereKeyInBounded($base, $candidateIds)->get();
+        $candidates = EscapedKeySet::whereKey($base, $candidateIds)->get();
 
         /** @var Collection<int, Node> $visible */
         $visible = new Collection($this->filterViewable($actor, $candidates));
@@ -807,7 +800,7 @@ final class NodeReadRepository
         $keyName = (new $model)->getKeyName();
 
         /** @var Collection<int, Node> $anchors */
-        $anchors = $this->whereKeyInBounded(app(TenancyBoundary::class)->constrain($model::query()), $anchorIds)->get();
+        $anchors = EscapedKeySet::whereKey(app(TenancyBoundary::class)->constrain($model::query()), $anchorIds)->get();
 
         /** @var list<int|string> $ids */
         $ids = [];
@@ -831,31 +824,6 @@ final class NodeReadRepository
         }
 
         return $ids;
-    }
-
-    /**
-     * Bound the ID list's contribution to the statement-wide parameter count.
-     * OR-ing whereIn chunks still binds every ID in one statement. Above the small
-     * set budget, Laravel's connection escape() safely quotes each value through
-     * the read PDO driver. No integer casts: ULIDs and bigint strings retain their
-     * exact values. The predicate remains one AND-ed IN condition, so existing
-     * storage/scopes, ordering and SQL cursor pagination keep their semantics.
-     *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @param  list<int|string> $ids
-     * @return Builder<TModel>
-     */
-    private function whereKeyInBounded(Builder $query, array $ids): Builder
-    {
-        $keyName = $query->getModel()->getKeyName();
-
-        if (count($ids) <= self::WHERE_IN_BIND_LIMIT) {
-            return $query->whereIn($keyName, $ids);
-        }
-
-        return $query->whereRaw(new EscapedKeySet($keyName, $ids));
     }
 
     private function scopedNode(Node $node): Node

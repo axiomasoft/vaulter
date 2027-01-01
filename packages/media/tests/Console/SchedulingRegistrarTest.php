@@ -31,6 +31,7 @@ it('schedules blob gc and reconcile with overlap and single-server guards', func
     $tasks = bootMediaSchedule();
 
     expect(array_keys($tasks))->toEqualCanonicalizing(['vaulter:blobs:gc', 'vaulter:blobs:reconcile'])
+        ->and($tasks['vaulter:blobs:gc']->command)->toContain('--pending')
         ->and($tasks['vaulter:blobs:gc']->expression)->toBe('0 4 * * *')
         ->and($tasks['vaulter:blobs:reconcile']->expression)->toBe('30 4 * * 0');
     foreach ($tasks as $task) {

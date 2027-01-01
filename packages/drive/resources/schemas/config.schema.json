@@ -688,6 +688,10 @@
                                     },
                                     "additionalProperties": false
                                 },
+                                "min_chunk_size": {
+                                    "type": "integer",
+                                    "default": 262144
+                                },
                                 "session_ttl_hours": {
                                     "type": "integer",
                                     "default": 24

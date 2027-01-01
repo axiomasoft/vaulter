@@ -91,13 +91,15 @@ final readonly class RevisionBlobLinks
     /** @param list<int|string> $revisionIds */
     private function detachChunk(array $revisionIds): int
     {
-        foreach ($this->edges->forRevisions($revisionIds) as $edge) {
-            $this->pins->unpin(
-                blob: $edge['blob_id'],
-                ownerType: self::OWNER_TYPE,
-                referenceKey: self::referenceKey($edge['file_revision_id'], $edge['role'], $edge['ordinal']),
-            );
+        if ($revisionIds === []) {
+            return 0;
         }
+        // Every pin with this revision, role and ordinal belongs to a removed edge.
+        $this->pins->releaseOwner(self::OWNER_TYPE, function () use ($revisionIds): iterable {
+            foreach ($this->edges->forRevisions($revisionIds) as $edge) {
+                yield self::referenceKey($edge['file_revision_id'], $edge['role'], $edge['ordinal']);
+            }
+        });
 
         return $this->edges->deleteForRevisions($revisionIds);
     }

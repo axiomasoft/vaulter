@@ -96,8 +96,7 @@ final class NodeStoreRepository
             return;
         }
 
-        $this->newQuery()
-            ->whereKey($ids->all())
+        EscapedKeySet::whereKey($this->newQuery(), $ids->all())
             ->update([
                 'trashed_at' => $at,
                 'trashed_by' => $actorId,
@@ -124,8 +123,7 @@ final class NodeStoreRepository
             return;
         }
 
-        $this->newQuery()
-            ->whereKey($ids->all())
+        EscapedKeySet::whereKey($this->newQuery(), $ids->all())
             ->update([
                 'trashed_at' => null,
                 'trashed_by' => null,
@@ -152,7 +150,7 @@ final class NodeStoreRepository
         $model = $this->vaulterConfig->model('node');
 
         if (!in_array($this->database->driver(), ['mysql', 'mariadb'], true)) {
-            $model::query()->whereKey($ids->all())->delete();
+            EscapedKeySet::whereKey($model::query(), $ids->all())->delete();
 
             return;
         }
@@ -161,7 +159,7 @@ final class NodeStoreRepository
         // subtree leaves first, level by level, so that no single DELETE cascades through more than the dependents of one level.
         /** @var array<int|string, ?string> $parents */
         $parents = [];
-        foreach ($ids->chunk(1000) as $chunk) {
+        foreach ($ids->chunk(EscapedKeySet::BIND_LIMIT) as $chunk) {
             foreach ($model::query()->whereKey($chunk->all())->toBase()->get(['id', 'parent_id']) as $row) {
                 $parents[Identity::stringify($row->id)] = $row->parent_id === null ? null : Identity::stringify($row->parent_id);
             }
@@ -178,7 +176,7 @@ final class NodeStoreRepository
         }
         krsort($levels);
         foreach ($levels as $level) {
-            foreach (array_chunk($level, 1000) as $chunk) {
+            foreach (array_chunk($level, EscapedKeySet::BIND_LIMIT) as $chunk) {
                 $model::query()->whereKey($chunk)->delete();
             }
         }
@@ -246,8 +244,7 @@ final class NodeStoreRepository
         $model = $this->vaulterConfig->model('node');
         $node = new $model;
 
-        return $model::query()
-            ->whereKey($ids)
+        return EscapedKeySet::whereKey($model::query(), $ids)
             ->orderBy($node->getKeyName())
             ->lockForUpdate()
             ->get()

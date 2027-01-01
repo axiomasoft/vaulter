@@ -156,3 +156,8 @@ it('resolves the upload models, the blob model of the media package and the comp
     $raw['features']['changes'] = true;
     expect(DriveOptions::fromArray($raw)->featureEnabled('changes'))->toBeTrue();
 });
+
+it('accepts the advertised 128 KiB resumable chunk as a non-final chunk', function (): void {
+    $options = DriveOptions::fromArray(['uploads' => ['resumable' => ['chunk_size' => 131072]]]);
+    expect($options->uploads->resumable->minChunkSize)->toBe(131072);
+});

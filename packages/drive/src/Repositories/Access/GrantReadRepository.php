@@ -14,6 +14,7 @@ use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Models\Access\NodeGrant;
 use Vaulter\Drive\Models\Node;
+use Vaulter\Drive\Repositories\EscapedKeySet;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
 
 /**
@@ -51,8 +52,7 @@ final class GrantReadRepository
         $model = $this->vaulterConfig->model('grant');
 
         /** @var Collection<int, NodeGrant> $grants */
-        $grants = $this->boundary->constrain($model::query(), 'node.storage')
-            ->whereIn('node_id', $nodeIds)
+        $grants = EscapedKeySet::whereIn($this->boundary->constrain($model::query(), 'node.storage'), 'node_id', $nodeIds)
             ->forSubjects($subjects)
             ->notExpired($now)
             ->get();
@@ -220,8 +220,7 @@ final class GrantReadRepository
         }
         $model = $this->vaulterConfig->model('grant');
         /** @var Collection<int, NodeGrant> $grants */
-        $grants = $this->boundary->constrain($model::query(), 'node.storage')
-            ->whereIn('node_id', $nodeIds)
+        $grants = EscapedKeySet::whereIn($this->boundary->constrain($model::query(), 'node.storage'), 'node_id', $nodeIds)
             ->where('scope', GrantScope::Subtree->value)
             ->notExpired($now)
             ->orderBy('id')
