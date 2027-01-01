@@ -94,10 +94,10 @@ export function applyTextEdits(base: string, edits: readonly TextEditRange[]): s
   return result + base.slice(cursor)
 }
 
-export function shiftOffset(offset: number, edits: readonly TextEditRange[]): number {
+export function shiftOffset(offset: number, edits: readonly TextEditRange[], includeEqual = false): number {
   let delta = 0
   for (const edit of edits) {
-    if (edit.end < offset || (edit.start === edit.end && edit.start < offset)) {
+    if (edit.end < offset || (includeEqual && edit.end === offset)) {
       delta += edit.inserted.length - (edit.end - edit.start)
     }
   }
@@ -138,6 +138,34 @@ export function rangeOverlapsEdit(start: number, end: number, edit: TextEditRang
   return edit.start < end && start < edit.end
 }
 
+// Express a disjoint base edit in the other snapshot's coordinates.
+export function editAfter(edit: TextEditRange | null, other: TextEditRange | null): TextEditRange | null {
+  if (!edit || !other || other.end > edit.start) return edit
+  const delta = other.inserted.length - (other.end - other.start)
+  return { ...edit, start: edit.start + delta, end: edit.end + delta }
+}
+
+export function shiftMarks(marks: readonly MarkTuple[], edit: TextEditRange | null): readonly MarkTuple[]
+export function shiftMarks(marks: readonly MarkTuple[], edit: TextEditRange | null, rejectOverlap: boolean): readonly MarkTuple[] | null
+export function shiftMarks(
+  marks: readonly MarkTuple[],
+  edit: TextEditRange | null,
+  rejectOverlap = false,
+): readonly MarkTuple[] | null {
+  if (!edit) return marks
+  const result: MarkTuple[] = []
+  for (const [start, end, type] of marks) {
+    if (rejectOverlap && rangeOverlapsEdit(start, end, edit)) return null
+    // Keep insertions at either boundary outside the marked text.
+    result.push([
+      shiftOffset(start, [edit], true),
+      shiftOffset(end, [edit], edit.start !== edit.end),
+      type,
+    ])
+  }
+  return result
+}
+
 export function mergeMarks(
   baseMarks: readonly MarkTuple[],
   localMarks: readonly MarkTuple[],
@@ -145,6 +173,7 @@ export function mergeMarks(
 ): MarkTuple[] {
   const key = (m: MarkTuple): string => `${m[0]}:${m[1]}:${m[2]}`
   const baseSet = new Set(baseMarks.map(key))
+  const remoteSet = new Set(remoteMarks.map(key))
   const seen = new Set<string>()
   const result: MarkTuple[] = []
 
@@ -157,7 +186,7 @@ export function mergeMarks(
   }
 
   for (const m of localMarks) {
-    add(m)
+    if (!baseSet.has(key(m)) || remoteSet.has(key(m))) add(m)
   }
   for (const m of remoteMarks) {
     if (!baseSet.has(key(m))) {

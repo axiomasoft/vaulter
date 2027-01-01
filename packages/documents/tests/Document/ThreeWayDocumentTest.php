@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Vaulter\Documents\Merge\ThreeWayDocument;
 
-it('reproduces all 40 MG03 contract cases', function (): void {
+it('reproduces all 50 MG03 contract cases', function (): void {
     $bundled = dirname(__DIR__).'/Fixtures/MG03.json';
     $monorepo = dirname(__DIR__, 4).'/contracts/merge/MG03.json';
 
@@ -31,7 +31,7 @@ it('reproduces all 40 MG03 contract cases', function (): void {
 
     /** @var list<array<string, mixed>> $cases */
     $cases = json_decode((string) file_get_contents((string) $path), true, 512, JSON_THROW_ON_ERROR);
-    expect($cases)->toHaveCount(40);
+    expect($cases)->toHaveCount(50);
 
     $merger = new ThreeWayDocument;
     foreach ($cases as $case) {

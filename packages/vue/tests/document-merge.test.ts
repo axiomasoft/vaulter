@@ -19,9 +19,9 @@ const candidatePaths = [
 const contractPath = candidatePaths.find(p => existsSync(p)) ?? candidatePaths[candidatePaths.length - 1]!
 const cases: ContractCase[] = JSON.parse(readFileSync(contractPath, 'utf8'))
 
-describe('mergeDocuments (MG03 40 contract cases)', () => {
-  it('loads all 40 cases', () => {
-    expect(cases).toHaveLength(40)
+describe('mergeDocuments (MG03 50 contract cases)', () => {
+  it('loads all 50 cases', () => {
+    expect(cases).toHaveLength(50)
   })
 
   for (const testCase of cases) {
