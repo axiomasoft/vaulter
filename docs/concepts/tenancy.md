@@ -60,6 +60,17 @@ On return or exception, the previous Laravel context and resolver are restored.
 Use `matches($tenantId)` for a read-only delivery check, including a queue failure callback.
 A strict delivery needs a matching live resolver even when Laravel has no hydrated metadata.
 
+### PostgreSQL RLS reads
+
+The `vaulter.tenant` middleware sets Laravel context only. With RLS enabled, use
+`VaulterDatabase::read($callback)` for queries outside a Vaulter transaction, including HTTP
+reads. Materialize results inside the callback. For streamed responses, open a read for each
+database batch inside the stream callback. Both tenant and bypass settings expire with the
+transaction. A null tenant matches only rows with a null `tenant_id`.
+
+After upgrading, rerun `php artisan vaulter:rls:install` with your original schema, prefix and
+role options before restarting relay workers. Existing policies do not recognize maintenance bypass.
+
 ### A note on the `tenant_id` column
 
 The Drive tables (`v_drives`, `v_nodes`, `v_blobs`, `v_files`, …) **always** carry

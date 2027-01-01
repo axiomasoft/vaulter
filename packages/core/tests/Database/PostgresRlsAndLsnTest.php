@@ -6,10 +6,13 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
 use Vaulter\Configuration\DatabaseOptions;
+use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Contracts\Tenancy\HostTenantResolver;
 use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Database\RlsPolicyBuilder;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Database\WaitForLsn;
+use Vaulter\Tenancy\RestoreTenantContext;
 use Vaulter\Tenancy\Tenancy;
 use Vaulter\Tests\TestCase;
 
@@ -19,10 +22,11 @@ it('builds idempotent PG RLS, view security_invoker, and role DDL statements', f
     $builder = app(RlsPolicyBuilder::class);
 
     $tableSql = $builder->statementsForTable('v_outbox', 'bigint');
+    $predicate = "(SELECT current_setting('vaulter.bypass', true)) = 'on' OR ((SELECT current_setting('vaulter.central', true)) = 'on' AND \"tenant_id\" IS NULL) OR \"tenant_id\" = (SELECT NULLIF(current_setting('vaulter.tenant_id', true), '')::bigint)";
     expect($tableSql)->toContain('ALTER TABLE "public"."v_outbox" ENABLE ROW LEVEL SECURITY')
         ->and($tableSql)->toContain('ALTER TABLE "public"."v_outbox" FORCE ROW LEVEL SECURITY')
         ->and(implode("\n", $tableSql))->toContain('AS RESTRICTIVE FOR ALL TO "vaulter_runtime"')
-        ->and(implode("\n", $tableSql))->toContain("(SELECT NULLIF(current_setting('vaulter.tenant_id', true), '')::bigint)")
+        ->and(implode("\n", $tableSql))->toContain("USING ($predicate) WITH CHECK ($predicate)")
         ->and($builder->statementForView('v_outbox_summary'))->toBe('ALTER VIEW "public"."v_outbox_summary" SET (security_invoker = true)');
 
     $roleSql = implode("\n", $builder->statementsForRoles(['v_outbox'], ['v_outbox_summary']));
@@ -30,6 +34,63 @@ it('builds idempotent PG RLS, view security_invoker, and role DDL statements', f
         ->and($roleSql)->toContain('vaulter_migrator')
         ->and($roleSql)->toContain('NOBYPASSRLS');
 });
+
+it('sets allow-listed isolation before transaction-local RLS settings', function (string $level): void {
+    $connection = new class(new PDO('sqlite::memory:')) extends Connection
+    {
+        public array $queries = [];
+
+        public function getDriverName(): string
+        {
+            return 'pgsql';
+        }
+
+        public function statement($query, $bindings = []): bool
+        {
+            $this->queries[] = $query;
+
+            return true;
+        }
+
+        public function select($query, $bindings = [], $useReadPdo = true, array $fetchUsing = []): array
+        {
+            $this->queries[] = [$query, $bindings, $this->transactionLevel()];
+
+            return [];
+        }
+    };
+    $manager = Mockery::mock(DatabaseManager::class);
+    $manager->shouldReceive('connection')->andReturn($connection);
+    app()->instance(TenancyOptions::class, new TenancyOptions(rls: true));
+    $resolver = Mockery::mock(TenantResolver::class);
+    $resolver->shouldReceive('current')->twice()->andReturn(null, 101);
+    app()->instance(TenantResolver::class, $resolver);
+    $database = new VaulterDatabase(app(DatabaseOptions::class), $manager, app());
+
+    expect(fn () => $database->transaction(fn () => null, isolation: 'SERIALIZABLE; SELECT 1'))
+        ->toThrow(InvalidArgumentException::class);
+    $database->transaction(fn () => null, isolation: $level);
+    Tenancy::without(fn () => $database->read(fn () => null));
+
+    $database->read(fn () => null);
+
+    $host = Mockery::mock(HostTenantResolver::class);
+    $host->shouldReceive('current')->andReturn(null);
+    app()->instance(TenantResolver::class, $host);
+    app(RestoreTenantContext::class)->deliver('202', fn () => $database->read(fn () => null));
+    $database->read(fn () => null);
+
+    $sql = "SELECT set_config('vaulter.tenant_id', ?, true), set_config('vaulter.bypass', ?, true), set_config('vaulter.central', ?, true)";
+    expect($connection->queries)->toBe([
+        'SET TRANSACTION ISOLATION LEVEL '.$level,
+        [$sql, ['', 'off', 'on'], 1],
+        'SET CONSTRAINTS ALL IMMEDIATE',
+        [$sql, ['', 'on', 'off'], 1],
+        [$sql, ['101', 'off', 'off'], 1],
+        [$sql, ['202', 'off', 'off'], 1],
+        [$sql, ['', 'off', 'on'], 1],
+    ]);
+})->with(['READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE']);
 
 it('validates WaitForLsn LSN format and timeout bounds and handles simulated PG 19 vs PG 18 fallback', function (): void {
     $primary = new class(new PDO('sqlite::memory:')) extends Connection
@@ -126,7 +187,7 @@ it('installs PG RLS idempotently, isolates vaulter_runtime with InitPlan, and fa
 
     $connection->unprepared('DROP VIEW IF EXISTS v_rls_probe_view');
     $connection->unprepared('DROP TABLE IF EXISTS v_rls_probe');
-    $connection->unprepared('CREATE TABLE v_rls_probe (id bigint PRIMARY KEY, tenant_id bigint NOT NULL, label text NOT NULL)');
+    $connection->unprepared('CREATE TABLE v_rls_probe (id bigint PRIMARY KEY, tenant_id bigint, label text NOT NULL)');
     $connection->unprepared('CREATE INDEX v_rls_probe_tenant_idx ON v_rls_probe (tenant_id)');
     $connection->unprepared('CREATE VIEW v_rls_probe_view AS SELECT id, tenant_id, label FROM v_rls_probe');
 
@@ -134,6 +195,7 @@ it('installs PG RLS idempotently, isolates vaulter_runtime with InitPlan, and fa
         $connection->table('v_rls_probe')->insert([
             ['id' => 1, 'tenant_id' => 101, 'label' => 't101'],
             ['id' => 2, 'tenant_id' => 202, 'label' => 't202'],
+            ['id' => 4, 'tenant_id' => null, 'label' => 'central'],
         ]);
 
         // Idempotent CLI install (run twice).
@@ -151,8 +213,7 @@ it('installs PG RLS idempotently, isolates vaulter_runtime with InitPlan, and fa
             ->and((bool) $rlsFlags->relforcerowsecurity)->toBeTrue()
             ->and((string) $viewOptions->reloptions)->toContain('security_invoker=true');
 
-        config()->set('vaulter.tenancy.enabled', true);
-        config()->set('vaulter.tenancy.rls', true);
+        $this->app->instance(TenancyOptions::class, new TenancyOptions(enabled: true, rls: true));
         $resolver = new class implements TenantResolver
         {
             public int|string|null $tenant = null;
@@ -191,13 +252,25 @@ it('installs PG RLS idempotently, isolates vaulter_runtime with InitPlan, and fa
         });
         expect($explainText)->toContain('InitPlan');
 
-        // Fail-closed after transaction: no session GUC leak.
-        $postTx = Tenancy::without(fn (): array => $database->transaction(function ($conn): array {
+        $resolver->tenant = null;
+        $visible = static function (Connection $conn): array {
             $conn->unprepared('SET LOCAL ROLE vaulter_runtime');
 
-            return $conn->table('v_rls_probe')->pluck('id')->all();
-        }));
-        expect($postTx)->toBe([]);
+            return $conn->table('v_rls_probe')->orderBy('id')->pluck('id')->all();
+        };
+        expect(Tenancy::without(fn () => $database->read($visible)))->toBe([1, 2, 4])
+            ->and($database->read($visible))->toBe([4])
+            ->and($connection->transaction($visible))->toBe([]);
+        expect(fn () => $connection->transaction(function (Connection $conn): void {
+            $conn->unprepared('SET LOCAL ROLE vaulter_runtime');
+            $conn->table('v_rls_probe')->insert(['id' => 5, 'tenant_id' => null, 'label' => 'unset']);
+        }))->toThrow(QueryException::class);
+
+        $resolver->tenant = 101;
+        $database->transaction(function (Connection $conn) use ($database, $visible): void {
+            expect(Tenancy::without(fn () => $database->read($visible)))->toBe([1, 2, 4])
+                ->and($visible($conn))->toBe([1]);
+        }, isolation: 'SERIALIZABLE');
 
         // A valid primary LSN is always available. WAIT FOR LSN exists from PostgreSQL 19 (MIN_PG_VERSION_NUM);
         // 18 and earlier fall back to the primary.

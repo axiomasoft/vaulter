@@ -228,7 +228,8 @@ Vaulter\Database\VaulterDatabase api since 1.0 final class
   public function driver(): string
   public function lockAggregate(string $entity, int|string $id): void
   public function lockAggregateShared(string $entity, int|string $id): void
-  public function transaction(Closure $callback, int $attempts = 3): mixed
+  public function read(Closure $callback): mixed
+  public function transaction(Closure $callback, int $attempts = 3, ?string $isolation = null): mixed
 
 Vaulter\Database\WaitForLsn api since 1.0 final readonly class
   public const int DEFAULT_TIMEOUT_MS = 120

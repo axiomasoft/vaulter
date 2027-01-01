@@ -17,11 +17,15 @@ final class TenancyBypass
     /** @var WeakMap<object, int> */
     private WeakMap $depth;
 
+    /** @var WeakMap<object, string|null> */
+    private WeakMap $deliveryTenants;
+
     private object $main;
 
     public function __construct()
     {
         $this->depth = new WeakMap;
+        $this->deliveryTenants = new WeakMap;
         $this->main = new stdClass;
     }
 
@@ -62,6 +66,27 @@ final class TenancyBypass
         } finally {
             $this->depth[$key] = $before;
         }
+    }
+
+    /** @template T
+     * @param  Closure(): T $callback
+     * @return T
+     */
+    public function deliver(?string $tenantId, Closure $callback): mixed
+    {
+        $key = $this->key();
+        $previous = $this->deliveryTenants[$key] ?? null;
+        $this->deliveryTenants[$key] = $tenantId;
+        try {
+            return $this->suspend($callback);
+        } finally {
+            $this->deliveryTenants[$key] = $previous;
+        }
+    }
+
+    public function deliveryTenant(): ?string
+    {
+        return $this->deliveryTenants[$this->key()] ?? null;
     }
 
     private function key(): object

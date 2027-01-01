@@ -256,17 +256,13 @@ final readonly class BlobGarbageCollector
      */
     private function lockedTransaction(Blob $candidate, Closure $work, bool $serializable = false): bool
     {
-        return $this->database->transaction(function () use ($candidate, $work, $serializable): bool {
-            if ($serializable && $this->lock->isPostgres() && $this->database->connection()->transactionLevel() <= 1) {
-                $this->database->connection()->statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
-            }
-
+        return $this->database->transaction(function () use ($candidate, $work): bool {
             $this->lock->acquire(scope: $this->scopeFor($candidate), sha256: $candidate->sha256);
 
             $fresh = $this->blobs->lockForUpdate($candidate);
 
             return $work($fresh);
-        });
+        }, isolation: $serializable ? 'SERIALIZABLE' : null);
     }
 
     /**

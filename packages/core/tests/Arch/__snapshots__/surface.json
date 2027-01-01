@@ -5283,6 +5283,36 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "method:read": {
+                    "kind": "method",
+                    "name": "read",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "callback",
+                            "type": "Closure",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "mixed",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param Closure(Connection):",
+                        "@return TReturn",
+                        "@template TReturn"
+                    ]
+                },
                 "method:retryingoutermost": {
                     "kind": "method",
                     "name": "retryingOutermost",
@@ -5312,6 +5342,15 @@
                             "name": "attempts",
                             "type": "int",
                             "default": "3",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "isolation",
+                            "type": "null|string",
+                            "default": "null",
                             "variadic": false,
                             "by_ref": false,
                             "promoted": false,
@@ -18837,6 +18876,12 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": []
+                },
+                "method:deliver": {
+                    "kind": "method",
+                    "name": "deliver",
+                    "visibility": "public",
+                    "internal": true
                 },
                 "method:handle": {
                     "kind": "method",

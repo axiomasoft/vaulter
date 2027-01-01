@@ -48,7 +48,12 @@ final readonly class RlsPolicyBuilder
             "(SELECT NULLIF(current_setting('vaulter.tenant_id', true), '')::%s)",
             $castType,
         );
-        $predicate = sprintf('%s = %s', $quotedColumn, $initPlan);
+        $predicate = sprintf(
+            "(SELECT current_setting('vaulter.bypass', true)) = 'on' OR ((SELECT current_setting('vaulter.central', true)) = 'on' AND %s IS NULL) OR %s = %s",
+            $quotedColumn,
+            $quotedColumn,
+            $initPlan,
+        );
 
         return [
             sprintf('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', $quotedTable),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vaulter\Events\Outbox;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use LogicException;
@@ -12,6 +13,7 @@ use Packman\Attributes\Internal;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Events\Outbox\Exceptions\LeaseLostException;
+use Vaulter\Tenancy\Tenancy;
 
 /**
  * The tables of the outbox as the relay reads and writes them: v_outbox, the consumer rows and the
@@ -40,7 +42,25 @@ final readonly class OutboxStore
         private DatabaseOptions $tables,
     ) {}
 
+    /**
+     * Event scans and the cursor updates they authorize must see the same tenants.
+     *
+     * @template T
+     *
+     * @param  Closure(): T $work
+     * @return T
+     */
+    private function maintenance(Closure $work): mixed
+    {
+        return Tenancy::without(fn () => $this->database->transaction($work));
+    }
+
     public function maxSeq(): int
+    {
+        return Tenancy::without(fn (): int => $this->database->read(fn (): int => $this->eventMaxSeq()));
+    }
+
+    private function eventMaxSeq(): int
     {
         return self::int($this->events()->max('outbox_seq'));
     }
@@ -48,7 +68,9 @@ final readonly class OutboxStore
     /** The highest seq staged after sequence allocation and before the settle-window cutoff. */
     public function settledSeq(CarbonImmutable $before): int
     {
-        return self::int($this->events()->where('staged_at', '<', $before->utc()->format('Y-m-d H:i:s.u'))->max('outbox_seq'));
+        return Tenancy::without(fn (): int => $this->database->read(
+            fn (): int => self::int($this->events()->where('staged_at', '<', $before->utc()->format('Y-m-d H:i:s.u'))->max('outbox_seq')),
+        ));
     }
 
     /**
@@ -60,8 +82,8 @@ final readonly class OutboxStore
      */
     public function register(array $registry, CarbonImmutable $now): void
     {
-        $this->database->transaction(function () use ($registry, $now): void {
-            $max = $this->maxSeq();
+        $this->maintenance(function () use ($registry, $now): void {
+            $max = $this->eventMaxSeq();
             foreach ($registry as $id => $class) {
                 $inserted = $this->database->insertOnce($this->table(self::CONSUMERS), [
                     'consumer_id' => $id,
@@ -186,7 +208,7 @@ final readonly class OutboxStore
             }
             $to = min($through, $from + self::RECONCILE_SPAN);
 
-            $inserted += $this->database->transaction(function () use ($id, $generation, $types, $from, $to, $now): int {
+            $inserted += $this->maintenance(function () use ($id, $generation, $types, $from, $to, $now): int {
                 $rows = 0;
                 if ($types !== []) {
                     $rows = $this->insertMissing($id, $types, $from, $to, $now, onlyMissing: true);
@@ -211,7 +233,7 @@ final readonly class OutboxStore
      */
     public function claim(string $consumer, string $owner, CarbonImmutable $now, int $seconds, int $limit): array
     {
-        return $this->database->transaction(function () use ($consumer, $owner, $now, $seconds, $limit): array {
+        return $this->maintenance(function () use ($consumer, $owner, $now, $seconds, $limit): array {
             $query = $this->deliveries()
                 ->select(['event_id', 'lease_generation', 'attempts', 'continuation'])
                 ->where('consumer_id', $consumer)
@@ -290,7 +312,7 @@ final readonly class OutboxStore
         $ids = $this->consumers()->where('state', ConsumerState::Paused->value)->where('paused_at', '<=', $pausedBefore)->pluck('consumer_id')->all();
         foreach ($ids as $id) {
             $id = self::string($id);
-            $events = $this->database->transaction(function () use ($id, $pausedBefore, $now): ?int {
+            $events = $this->maintenance(function () use ($id, $pausedBefore, $now): ?int {
                 $consumer = $this->consumers()->where('consumer_id', $id)->where('state', ConsumerState::Paused->value)->where('paused_at', '<=', $pausedBefore)->lockForUpdate()->first();
                 if ($consumer === null) {
                     return null;
@@ -302,7 +324,7 @@ final readonly class OutboxStore
                 $openMin = (clone $open)->min('outbox_seq');
                 $open->update(['state' => DeliveryState::Dead->value, 'last_error' => 'consumer detached', 'done_at' => $now, 'lease_owner' => null, 'lease_expires_at' => null, 'updated_at' => $now]);
 
-                $max = $this->maxSeq();
+                $max = $this->eventMaxSeq();
                 $values = ['state' => ConsumerState::Detached->value, 'reconciled_through_seq' => max($max, $consumer['reconciled_through_seq']), 'lease_owner' => null, 'lease_expires_at' => null, 'updated_at' => $now];
                 $missed = 0;
                 if ($consumer['delivery_class'] === DeliveryClass::Durable->value) {
@@ -365,16 +387,18 @@ final readonly class OutboxStore
         };
         $deleted = 0;
         do {
-            $seqs = $prunable()->orderBy('outbox_seq')->limit(self::PRUNE_CHUNK)->pluck('outbox_seq')->all();
-            if ($seqs !== []) {
-                $deleted += $prunable()->whereIn('outbox_seq', $seqs)->delete();
-            }
-        } while (count($seqs) === self::PRUNE_CHUNK);
+            [$count, $removed] = $this->maintenance(function () use ($prunable): array {
+                $seqs = $prunable()->orderBy('outbox_seq')->limit(self::PRUNE_CHUNK)->pluck('outbox_seq')->all();
 
-        $done = $this->deliveries()
+                return [count($seqs), $seqs === [] ? 0 : $prunable()->whereIn('outbox_seq', $seqs)->delete()];
+            });
+            $deleted += $removed;
+        } while ($count === self::PRUNE_CHUNK);
+
+        $done = $this->maintenance(fn (): int => $this->deliveries()
             ->where('state', DeliveryState::Done->value)
             ->whereNotExists(fn (Builder $event): Builder => $event->from($events)->whereColumn($events.'.event_id', $deliveries.'.event_id'))
-            ->delete();
+            ->delete());
         $dead = $this->deliveries()->where('state', DeliveryState::Dead->value)->where('done_at', '<', $deadBefore)->delete();
 
         return ['events' => $deleted, 'done' => $done, 'dead' => $dead];
@@ -399,7 +423,7 @@ final readonly class OutboxStore
      */
     public function replay(string $id, array $types, int $from, int $to, CarbonImmutable $now): array
     {
-        return $this->database->transaction(function () use ($id, $types, $from, $to, $now): array {
+        return $this->maintenance(function () use ($id, $types, $from, $to, $now): array {
             $this->lockReplay($id, $from, $to);
             $live = $this->events()->where('outbox_seq', '>=', $from)->where('outbox_seq', '<=', $to);
             $first = (clone $live)->min('outbox_seq');
@@ -454,7 +478,7 @@ final readonly class OutboxStore
     public function acknowledge(string $id, int $from, int $to, CarbonImmutable $now): int
     {
         // The row is locked: a concurrent detach (read-modify-write of the same `gaps` JSON) must not be overwritten.
-        return $this->database->transaction(function () use ($id, $from, $to, $now): int {
+        return $this->maintenance(function () use ($id, $from, $to, $now): int {
             $row = $this->consumers()->where('consumer_id', $id)->lockForUpdate()->first();
             if ($row === null) {
                 return 0;
@@ -482,6 +506,12 @@ final readonly class OutboxStore
      * @return array<string, CarbonImmutable> consumer id => created_at of the oldest pending or leased row
      */
     public function oldestOpen(CarbonImmutable $now): array
+    {
+        return Tenancy::without(fn (): array => $this->database->read(fn (): array => $this->oldestOpenByConsumer($now)));
+    }
+
+    /** @return array<string, CarbonImmutable> */
+    private function oldestOpenByConsumer(CarbonImmutable $now): array
     {
         $oldest = [];
         $events = $this->table(self::EVENTS);

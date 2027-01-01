@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Packman\Context\Contracts\ContextResolverInterface;
+use Packman\Context\Data\ScopeRef;
 use Packman\Doctor\Data\DoctorContext;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Contracts\Observability\MetricsRecorder;
+use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Doctor\Checks\OutboxConsumerGapCheck;
 use Vaulter\Events\Outbox\ConsumeResult;
+use Vaulter\Events\Outbox\DeliveryControl;
 use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Events\Outbox\OutboxConsumer;
+use Vaulter\Events\Outbox\OutboxEnvelope;
 use Vaulter\Events\Outbox\OutboxRelay;
 use Vaulter\Events\Outbox\OutboxStore;
 use Vaulter\Integration\Tests\Concerns\EnablesWebhooksModule;
@@ -22,6 +27,9 @@ use Vaulter\Integration\Tests\TestCase;
 use Vaulter\Kernel;
 use Vaulter\Modules\CompiledModules;
 use Vaulter\Modules\SlotContribution;
+use Vaulter\Tenancy\PackmanTenantResolver;
+use Vaulter\Tenancy\RestoreTenantContext;
+use Vaulter\Tenancy\TenancyBypass;
 use Vaulter\Testing\FakeMetricsRecorder;
 use Vaulter\Webhooks\Testing\WebhookTestHelpers;
 
@@ -92,6 +100,104 @@ function setReconciled(string $id, int $seq): void
     app(VaulterDatabase::class)->connection()->table(app(DatabaseOptions::class)->table(OutboxStore::CONSUMERS))
         ->where('consumer_id', $id)->update(['reconciled_through_seq' => $seq, 'activation_seq' => $seq]);
 }
+
+function observingRelayConsumer(): ScriptedConsumer
+{
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $consumer = new class extends ScriptedConsumer
+    {
+        public array $seen = [];
+
+        public function consume(OutboxEnvelope $envelope, DeliveryControl $control): ConsumeResult
+        {
+            $this->seen[$envelope->tenantId ?? 'central'] = [RestoreTenantContext::current(), app(TenantResolver::class)->current(), app(TenancyBypass::class)->active()];
+
+            return parent::consume($envelope, $control);
+        }
+    };
+    app()->instance(ScriptedConsumer::class, $consumer);
+
+    return $consumer;
+}
+
+it('isolates central delivery and restores the enclosing tenant even on failure', function (): void {
+    $consumer = observingRelayConsumer();
+    $event = WebhookTestHelpers::outbox(['tenant_id' => null], ScriptedConsumer::ID);
+    ScriptedConsumer::$answers = ['throw'];
+
+    app(RestoreTenantContext::class)->run('202', function () use ($consumer, $event): void {
+        $ambient = app(TenantResolver::class);
+        relayPass();
+
+        expect($consumer->seen)->toBe(['central' => [null, null, false]])
+            ->and(rowOf($event)['state'])->toBe('pending')
+            ->and(RestoreTenantContext::current())->toBe('202')
+            ->and(app(TenantResolver::class))->toBe($ambient)
+            ->and($ambient->current())->toBe('202');
+    });
+});
+
+it('delivers tenant claims from a central Packman frame without replacing the host', function (): void {
+    $consumer = observingRelayConsumer();
+    $event = WebhookTestHelpers::outbox(['tenant_id' => '101'], ScriptedConsumer::ID);
+    $host = Mockery::mock(ContextResolverInterface::class);
+    $host->shouldReceive('current')->andReturn(new ScopeRef('system'));
+    $resolver = new PackmanTenantResolver($host);
+    app()->instance(TenantResolver::class, $resolver);
+
+    relayPass();
+
+    expect(rowOf($event)['state'])->toBe('done')
+        ->and($consumer->seen)->toBe([101 => ['101', null, false]])
+        ->and(app(TenantResolver::class))->toBe($resolver)
+        ->and(app(TenancyBypass::class)->deliveryTenant())->toBeNull()
+        ->and(RestoreTenantContext::current())->toBeNull();
+});
+
+it('refuses claims that conflict with an active host tenant', function (?string $tenant): void {
+    $consumer = observingRelayConsumer();
+    $event = WebhookTestHelpers::outbox(['tenant_id' => $tenant], ScriptedConsumer::ID);
+    $host = Mockery::mock(ContextResolverInterface::class);
+    $host->shouldReceive('current')->andReturn(new ScopeRef('202'));
+    app()->instance(TenantResolver::class, new PackmanTenantResolver($host));
+
+    relayPass();
+
+    expect(rowOf($event)['state'])->toBe('pending')
+        ->and($consumer->seen)->toBe([])
+        ->and(app(TenantResolver::class)->current())->toBe('202');
+})->with([null, '101']);
+
+it('loads a batch under bypass and restores each tenant without bypass during delivery', function (): void {
+    $consumer = observingRelayConsumer();
+    foreach (['101', '202'] as $tenant) {
+        WebhookTestHelpers::outbox(['tenant_id' => $tenant], ScriptedConsumer::ID);
+    }
+    $loads = [];
+    $connection = app(VaulterDatabase::class)->connection();
+    $level = $connection->transactionLevel();
+    OutboxEvent::retrieved(function () use (&$loads, $connection): void {
+        $loads[] = [app(TenancyBypass::class)->active(), $connection->transactionLevel()];
+    });
+
+    relayPass();
+
+    expect($loads)->toBe([[true, $level + 1], [true, $level + 1]])
+        ->and($consumer->seen)->toMatchArray([101 => ['101', '101', false], 202 => ['202', '202', false]])
+        ->and(RestoreTenantContext::current())->toBeNull()
+        ->and(app(TenancyBypass::class)->active())->toBeFalse();
+});
+
+it('retries an invisible outbox event instead of assuming it was deleted', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $event = eventFor(ScriptedConsumer::ID);
+    app(VaulterDatabase::class)->connection()->table($event->getTable())->where('event_id', $event->event_id)->delete();
+
+    relayPass();
+
+    expect(rowOf($event))->toMatchArray(['state' => 'pending', 'attempts' => 1])
+        ->and(ScriptedConsumer::$consumed)->toBe([]);
+});
 
 it('registers a new consumer active at the current seq', function (): void {
     relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);

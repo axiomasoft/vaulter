@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
+use InvalidArgumentException;
 use LogicException;
 use Packman\Attributes\Api;
 use Packman\Attributes\Internal;
@@ -46,20 +47,41 @@ final class VaulterDatabase
     }
 
     /**
+     * Resolve reads inside the transaction, including any lazy queries.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(Connection): TReturn $callback
+     * @return TReturn
+     */
+    public function read(Closure $callback): mixed
+    {
+        return $this->connection()->transaction(
+            fn (Connection $connection): mixed => $this->withTenantContext($connection, $callback),
+        );
+    }
+
+    /**
+     * Isolation applies only to the outermost PostgreSQL transaction.
+     *
      * @template TReturn
      *
      * @param  Closure(Connection): TReturn $callback
      * @param  int<1, max>                  $attempts
      * @return TReturn
      */
-    public function transaction(Closure $callback, int $attempts = 3): mixed
+    public function transaction(Closure $callback, int $attempts = 3, ?string $isolation = null): mixed
     {
+        if ($isolation !== null && !in_array($isolation, ['READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE'], true)) {
+            throw new InvalidArgumentException('Unsupported transaction isolation level.');
+        }
+
         $attempt = null;
         $connection = $this->connection();
 
         $budget = $attempts;
         $started = 0;
-        $run = function (Connection $connection) use ($callback, &$attempt, &$started): mixed {
+        $run = function (Connection $connection) use ($callback, $isolation, &$attempt, &$started): mixed {
             $started++;
             // Laravel repeats the callback when the commit itself fails on a concurrency
             // error, rolling back without telling its after-commit queue: the callbacks
@@ -69,12 +91,12 @@ final class VaulterDatabase
             }
             if ($connection->transactionLevel() === 1) {
                 $attempt = $this->attempt = new TransactionAttempt;
-                if ($connection->getDriverName() === 'pgsql') {
-                    $this->applyPostgresTenantContext($connection);
+                if ($isolation !== null && $connection->getDriverName() === 'pgsql') {
+                    $connection->statement('SET TRANSACTION ISOLATION LEVEL '.$isolation);
                 }
             }
 
-            $result = $this->scope()->run(static fn (): mixed => $callback($connection));
+            $result = $this->withTenantContext($connection, fn (): mixed => $this->scope()->run(static fn (): mixed => $callback($connection)));
             if ($connection->transactionLevel() === 1 && $connection->getDriverName() === 'pgsql') {
                 $connection->statement('SET CONSTRAINTS ALL IMMEDIATE');
             }
@@ -322,21 +344,43 @@ final class VaulterDatabase
         }
     }
 
-    private function applyPostgresTenantContext(Connection $connection): void
+    /**
+     * @template TReturn
+     *
+     * @param  Closure(Connection): TReturn $callback
+     * @return TReturn
+     */
+    private function withTenantContext(Connection $connection, Closure $callback): mixed
     {
+        if ($connection->getDriverName() !== 'pgsql') {
+            return $callback($connection);
+        }
+
         $tenancy = $this->container->make(TenancyOptions::class);
         if (!$tenancy->rls) {
-            return;
+            return $callback($connection);
         }
 
-        $bypass = $this->container->make(TenancyBypass::class);
-        if ($bypass->active()) {
-            $tenantValue = '';
-        } else {
-            $tenantId = $this->container->make(TenantResolver::class)->current();
-            $tenantValue = $tenantId === null ? '' : Identity::stringify($tenantId);
+        $scope = $this->container->make(TenancyBypass::class);
+        $bypass = $scope->active();
+        $tenantId = null;
+        if (!$bypass && ($tenancy->enabled || $tenancy->resolver !== null || $this->container->resolved(TenantResolver::class))) {
+            // A central host cannot switch frames. Restrict its relay reads and writes to the claimed event.
+            $tenantId = $this->container->make(TenantResolver::class)->current() ?? $scope->deliveryTenant();
         }
 
-        $connection->select("SELECT set_config('vaulter.tenant_id', ?, true)", [$tenantValue]);
+        // SET LOCAL survives successful savepoint release. Restore the enclosing scope on
+        // success, and let PostgreSQL roll the settings back with the savepoint on failure.
+        $previous = $connection->transactionLevel() > 1
+            ? (array) $connection->selectOne("SELECT current_setting('vaulter.tenant_id', true) AS tenant, current_setting('vaulter.bypass', true) AS bypass, current_setting('vaulter.central', true) AS central")
+            : null;
+        $sql = "SELECT set_config('vaulter.tenant_id', ?, true), set_config('vaulter.bypass', ?, true), set_config('vaulter.central', ?, true)";
+        $connection->select($sql, [$tenantId === null ? '' : Identity::stringify($tenantId), $bypass ? 'on' : 'off', !$bypass && $tenantId === null ? 'on' : 'off']);
+        $result = $callback($connection);
+        if ($previous !== null) {
+            $connection->select($sql, [$previous['tenant'] ?? '', $previous['bypass'] ?? 'off', $previous['central'] ?? 'off']);
+        }
+
+        return $result;
     }
 }

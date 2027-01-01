@@ -22,6 +22,8 @@ use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Kernel;
 use Vaulter\Modules\SlotContribution;
 use Vaulter\Observability\OtlpOpenTelemetryTraceRecorder;
+use Vaulter\Tenancy\RestoreTenantContext;
+use Vaulter\Tenancy\TenancyBypass;
 
 /**
  * The relay of the outbox, run by `vaulter:relay`. One pass:
@@ -178,38 +180,31 @@ final readonly class OutboxRelay
 
         /** @var class-string<OutboxEvent> $model */
         $model = $this->vaulterConfig->outboxModel();
-        $events = $model::whereIn('event_id', array_column($claims, 'event_id'))->get()->keyBy('event_id');
+        $bypass = $this->container->make(TenancyBypass::class);
+        $events = $bypass->run(fn () => $this->database->read(
+            static fn () => $model::whereIn('event_id', array_column($claims, 'event_id'))->get()->keyBy('event_id'),
+        ));
 
         $otlpTracer = $this->resolveOtlpTracer();
+        $context = $this->container->make(RestoreTenantContext::class);
         $finished = 0;
-
-        if ($otlpTracer === null) {
-            foreach ($claims as $claim) {
-                $finished += $this->consumeClaim(
-                    $id,
-                    $claim,
-                    $events->get($claim['event_id']),
-                    static fn (OutboxEvent $event, DeliveryControl $control): ConsumeResult => $consumer->consume($event->toEnvelope(), $control),
-                );
-            }
-
-            return $finished;
-        }
-
         foreach ($claims as $claim) {
             $finished += $this->consumeClaim(
                 $id,
                 $claim,
                 $events->get($claim['event_id']),
-                static function (OutboxEvent $event, DeliveryControl $control) use ($consumer, $id, $otlpTracer): ConsumeResult {
-                    $traceparent = $event->traceparent();
-                    if ($traceparent === null) {
-                        return $consumer->consume($event->toEnvelope(), $control);
+                static function (OutboxEvent $event, DeliveryControl $control) use ($consumer, $id, $otlpTracer, $context): ConsumeResult {
+                    $envelope = $event->toEnvelope();
+                    $consume = static fn (): ConsumeResult => $consumer->consume($envelope, $control);
+                    $deliver = static fn (): ConsumeResult => $context->deliver($envelope->tenantId, $consume);
+                    $traceparent = $otlpTracer === null ? null : $event->traceparent();
+                    if ($otlpTracer === null || $traceparent === null) {
+                        return $deliver();
                     }
 
                     return $otlpTracer->linkedSpan(
                         name: 'vaulter.outbox.deliver',
-                        operation: static fn (): ConsumeResult => $consumer->consume($event->toEnvelope(), $control),
+                        operation: $deliver,
                         attributes: [
                             'vaulter.outbox.consumer' => $id,
                             'vaulter.outbox.event_type' => $event->type,
@@ -247,8 +242,8 @@ final readonly class OutboxRelay
     private function consumeClaim(string $id, array $claim, mixed $event, callable $consume): int
     {
         if (!$event instanceof OutboxEvent) {
-            // Retention never deletes an event with an open row; a host that deleted it by hand loses it here.
-            return (int) $this->finish($id, $claim, ConsumeResult::dead('the outbox event is gone'));
+            // An older installed policy may ignore bypass. A miss cannot prove deletion, so use the retry budget.
+            return (int) $this->finish($id, $claim, ConsumeResult::retry('the outbox event is not visible'));
         }
 
         $control = new DeliveryControl($this->database, $this->tables, $claim['event_id'], $id, $claim['generation'], $claim['continuation']);

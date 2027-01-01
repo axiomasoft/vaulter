@@ -3181,6 +3181,26 @@
                     "return": "void",
                     "doc": []
                 },
+                "read": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "callback",
+                            "type": "Closure",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "mixed",
+                    "doc": []
+                },
                 "transaction": {
                     "visibility": "public",
                     "static": false,
@@ -3204,6 +3224,15 @@
                             "variadic": false,
                             "optional": true,
                             "default": "3",
+                            "flags": 0
+                        },
+                        {
+                            "name": "isolation",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
                             "flags": 0
                         }
                     ],
