@@ -38,17 +38,32 @@ and documents; webhooks is installed separately because it opens outbound networ
 
 **2. Schema lives with its owner, in create migrations.** Each package ships `database/migrations/` with one create
 migration per table (or table and its side tables) and runs them from `vendor/`. They are **not published**: there is
-no publish tag and no copy to drift. File names carry a block of numbers per package, so that sorting by name equals
-the dependency graph and no migration coordinator is needed:
+no publish tag and no copy to drift. Each package has a block of migration numbers so that sorting by filename
+puts dependencies first.
 
-| Block | Package |
+Use `0001_01_01_NNNNNN_description.php` in `packages/*/database/migrations/`. Choose the next unused six-digit
+number in the owner's range. Reserve a new range before adding a package or exhausting a block.
+Never rename a released migration. Laravel records its full name and would run the renamed file again.
+
+| Reserved numbers for new migrations | Package |
 |---|---|
-| `0001_01_01_0000NN` | core |
-| `0001_01_01_0001NN` | media |
-| `0001_01_01_0002NN` | drive |
-| `0001_01_01_0003NN` | documents |
-| `0001_01_01_0004NN` | webhooks |
-| `0001_01_01_0005NN` | collaboration ([ADR-0031](/adr/0031-collaboration-package-and-durability)) |
+| `000001`–`000099` | core |
+| `000100`–`000199` | media |
+| `000200`–`000299` | drive |
+| `000300`–`000399` | documents |
+| `000400`–`000499` | webhooks |
+| `000500`–`000599` | collaboration ([ADR-0031](/adr/0031-collaboration-package-and-durability)) |
+| `000600`–`000699` | sheets |
+| `000700`–`000749` | vaulter-ai/core |
+| `000750`–`000799` | vaulter-ai/documents |
+| `000800`–`000849` | vaulter-editor-pro/review |
+| `000850`–`000899` | vaulter-editor-pro/exchange |
+| `000900`–`000999` | sync |
+
+The AI and Editor Pro splits apply going forward. Skip numbers already used by either package in the
+original shared block. Keep existing filenames even where their numbers overlap.
+`tests/Repo/Arch/MigrationPrefixesTest.php` checks uniqueness and range ownership across this monorepo's
+package migrations. Sibling repositories and host test fixtures are outside its scope.
 
 The definitions are schema classes of the owner (`MediaSchema`, `DriveSchema`, `DocumentsSchema`, `WebhooksSchema`);
 core keeps only generic helpers (`Vaulter\Schema\*`: id strategies, host key columns, `SchemaHelpers`, the kernel's own
@@ -117,6 +132,6 @@ repeat `--force`). Exit codes: `0` planned or done, `1` refused or failed with n
   reason in the identity ledger (`tests/Repo/Arch/Fixtures/identities/changes.json`), which CI checks against the
   scanned code.
 - The drive and webhooks packages are independently releasable (`release/packages.json`, one split repository
-  each). Collaboration, when extracted, takes the next free block (`0005NN`) and the same rules.
+  each). Collaboration retains its reserved block (`0005NN`) in its own repository.
 - Core is small enough to be audited as a kernel: it contains the module system, operations, the outbox with its
   relay, idempotency, errors, identity, tenancy, the HTTP/config/doctor frameworks, telemetry and the testing kit.
