@@ -14475,6 +14475,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/filament/src/Support/MediaFieldAccess.php",
+            "fqcn": "Vaulter\\Filament\\Support\\MediaFieldAccess",
+            "kind": "final-class",
+            "note": null,
+            "owner": "filament",
+            "package": "filament",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Filament\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Filament\\Support\\MediaFieldAccess"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/filament/src/Support/MediaFieldState.php",
             "fqcn": "Vaulter\\Filament\\Support\\MediaFieldState",
             "kind": "final-class",
@@ -14485,6 +14499,20 @@
             "rule": "other-packages:prefix:Vaulter\\Filament\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Filament\\Support\\MediaFieldState"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/filament/src/Support/MediaFields.php",
+            "fqcn": "Vaulter\\Filament\\Support\\MediaFields",
+            "kind": "final-class",
+            "note": null,
+            "owner": "filament",
+            "package": "filament",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Filament\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Filament\\Support\\MediaFields"
         },
         {
             "action": "keep",

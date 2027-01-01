@@ -1095,6 +1095,33 @@
                     "value_required": false
                 },
                 {
+                    "accepts_value": false,
+                    "array": false,
+                    "default": false,
+                    "description": "Keep polling when idle",
+                    "name": "daemon",
+                    "shortcut": null,
+                    "value_required": false
+                },
+                {
+                    "accepts_value": true,
+                    "array": false,
+                    "default": "250",
+                    "description": "Milliseconds between idle daemon polls",
+                    "name": "sleep-ms",
+                    "shortcut": null,
+                    "value_required": false
+                },
+                {
+                    "accepts_value": false,
+                    "array": false,
+                    "default": false,
+                    "description": "Let another relay handle registration, holds and gauges",
+                    "name": "skip-maintenance",
+                    "shortcut": null,
+                    "value_required": false
+                },
+                {
                     "accepts_value": true,
                     "array": false,
                     "default": "50",

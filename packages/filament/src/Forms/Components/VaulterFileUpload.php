@@ -21,9 +21,8 @@ use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Api;
 use ReflectionClass;
 use Throwable;
-use Vaulter\Configuration\TenancyOptions;
-use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Exceptions\VaulterException;
+use Vaulter\Filament\Support\MediaFields;
 use Vaulter\Filament\Support\MediaFieldState;
 use Vaulter\Media\Attachments\MediaCollectionDefinition;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
@@ -191,7 +190,7 @@ class VaulterFileUpload extends Field
 
     private function referenceScope(bool $creating = false): string
     {
-        $tenant = app(TenancyOptions::class)->enabled ? app(TenantResolver::class)->current() : null;
+        $tenant = MediaFields::currentTenant();
 
         $record = $this->getRecord();
 

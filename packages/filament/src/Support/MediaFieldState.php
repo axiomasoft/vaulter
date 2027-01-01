@@ -12,8 +12,6 @@ use Packman\Attributes\Internal;
 use Vaulter\Filament\Forms\Components\VaulterFileUpload;
 use Vaulter\Filament\Forms\Components\VaulterMediaPicker;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
-use Vaulter\Media\Contracts\Cas\BlobStore;
-use Vaulter\Media\Contracts\Cas\ContentStore;
 use Vaulter\Media\Data\Snapshots\BlobSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaAssetSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot;
@@ -411,7 +409,7 @@ final class MediaFieldState
             $entries = [array_last($entries)];
         }
         if ($maxFiles !== null && count($entries) > $maxFiles) {
-            throw ValidationException::withMessages([$statePath => "You may select at most {$maxFiles} files."]);
+            throw ValidationException::withMessages([$statePath ?? 'media' => "You may select at most {$maxFiles} files."]);
         }
 
         return $entries;
@@ -425,7 +423,7 @@ final class MediaFieldState
     private static function checkReferences(array $entries, ?string $statePath, ?string $referenceScope, array $allowedBlobIds, array $acceptedMimeTypes, ?int $maxFileSizeBytes): void
     {
         if ($statePath === null || $referenceScope === null) {
-            throw ValidationException::withMessages([$statePath => 'Invalid media reference.']);
+            throw ValidationException::withMessages([$statePath ?? 'media' => 'Invalid media reference.']);
         }
 
         $ids = [];
@@ -480,12 +478,12 @@ final class MediaFieldState
         }
 
         // Standalone uploads have no attachment metadata. Inspect only authorized bytes.
-        $stream = app(BlobStore::class)->read($id);
+        $stream = MediaFields::readBlob($id);
         if ($stream === null) {
             throw ValidationException::withMessages([$statePath => 'Media unavailable.']);
         }
         try {
-            $staged = app(ContentStore::class)->stage($stream);
+            $staged = MediaFields::stageStream($stream);
             try {
                 $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($staged->path());
                 self::assertConstraints($staged->sizeBytes(), is_string($mime) ? $mime : 'application/octet-stream', $statePath, $acceptedMimeTypes, $maxFileSizeBytes);
