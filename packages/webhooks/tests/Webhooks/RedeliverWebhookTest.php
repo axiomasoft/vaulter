@@ -32,7 +32,9 @@ function deadDelivery(array $endpoint = [], array $delivery = []): WebhookDelive
 
 it('re-arms a dead delivery in place and dispatches it after commit', function (): void {
     Bus::fake();
-    $delivery = deadDelivery();
+    config()->set('vaulter-webhooks.connection', 'webhook-redis');
+    config()->set('vaulter-webhooks.queue', 'outbound');
+    $delivery = deadDelivery(delivery: ['dispatch_count' => 4, 'claim_token' => str_repeat('a', 32)]);
     $id = $delivery->getKey();
 
     $result = app(RedeliverWebhookAction::class)->execute($delivery);
@@ -40,11 +42,15 @@ it('re-arms a dead delivery in place and dispatches it after commit', function (
     expect($result->getKey())->toBe($id)
         ->and($result->status)->toBe('pending')
         ->and($result->attempts)->toBe(0)
+        ->and($result->dispatch_count)->toBe(0)
         ->and($result->last_error)->toBeNull()
         ->and($result->next_retry_at)->not->toBeNull()
-        ->and($result->claim_token)->toBeNull()
+        ->and($result->claim_token)->toBeString()->not->toBe(str_repeat('a', 32))
+        ->and($result->claim_until)->toBeNull()
         ->and(WebhookDelivery::query()->count())->toBe(1);
-    Bus::assertDispatched(DeliverWebhook::class, 1);
+    $job = Bus::dispatched(DeliverWebhook::class)->sole();
+    expect($job->connection)->toBe('webhook-redis')
+        ->and($job->queue)->toBe('outbound');
 });
 
 it('sends the same webhook-id again and delivers', function (): void {

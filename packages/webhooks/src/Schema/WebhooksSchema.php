@@ -126,6 +126,7 @@ final class WebhooksSchema implements ModuleSchema
         $table->text('last_error')->nullable();
         $table->timestamps();
         $table->string('event_id', 64)->nullable();
+        $table->unsignedInteger('dispatch_count')->default(0);
 
         $name = $table->getTable();
 
@@ -144,6 +145,30 @@ final class WebhooksSchema implements ModuleSchema
             ->references('id')
             ->on($this->helpers->table('webhook_endpoints'))
             ->cascadeOnDelete();
+    }
+
+    public function addDeliveriesDispatchCount(): void
+    {
+        $schema = $this->helpers->schemaConnection();
+        $table = $this->helpers->table('webhook_deliveries');
+
+        if ($schema->hasTable($table) && !$schema->hasColumn($table, 'dispatch_count')) {
+            $schema->table($table, static function (Blueprint $blueprint): void {
+                $blueprint->unsignedInteger('dispatch_count')->default(0);
+            });
+        }
+    }
+
+    public function dropDeliveriesDispatchCount(): void
+    {
+        $schema = $this->helpers->schemaConnection();
+        $table = $this->helpers->table('webhook_deliveries');
+
+        if ($schema->hasColumn($table, 'dispatch_count')) {
+            $schema->table($table, static function (Blueprint $blueprint): void {
+                $blueprint->dropColumn('dispatch_count');
+            });
+        }
     }
 
     /**

@@ -12,7 +12,6 @@ use Vaulter\Contracts\Observability\TraceRecorder;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Observability\TracingAttributes;
 use Vaulter\Observability\TracingSpanNames;
-use Vaulter\Support\Identity;
 use Vaulter\Webhooks\Configuration\WebhooksOptions;
 use Vaulter\Webhooks\Jobs\DeliverWebhook;
 use Vaulter\Webhooks\Models\WebhookDelivery;
@@ -23,23 +22,24 @@ use Vaulter\Webhooks\Models\WebhookDelivery;
  * twice.
  *
  * A due batch is claimed under a row lock inside a transaction and its next_retry_at is
- * re-armed forward by a short claim window BEFORE dispatch — a visibility timeout: a
+ * re-armed before dispatch. The wait doubles while a reservation is unclaimed. A
  * concurrent or immediately-following sweep no longer sees the row as due, and where
  * the row lock degrades (SQLite) the committed re-arm still guarantees a single owner
- * per claim. If the queued job is lost, the window lapses and the row becomes due
- * again (self-healing) — DeliverWebhook overwrites next_retry_at with the real backoff
- * on the next failure, or clears it on success. A new intermediate status was avoided
- * on purpose: it would strand a delivery (neither due nor terminal) if the job were
- * lost mid-flight.
+ * per claim. If a job is lost, another copy can be queued when the window lapses.
+ * DeliverWebhook replaces the reservation with a worker lease and resets the
+ * dispatch count before HTTP. Only an actual attempt advances the retry schedule.
  *
  * The sweep also recovers a 'pending' delivery whose first job never ran (lost
  * after the fan-out committed it): once it has sat unclaimed for
- * webhooks.retry_claim_seconds past its due time, it is claimed like a retry.
+ * vaulter-webhooks.retry_claim_seconds past its due time, it is claimed like a retry.
  */
 #[Internal]
 final class WebhookRetryDispatcher
 {
     private const int MAX_CLAIM_ROWS = 1000;
+
+    // At most 32 claim windows (32 minutes with the default settings).
+    private const int MAX_DISPATCH_DOUBLINGS = 5;
 
     public function __construct(
         private readonly WebhooksOptions $webhooksConfig,
@@ -67,10 +67,7 @@ final class WebhookRetryDispatcher
                     );
 
                     foreach ($deliveries as $delivery) {
-                        Bus::dispatch(new DeliverWebhook(
-                            deliveryId: Identity::stringify($delivery->getKey()),
-                            reservationToken: $delivery->claim_token,
-                        ));
+                        Bus::dispatch(DeliverWebhook::forDelivery($delivery, $this->webhooksConfig));
                     }
 
                     return $deliveries->count();
@@ -92,7 +89,8 @@ final class WebhookRetryDispatcher
         $deliveryClass = $this->webhooksConfig->model('webhook_delivery');
 
         return $this->database->transaction(function () use ($deliveryClass): Collection {
-            $query = $deliveryClass::query()->dueForRetry(pendingGraceSeconds: $this->webhooksConfig->retryClaimSeconds());
+            $baseSeconds = $this->webhooksConfig->retryClaimSeconds();
+            $query = $deliveryClass::query()->dueForRetry(pendingGraceSeconds: $baseSeconds);
 
             /** @var Collection<int, WebhookDelivery> $deliveries */
             $deliveries = $query
@@ -102,12 +100,22 @@ final class WebhookRetryDispatcher
                 ->lockForUpdate()
                 ->get();
 
-            $claimUntil = now()->addSeconds($this->webhooksConfig->retryClaimSeconds());
+            $now = now();
+            foreach ($deliveries as $delivery) {
+                // Every queued copy can exchange the same reservation for a lease.
+                // An expired worker's token must be replaced to fence its settlement.
+                $unclaimed = $delivery->claim_until === null;
+                $reservation = $unclaimed ? $delivery->claim_token : null;
+                $count = $unclaimed ? $delivery->dispatch_count : 0;
+                $seconds = $baseSeconds * (2 ** min($count, self::MAX_DISPATCH_DOUBLINGS));
 
-            $deliveries->each(static function (WebhookDelivery $delivery) use ($claimUntil): void {
-                // The queued worker exchanges this one-use reservation for its HTTP lease.
-                $delivery->forceFill(['next_retry_at' => $claimUntil, 'claim_token' => bin2hex(random_bytes(16))])->save();
-            });
+                $delivery->forceFill([
+                    'next_retry_at' => $now->copy()->addSeconds($seconds),
+                    'claim_token' => $reservation ?? bin2hex(random_bytes(16)),
+                    'claim_until' => null,
+                    'dispatch_count' => $count + 1,
+                ])->save();
+            }
 
             return $deliveries;
         });

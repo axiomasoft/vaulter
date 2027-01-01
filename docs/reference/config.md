@@ -714,13 +714,15 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 
 | Key | Env | Default | Description |
 |---|---|---|---|
+| `vaulter-webhooks.queue` | `VAULTER_WEBHOOKS_QUEUE` | `null` | Null leaves delivery jobs on the application's default queue and connection. |
+| `vaulter-webhooks.connection` | `VAULTER_WEBHOOKS_CONNECTION` | `null` | — |
 | `vaulter-webhooks.timeout` | — | `15` | — |
 | `vaulter-webhooks.retry_schedule` | — | `[5, 300, 1800, 7200, 18000, 36000, 50400, 72000, 86400]` | Seconds to wait after the n-th failed attempt; attempts = entries + 1 (about three days in total). Jitter is the +/- fraction applied to each delay. |
 | `vaulter-webhooks.retry_jitter` | — | `0.1` | — |
 | `vaulter-webhooks.disable_after_days` | — | `5` | Days of uninterrupted failure before an endpoint is disabled; 0 never disables. |
 | `vaulter-webhooks.secret_rotation_overlap` | — | `86400` | Seconds the previous secret keeps signing after a rotation (max 604800). |
 | `vaulter-webhooks.retention_days` | — | `30` | — |
-| `vaulter-webhooks.retry_claim_seconds` | — | `60` | — |
+| `vaulter-webhooks.retry_claim_seconds` | — | `60` | Initial wait for a queued job. Unclaimed re-dispatches double it up to 32 times this value. |
 | `vaulter-webhooks.relay` | — | — | The webhooks.fanout outbox consumer materializes deliveries fanout_chunk endpoints at a time (1..1000), each chunk in its own transaction under the outbox delivery lease. |
 | `vaulter-webhooks.relay.fanout_chunk` | — | `100` | — |
 | `vaulter-webhooks.manage_ability` | `VAULTER_WEBHOOKS_MANAGE_ABILITY` | `'vaulter.webhooks.manage'` | This ability authorizes management; strict tenancy still limits it to the current tenant's endpoints. Endpoints without a tenant need an explicit administrative migration before a tenant can manage them. |

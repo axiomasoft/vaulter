@@ -492,6 +492,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/webhooks/database/migrations/0001_01_01_000405_add_dispatch_count_to_v_webhook_deliveries_table.php",
+            "note": null,
+            "owner": "webhooks",
+            "package": "webhooks",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/webhooks/routes/webhooks.php",
             "note": null,
             "owner": "webhooks",

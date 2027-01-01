@@ -30,6 +30,10 @@ it('fails boot for a malformed webhook configuration', function (string $key, mi
 
     (WebhooksOptions::fromArray(($repository)->get('vaulter-webhooks', [])))->validate();
 })->with([
+    ['vaulter-webhooks.queue', 42],
+    ['vaulter-webhooks.queue', ' '],
+    ['vaulter-webhooks.connection', false],
+    ['vaulter-webhooks.connection', ''],
     ['vaulter-webhooks.delivery.url_guard', stdClass::class],
     ['vaulter-webhooks.relay.fanout_chunk', 0],
     ['vaulter-webhooks.relay.fanout_chunk', 1001],
@@ -63,7 +67,9 @@ it('ships the 1.0 webhook delivery defaults', function (): void {
     $repository = webhooksRepository();
     $webhooks = WebhooksOptions::fromArray(($repository)->get('vaulter-webhooks', []));
 
-    expect($webhooks->timeout())->toBe(15)
+    expect($webhooks->queue())->toBeNull()
+        ->and($webhooks->connection())->toBeNull()
+        ->and($webhooks->timeout())->toBe(15)
         ->and($webhooks->retrySchedule())->toBe([5, 300, 1800, 7200, 18000, 36000, 50400, 72000, 86400])
         ->and($webhooks->retryJitter())->toBe(0.1)
         ->and($webhooks->disableAfterDays())->toBe(5)

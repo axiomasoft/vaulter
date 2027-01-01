@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Bus;
 use Packman\Attributes\Internal;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Support\Identity;
+use Vaulter\Webhooks\Configuration\WebhooksOptions;
 use Vaulter\Webhooks\Exceptions\WebhookDeliveryNotRedeliverableException;
 use Vaulter\Webhooks\Jobs\DeliverWebhook;
 use Vaulter\Webhooks\Models\WebhookDelivery;
@@ -26,7 +27,7 @@ use Vaulter\Webhooks\Models\WebhookEndpoint;
 #[Internal]
 final readonly class RedeliverWebhookAction
 {
-    public function __construct(private VaulterDatabase $database) {}
+    public function __construct(private VaulterDatabase $database, private WebhooksOptions $webhooksConfig) {}
 
     public function execute(WebhookDelivery $delivery): WebhookDelivery
     {
@@ -50,14 +51,16 @@ final readonly class RedeliverWebhookAction
             $current->forceFill([
                 'status' => 'pending',
                 'attempts' => 0,
+                'dispatch_count' => 0,
                 'next_retry_at' => now(),
                 'last_error' => null,
-                'claim_token' => null,
+                'claim_token' => bin2hex(random_bytes(16)),
                 'claim_until' => null,
             ])->save();
 
-            $this->database->afterCommit(static function () use ($id): void {
-                Bus::dispatch(new DeliverWebhook(deliveryId: $id));
+            $job = DeliverWebhook::forDelivery($current, $this->webhooksConfig);
+            $this->database->afterCommit(static function () use ($job): void {
+                Bus::dispatch($job);
             });
         });
 

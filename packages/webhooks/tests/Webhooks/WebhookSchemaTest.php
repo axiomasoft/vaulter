@@ -50,7 +50,7 @@ it('creates v_webhook_deliveries with every §2.11 column', function (): void {
     $table = app(DatabaseOptions::class)->table('webhook_deliveries');
 
     expect(Schema::hasColumns($table, [
-        'id', 'endpoint_id', 'event', 'payload', 'status', 'attempts',
+        'id', 'endpoint_id', 'event', 'payload', 'status', 'attempts', 'dispatch_count',
         'next_retry_at', 'claim_token', 'claim_until', 'last_error', 'created_at', 'updated_at',
         'event_id',
     ]))->toBeTrue();

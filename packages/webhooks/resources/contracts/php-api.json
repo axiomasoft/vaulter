@@ -66,6 +66,16 @@
                     "return": "int",
                     "doc": []
                 },
+                "connection": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?string",
+                    "doc": []
+                },
                 "disableAfterDays": {
                     "visibility": "public",
                     "static": false,
@@ -123,6 +133,16 @@
                     "by_reference": false,
                     "parameters": [],
                     "return": "int",
+                    "doc": []
+                },
+                "queue": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?string",
                     "doc": []
                 },
                 "relayFanoutChunk": {

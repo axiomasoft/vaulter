@@ -20252,6 +20252,32 @@
         {
             "engines": {
                 "mysql": {
+                    "default": "0",
+                    "nullable": false,
+                    "type": "int unsigned"
+                },
+                "pgsql": {
+                    "default": "0",
+                    "nullable": false,
+                    "type": "integer"
+                },
+                "sqlite": {
+                    "default": "'0'",
+                    "nullable": false,
+                    "type": "INTEGER"
+                }
+            },
+            "id": "column:v_webhook_deliveries.dispatch_count",
+            "owner": "webhooks",
+            "source": {
+                "file": "packages/webhooks/database/migrations/0001_01_01_000402_create_v_webhook_deliveries_table.php",
+                "symbol": "v_webhook_deliveries"
+            },
+            "table": "v_webhook_deliveries"
+        },
+        {
+            "engines": {
+                "mysql": {
                     "default": null,
                     "nullable": false,
                     "type": "bigint unsigned"
@@ -27012,6 +27038,21 @@
                 }
             },
             "id": "constraint:v_webhook_deliveries.v_webhook_deliveries_attempts_not_null",
+            "owner": "webhooks",
+            "source": {
+                "file": "packages/webhooks/database/migrations/0001_01_01_000402_create_v_webhook_deliveries_table.php",
+                "symbol": "v_webhook_deliveries"
+            },
+            "table": "v_webhook_deliveries"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL dispatch_count",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_webhook_deliveries.v_webhook_deliveries_dispatch_count_not_null",
             "owner": "webhooks",
             "source": {
                 "file": "packages/webhooks/database/migrations/0001_01_01_000402_create_v_webhook_deliveries_table.php",
@@ -36243,6 +36284,17 @@
             "owner": "webhooks",
             "source": {
                 "file": "packages/webhooks/database/migrations/0001_01_01_000404_add_endpoint_foreign_key_index_to_v_webhook_deliveries_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_webhook_deliveries"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000405_add_dispatch_count_to_v_webhook_deliveries_table.php",
+            "owner": "webhooks",
+            "source": {
+                "file": "packages/webhooks/database/migrations/0001_01_01_000405_add_dispatch_count_to_v_webhook_deliveries_table.php",
                 "symbol": "<file>"
             },
             "tables": [
@@ -51789,11 +51841,890 @@
                 "last_error",
                 "created_at",
                 "updated_at",
-                "event_id"
+                "event_id",
+                "dispatch_count"
             ],
             "id": "table:v_webhook_deliveries",
             "logical": "webhook_deliveries",
             "migration": "0001_01_01_000402_create_v_webhook_deliveries_table.php",
+            "original_diff": {
+                "mysql": {
+                    "columns": {
+                        "bigint.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        }
+                    }
+                },
+                "pgsql": {
+                    "columns": {
+                        "bigint.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        }
+                    }
+                },
+                "sqlite": {
+                    "columns": {
+                        "bigint.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "bigint.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "ulid.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.bigint.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.string.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.ulid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.custom.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.custom.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.v.off": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        },
+                        "uuid7.uuid.v.on": {
+                            "added": [
+                                "dispatch_count"
+                            ],
+                            "removed": []
+                        }
+                    }
+                }
+            },
             "owner": "webhooks",
             "source": {
                 "file": "packages/webhooks/database/migrations/0001_01_01_000402_create_v_webhook_deliveries_table.php",
