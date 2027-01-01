@@ -138,12 +138,17 @@ final readonly class CommentOperations implements DriveExtension
 
     public function delete(NodeSnapshot|string|int $node, CommentSnapshot|string|int $comment, ?int $expectedVersion = null): void
     {
-        $this->deleteWithResult($node, $comment, $expectedVersion);
+        $this->runDelete($node, $comment, $expectedVersion);
     }
 
     /** HTTP returns the cleared placeholder when the thread survives. */
     #[Internal]
     public function deleteWithResult(NodeSnapshot|string|int $node, CommentSnapshot|string|int $comment, ?int $expectedVersion = null): ?CommentSnapshot
+    {
+        return $this->runDelete($node, $comment, $expectedVersion);
+    }
+
+    private function runDelete(NodeSnapshot|string|int $node, CommentSnapshot|string|int $comment, ?int $expectedVersion): ?CommentSnapshot
     {
         $nodeId = self::idOf($node);
         $authorizer = CommentReplayAuthorizer::forDelete($this->context, $this->locator, $this->guard, $this->profiles, $nodeId);

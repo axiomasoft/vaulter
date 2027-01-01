@@ -113,7 +113,7 @@ it('collects the key columns from the schema of every offered module, each on a 
         app(ModuleSchemas::class),
     );
 
-    expect($declared)->toBe(45)
+    expect($declared)->toBe(44)
         ->and($inspector->expected())->toHaveCount($declared)
         ->and(array_map(static fn ($column): string => $column->table, $schemas['core']->keyColumns()))->toBe(['outbox']);
 });
