@@ -38,6 +38,8 @@ Vaulter\Media\Attachments\MediaCollectionDefinition api since 1.0 final class
   public function maxFilesLimit(): ?int
   public function name(): string
   public function singleFile(bool $single = true): self
+  public function trustDeclaredMimeType(bool $trust = true): self
+  public function trustsDeclaredMimeType(): bool
 
 Vaulter\Media\Attachments\MediaCollectionRegistry api since 1.0 final class
   public function add(string $name): Vaulter\Media\Attachments\MediaCollectionDefinition

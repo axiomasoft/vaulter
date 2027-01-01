@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Vaulter\Contracts\Tenancy\TenantResolver;
@@ -105,6 +106,80 @@ it('attaches, reads, replaces single-file slots, and enforces collection constra
     config()->set('vaulter-media.attachments.strict_collections', true);
     expect(fn () => $entry->attachMedia(MediaInput::fromString('hello', 'note.txt'))->toCollection('unknown_slot')->save())
         ->toThrow(MediaCollectionConstraintException::class);
+});
+
+it('keeps an inconclusive PNG upload generic and rejects it even when declarations are trusted', function (): void {
+    $entry = TestMediaEntry::query()->create(['title' => 'Binary upload']);
+    $upload = UploadedFile::fake()->createWithContent('fake.png', str_repeat("\x00\x81\xff", 64));
+    $input = MediaInput::fromUploadedFile($upload);
+
+    expect($input->declaredMimeType())->toBe('image/png');
+    foreach (['preview', 'trusted'] as $collection) {
+        expect(fn () => $entry->attachMedia($input)->toCollection($collection)->save())
+            ->toThrow(MediaCollectionConstraintException::class);
+    }
+
+    $saved = $entry->attachMedia($input)->toCollection('binary')->save();
+    expect(Media::find($saved->id)?->mimeType)->toBe('application/octet-stream');
+});
+
+it('limits declared PDF fallback to opted-in collections and inconclusive bytes', function (): void {
+    $entry = TestMediaEntry::query()->create(['title' => 'Declared PDF']);
+    $input = MediaInput::fromString(str_repeat("\x00\x81\xff", 64), 'fake.pdf', 'application/pdf');
+
+    expect(fn () => $entry->attachMedia($input)->toCollection('pdf')->save())
+        ->toThrow(MediaCollectionConstraintException::class);
+
+    $saved = $entry->attachMedia($input)->toCollection('trusted')->save();
+    expect($saved->mimeType)->toBe('application/octet-stream')
+        ->and(fn () => $entry->attachExistingBlob($saved->blobId)->toCollection('pdf')->save())
+        ->toThrow(MediaCollectionConstraintException::class);
+
+    $text = MediaInput::fromString('plain text', 'fake.pdf', 'application/pdf');
+    expect(fn () => $entry->attachMedia($text)->toCollection('trusted')->save())
+        ->toThrow(MediaCollectionConstraintException::class);
+});
+
+it('rejects a sniffed JPEG header without readable dimensions', function (): void {
+    $entry = TestMediaEntry::query()->create(['title' => 'Truncated JPEG']);
+    $input = MediaInput::fromString("\xff\xd8\xff\xe0\x00\x10JFIF\0", 'header.jpg');
+
+    expect(fn () => $entry->attachMedia($input)->toCollection('preview')->save())
+        ->toThrow(MediaCollectionConstraintException::class, 'image/jpeg');
+});
+
+it('accepts a detected PNG and PDF without trusting declarations', function (): void {
+    $entry = TestMediaEntry::query()->create(['title' => 'Detected types']);
+    $png = MediaInput::fromString(MediaTestImages::png(20, 10, 1, 2, 3), 'valid.png', 'application/pdf');
+    $image = $entry->attachMedia($png)->toCollection('preview')->save();
+    expect($image->mimeType)->toBe('image/png')
+        ->and($image->width)->toBe(20)
+        ->and($image->height)->toBe(10);
+
+    $pdf = MediaInput::fromString(<<<'PDF'
+%PDF-1.4
+1 0 obj
+<</Type/Catalog/Pages 2 0 R>>
+endobj
+2 0 obj
+<</Type/Pages/Kids[3 0 R]/Count 1>>
+endobj
+3 0 obj
+<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Resources<<>>>>
+endobj
+xref
+0 4
+0000000000 65535 f
+0000000009 00000 n
+0000000054 00000 n
+0000000105 00000 n
+trailer
+<</Size 4/Root 1 0 R>>
+startxref
+184
+%%EOF
+PDF, 'valid.pdf', 'image/png');
+    expect($entry->attachMedia($pdf)->toCollection('pdf')->save()->mimeType)->toBe('application/pdf');
 });
 
 it('deduplicates CAS blobs, supports zero-copy attachExistingBlob, and cooperates with 2-phase GC', function (): void {

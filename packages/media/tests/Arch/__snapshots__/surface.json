@@ -838,6 +838,48 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": []
+                },
+                "method:trustdeclaredmimetype": {
+                    "kind": "method",
+                    "name": "trustDeclaredMimeType",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "trust",
+                            "type": "bool",
+                            "default": "true",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "Vaulter\\Media\\Attachments\\MediaCollectionDefinition",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:trustsdeclaredmimetype": {
+                    "kind": "method",
+                    "name": "trustsDeclaredMimeType",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
                 }
             }
         },

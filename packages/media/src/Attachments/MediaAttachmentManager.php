@@ -819,6 +819,9 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 definition: $definition,
                 mimeType: $inspected['mime'],
                 sizeBytes: $staged->sizeBytes(),
+                width: $inspected['width'],
+                height: $inspected['height'],
+                declaredMime: $inspected['declared'],
             );
 
             $scope = $this->resolveBlobScope($tenantId);
@@ -926,6 +929,8 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             definition: $definition,
             mimeType: $mime,
             sizeBytes: $blob->size_bytes,
+            width: $width,
+            height: $height,
         );
 
         return [
@@ -989,8 +994,17 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         ?MediaCollectionDefinition $definition,
         string $mimeType,
         int $sizeBytes,
+        ?int $width,
+        ?int $height,
+        ?string $declaredMime = null,
     ): void {
-        if ($definition !== null && !$definition->acceptsMime($mimeType)) {
+        // Never persist a collection-specific fallback as verified metadata on a reusable blob.
+        if ($mimeType === 'application/octet-stream' && $declaredMime !== null && $definition?->trustsDeclaredMimeType() === true) {
+            $mimeType = $declaredMime;
+        }
+
+        if (($this->mimeInspector->isRasterImage($mimeType) && ($width === null || $height === null))
+            || ($definition !== null && !$definition->acceptsMime($mimeType))) {
             throw MediaCollectionConstraintException::mimeTypeNotAllowed($collection, $mimeType);
         }
 

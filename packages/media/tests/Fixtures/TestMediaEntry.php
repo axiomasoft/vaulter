@@ -39,6 +39,10 @@ final class TestMediaEntry extends Model implements HasMedia
             ->acceptsMimeTypes(['image/*'])
             ->maxFiles(3);
 
+        $collections->add('binary');
+        $collections->add('pdf')->acceptsMimeTypes(['application/pdf']);
+        $collections->add('trusted')->acceptsMimeTypes(['application/pdf', 'image/*'])->trustDeclaredMimeType();
+
         $collections->add('attachments')
             ->acceptsMimeTypes(['application/pdf', 'text/plain']);
     }
