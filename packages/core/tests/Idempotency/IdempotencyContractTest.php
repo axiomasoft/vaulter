@@ -19,6 +19,7 @@ use Vaulter\Idempotency\IdempotencyDigest;
 use Vaulter\Idempotency\IdempotencyOutcome;
 use Vaulter\Idempotency\IdempotencyStore;
 use Vaulter\Idempotency\IdempotentWrite;
+use Vaulter\Idempotency\LegacyRequestHash;
 use Vaulter\Idempotency\ReceiptCodec;
 use Vaulter\Idempotency\ReplayAuthorizer;
 use Vaulter\Idempotency\ResourceRef;
@@ -416,4 +417,47 @@ it('returns operation_in_progress when a completed receipt stays locked on Postg
         $connection->table($table)->where('scope_digest', $digest)->delete();
         $connection->beginTransaction();
     }
+});
+
+it('looks up missing resources by typed hash without comparing legacy hashes on a current table', function (): void {
+    $store = app(IdempotencyStore::class);
+    $connection = app(VaulterDatabase::class)->connection();
+    $actor = icUser('users', '1');
+    icRun(icRunner(), icContext($actor, 'retry'), static fn (): array => ['value' => 1], icProbe()->write(['input' => 'same']));
+    $hash = $connection->table($store->table())->sole()->request_hash_v2;
+
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+    try {
+        expect($store->scopeOf('core.probe.write', 'retry', $actor->ref(), $hash))->toEqual(ScopeRef::drive('D1'))
+            ->and($store->scopeOf('core.probe.write', 'retry', $actor->ref(), hash('sha256', 'missing')))->toBeNull();
+        $queries = array_filter(array_column($connection->getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, $store->table()));
+        foreach ($queries as $sql) {
+            expect($sql)->toContain('request_hash_v2')->not->toMatch('/\brequest_hash\b/');
+        }
+        expect(array_values($queries)[0])->toMatch('/request_hash_v2["`]? = /');
+    } finally {
+        $connection->disableQueryLog();
+    }
+});
+
+it('rejects ambiguous scopes across hash versions and falls back to a lone legacy receipt', function (): void {
+    $store = app(IdempotencyStore::class);
+    $receipts = app(VaulterDatabase::class)->connection()->table($store->table());
+    $actor = icUser('users', '1');
+    foreach (['D1', 'D2'] as $scope) {
+        icRun(icRunner(), icContext($actor, 'retry', $scope), static fn (): array => ['value' => 1], icProbe()->write(['input' => 'same']));
+    }
+
+    $hash = $receipts->value('request_hash_v2');
+    $lookup = fn (): ?ScopeRef => $store->scopeOf('core.probe.write', 'retry', $actor->ref(), $hash);
+    expect($lookup())->toBeNull();
+    $legacy = hash('sha256', 'old fingerprint');
+    (clone $receipts)->where('scope_id', 'D1')->update(['request_hash_v2' => null, 'request_hash' => $legacy]);
+    $hashes = app(LegacyRequestHash::class);
+    expect($lookup())->toEqual(ScopeRef::drive('D2'))
+        ->and($hashes->during($hash, $legacy, $lookup))->toBeNull();
+    (clone $receipts)->where('scope_id', 'D2')->delete();
+    expect($lookup())->toBeNull()
+        ->and($hashes->during($hash, $legacy, $lookup))->toEqual(ScopeRef::drive('D1'));
 });

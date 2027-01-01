@@ -2997,6 +2997,7 @@
             "indexes": {
                 "v_idempotency_keys_expires_idx": "CREATE INDEX v_idempotency_keys_expires_idx ON public.v_idempotency_keys USING btree (expires_at)",
                 "v_idempotency_keys_pkey": "CREATE UNIQUE INDEX v_idempotency_keys_pkey ON public.v_idempotency_keys USING btree (id)",
+                "v_idempotency_keys_request_hash_v2_idx": "CREATE INDEX v_idempotency_keys_request_hash_v2_idx ON public.v_idempotency_keys USING btree (request_hash_v2)",
                 "v_idempotency_keys_scope_unique": "CREATE UNIQUE INDEX v_idempotency_keys_scope_unique ON public.v_idempotency_keys USING btree (scope_digest)"
             },
             "constraints": {

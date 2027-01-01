@@ -178,5 +178,6 @@ final class KernelSchema implements ModuleSchema
         $table->char('request_hash_v2', 64)->nullable();
 
         $table->index('expires_at', $name.'_expires_idx');
+        $table->index('request_hash_v2', $name.'_request_hash_v2_idx');
     }
 }

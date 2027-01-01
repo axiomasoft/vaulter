@@ -3759,6 +3759,19 @@
                         }
                     ]
                 },
+                "v_idempotency_keys_request_hash_v2_idx": {
+                    "unique": false,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "request_hash_v2",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                },
                 "v_idempotency_keys_scope_unique": {
                     "unique": true,
                     "type": "BTREE",
@@ -3774,7 +3787,7 @@
                 }
             },
             "constraints": [],
-            "create_sql": "CREATE TABLE `v_idempotency_keys` (\n  `id` char(26) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `scope_digest` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `tenant_kind` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `tenant_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `scope_kind` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `scope_id` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `actor_kind` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `actor_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `operation` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `idempotency_key` varchar(344) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `request_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `receipt_kind` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `codec_version` smallint unsigned DEFAULT NULL,\n  `receipt_body` json DEFAULT NULL,\n  `http_code` smallint unsigned DEFAULT NULL,\n  `receipt_headers` json DEFAULT NULL,\n  `resource_kind` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `resource_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `auth_scope_kind` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `auth_scope_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `created_at` timestamp NOT NULL,\n  `completed_at` timestamp NULL DEFAULT NULL,\n  `expires_at` timestamp NOT NULL,\n  `request_hash_v2` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `v_idempotency_keys_scope_unique` (`scope_digest`),\n  KEY `v_idempotency_keys_expires_idx` (`expires_at`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            "create_sql": "CREATE TABLE `v_idempotency_keys` (\n  `id` char(26) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `scope_digest` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `tenant_kind` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `tenant_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `scope_kind` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `scope_id` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `actor_kind` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `actor_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `operation` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `idempotency_key` varchar(344) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `request_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `receipt_kind` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `codec_version` smallint unsigned DEFAULT NULL,\n  `receipt_body` json DEFAULT NULL,\n  `http_code` smallint unsigned DEFAULT NULL,\n  `receipt_headers` json DEFAULT NULL,\n  `resource_kind` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `resource_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `auth_scope_kind` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `auth_scope_id` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `created_at` timestamp NOT NULL,\n  `completed_at` timestamp NULL DEFAULT NULL,\n  `expires_at` timestamp NOT NULL,\n  `request_hash_v2` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `v_idempotency_keys_scope_unique` (`scope_digest`),\n  KEY `v_idempotency_keys_expires_idx` (`expires_at`),\n  KEY `v_idempotency_keys_request_hash_v2_idx` (`request_hash_v2`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         },
         "v_media_attachments": {
             "columns": [
