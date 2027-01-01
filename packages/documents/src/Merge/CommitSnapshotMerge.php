@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Merge;
 
+use LogicException;
 use Packman\Attributes\Api;
 use UnexpectedValueException;
 use Vaulter\Documents\Contracts\AtomicDocumentMutation;
@@ -28,13 +29,14 @@ final class CommitSnapshotMerge
     ) {}
 
     /**
-     * Executes the merge commit inside {@see AtomicDocumentMutation::run()} when configured.
+     * AtomicDocumentMutation authorizes the edit. The caller must supply an integer
+     * expectedStateVersion in $options. The locked snapshot supersedes $remote.
      *
-     * @param  array<string, mixed>|null                                                     $base
-     * @param  array<string, mixed>                                                          $local
-     * @param  array<string, mixed>                                                          $remote
-     * @param  array<string, mixed>                                                          $options
-     * @param  callable(array<string, mixed>, ?LockedDocumentMutation): array<string, mixed> $commitCallback
+     * @param  array<string, mixed>|null                                                    $base
+     * @param  array<string, mixed>                                                         $local
+     * @param  array<string, mixed>                                                         $remote
+     * @param  array<string, mixed>                                                         $options
+     * @param  callable(array<string, mixed>, LockedDocumentMutation): array<string, mixed> $commitCallback
      * @return array<string, mixed>
      */
     public function commitLocked(
@@ -47,32 +49,45 @@ final class CommitSnapshotMerge
         callable $commitCallback,
     ): array {
         if ($this->atomicMutation === null) {
-            return $this->commit(
-                $base,
-                $local,
-                $remote,
-                $options,
-                static fn (array $candidate): array => $commitCallback($candidate, null),
-            );
+            throw new LogicException('A locked merge requires AtomicDocumentMutation.');
         }
 
-        /** @var array<string, mixed> $result */
+        $key = $this->receiptKey($options, ['locked', $context->driveId(), $context->actor->ref(), (string) $nodeId]);
         $result = $this->atomicMutation->run(
             $context,
             $nodeId,
-            fn (LockedDocumentMutation $locked): array => $this->commit(
-                $base,
-                $local,
-                $remote,
-                $options,
-                static fn (array $candidate): array => $commitCallback($candidate, $locked),
-            ),
+            function (LockedDocumentMutation $locked) use ($base, $local, $options, $commitCallback, $key): array {
+                $snapshot = $locked->snapshot();
+                if (($options['expectedStateVersion'] ?? null) !== $snapshot->position) {
+                    return $this->staleRevision();
+                }
+
+                $remote = $snapshot->content->toArray();
+                unset($remote['canEdit']);
+
+                return $this->commitAuthorized(
+                    $base,
+                    $local,
+                    $remote,
+                    $options,
+                    static fn (array $candidate): array => $commitCallback($candidate, $locked),
+                    $key,
+                    checkRemoteRevision: false,
+                );
+            },
         );
+
+        // A rolled-back transaction attempt must never leave a replayable receipt.
+        $this->rememberReceipt($key, $result);
 
         return $result;
     }
 
     /**
+     * Unlocked callers must explicitly authorize the edit with canEdit=true.
+     * Default receipts live only on this instance. Supply scoped receiptLookup
+     * and receiptStore callbacks for durable replay across workers.
+     *
      * @param  array<string, mixed>|null                            $base
      * @param  array<string, mixed>                                 $local
      * @param  array<string, mixed>                                 $remote
@@ -87,13 +102,44 @@ final class CommitSnapshotMerge
         array $context,
         callable $commitCallback,
     ): array {
-        $operationId = isset($context['operationId']) && is_string($context['operationId']) && $context['operationId'] !== ''
-            ? $context['operationId']
-            : null;
+        if (($context['canEdit'] ?? null) !== true) {
+            return ['decision' => 'blocked', 'reason' => 'permission_denied', 'conflicts' => [], 'losses' => []];
+        }
+
+        $key = $this->receiptKey($context, [
+            'unlocked',
+            $context['workspaceId'] ?? null,
+            $context['actorId'] ?? null,
+            $context['nodeId'] ?? null,
+        ]);
+        $result = $this->commitAuthorized($base, $local, $remote, $context, $commitCallback, $key, checkRemoteRevision: true);
+        $this->rememberReceipt($key, $result);
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>|null                            $base
+     * @param  array<string, mixed>                                 $local
+     * @param  array<string, mixed>                                 $remote
+     * @param  array<string, mixed>                                 $context        Expected: operationId, expectedRemoteRevision, currentRemoteRevision, canEdit, workspaceId, ...
+     * @param  callable(array<string, mixed>): array<string, mixed> $commitCallback
+     * @return array<string, mixed>
+     */
+    private function commitAuthorized(
+        ?array $base,
+        array $local,
+        array $remote,
+        array $context,
+        callable $commitCallback,
+        ?string $key,
+        bool $checkRemoteRevision,
+    ): array {
+        $operationId = $context['operationId'] ?? null;
 
         // Idempotency guard: if this operationId already produced a receipt, return it without re-writing.
-        if ($operationId !== null) {
-            $existing = $this->findReceipt($operationId, $context);
+        if ($key !== null && is_string($operationId)) {
+            $existing = $this->findReceipt($operationId, $context, $key);
             if ($existing !== null) {
                 return [
                     'decision' => 'merge',
@@ -105,20 +151,12 @@ final class CommitSnapshotMerge
             }
         }
 
-        if (($context['canEdit'] ?? true) === false) {
-            return ['decision' => 'blocked', 'reason' => 'permission_denied', 'conflicts' => [], 'losses' => []];
-        }
-
         if (
-            isset($context['expectedRemoteRevision'], $context['currentRemoteRevision'])
+            $checkRemoteRevision
+            && isset($context['expectedRemoteRevision'], $context['currentRemoteRevision'])
             && $context['expectedRemoteRevision'] !== $context['currentRemoteRevision']
         ) {
-            return [
-                'decision' => 'conflict',
-                'reason' => 'stale_remote_revision',
-                'conflicts' => [['code' => 'stale_remote_revision']],
-                'losses' => [],
-            ];
+            return $this->staleRevision();
         }
 
         $result = $this->merger->merge($base, $local, $remote);
@@ -143,8 +181,8 @@ final class CommitSnapshotMerge
         }
 
         $receipt = $commitCallback($result['candidate']);
-        if ($operationId !== null) {
-            $this->storeReceipt($operationId, $receipt, $context);
+        if ($key !== null && is_string($operationId) && is_callable($context['receiptStore'] ?? null)) {
+            ($context['receiptStore'])($operationId, $receipt);
         }
 
         return [...$result, 'receipt' => $receipt, 'replayed' => false];
@@ -154,7 +192,7 @@ final class CommitSnapshotMerge
      * @param  array<string, mixed>      $context
      * @return array<string, mixed>|null
      */
-    private function findReceipt(string $operationId, array $context): ?array
+    private function findReceipt(string $operationId, array $context, string $receiptKey): ?array
     {
         if (isset($context['receiptLookup']) && is_callable($context['receiptLookup'])) {
             $found = ($context['receiptLookup'])($operationId);
@@ -176,18 +214,38 @@ final class CommitSnapshotMerge
             return $receipt;
         }
 
-        return $this->receipts[$operationId] ?? null;
+        return $this->receipts[$receiptKey] ?? null;
     }
 
     /**
-     * @param array<string, mixed> $receipt
      * @param array<string, mixed> $context
+     * @param list<mixed>          $scope
      */
-    private function storeReceipt(string $operationId, array $receipt, array $context): void
+    private function receiptKey(array $context, array $scope): ?string
     {
-        if (isset($context['receiptStore']) && is_callable($context['receiptStore'])) {
-            ($context['receiptStore'])($operationId, $receipt);
+        $id = $context['operationId'] ?? null;
+
+        return is_string($id) && $id !== '' ? serialize([$scope, $id]) : null;
+    }
+
+    /** @param array<string, mixed> $result */
+    private function rememberReceipt(?string $key, array $result): void
+    {
+        if ($key !== null && ($result['replayed'] ?? null) === false) {
+            /** @var array<string, mixed> $receipt */
+            $receipt = $result['receipt'];
+            $this->receipts[$key] = $receipt;
         }
-        $this->receipts[$operationId] = $receipt;
+    }
+
+    /** @return array<string, mixed> */
+    private function staleRevision(): array
+    {
+        return [
+            'decision' => 'conflict',
+            'reason' => 'stale_remote_revision',
+            'conflicts' => [['code' => 'stale_remote_revision']],
+            'losses' => [],
+        ];
     }
 }
