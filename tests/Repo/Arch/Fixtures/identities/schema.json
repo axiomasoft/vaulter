@@ -29070,22 +29070,6 @@
         },
         {
             "engines": {
-                "pgsql": {
-                    "definition": "(context jsonb_path_ops)",
-                    "method": "gin",
-                    "unique": false
-                }
-            },
-            "id": "index:v_activity.v_activity_context_gin",
-            "owner": "drive",
-            "source": {
-                "file": "packages/drive/database/migrations/0001_01_01_000216_create_v_activity_table.php",
-                "symbol": "v_activity"
-            },
-            "table": "v_activity"
-        },
-        {
-            "engines": {
                 "mysql": {
                     "columns": [
                         "created_at"
@@ -29863,22 +29847,6 @@
                 }
             },
             "id": "index:v_document_revision_payloads.PRIMARY",
-            "owner": "documents",
-            "source": {
-                "file": "packages/documents/database/migrations/0001_01_01_000306_create_v_document_revision_payloads_table.php",
-                "symbol": "v_document_revision_payloads"
-            },
-            "table": "v_document_revision_payloads"
-        },
-        {
-            "engines": {
-                "pgsql": {
-                    "definition": "(content jsonb_path_ops)",
-                    "method": "gin",
-                    "unique": false
-                }
-            },
-            "id": "index:v_document_revision_payloads.v_document_revision_payloads_content_gin",
             "owner": "documents",
             "source": {
                 "file": "packages/documents/database/migrations/0001_01_01_000306_create_v_document_revision_payloads_table.php",
