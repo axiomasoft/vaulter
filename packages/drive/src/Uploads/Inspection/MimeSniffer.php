@@ -31,7 +31,7 @@ final class MimeSniffer
      */
     private const int SNIFF_BYTES = 8192;
 
-    public function detect(string $path): ?string
+    public function detect(string $path, ?string $declaredMime = null): ?string
     {
         $stream = fopen($path, 'rb');
         if ($stream === false) {
@@ -49,12 +49,18 @@ final class MimeSniffer
         // OOXML refinement requires bounded ZIP metadata, never just the suffix.
         if (is_string($mime) && ($mime === 'application/zip' || str_starts_with($mime, 'application/vnd.openxmlformats-')
             || str_starts_with($head, "PK\x03\x04") || str_starts_with($head, "PK\x05\x06"))) {
+            $names = $this->zipGuard->rawNames($path);
+            if ($names === null) {
+                return $this->unrefinedZip($declaredMime);
+            }
             $zip = new ZipArchive;
             if ($zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
                 throw ZipCentralDirectoryGuard::invalid();
             }
             try {
-                $this->zipGuard->check($zip, $path);
+                if (!$this->zipGuard->check($zip, $names)) {
+                    return $this->unrefinedZip($declaredMime);
+                }
                 $this->zipGuard->checkRelationships($zip);
                 $entry = $zip->statName('[Content_Types].xml');
                 if (is_array($entry)) {
@@ -74,6 +80,15 @@ final class MimeSniffer
         }
 
         return is_string($mime) && $mime !== 'inode/x-empty' ? $this->normalise($mime) : null;
+    }
+
+    private function unrefinedZip(?string $declaredMime): string
+    {
+        if (str_starts_with($this->normalise($declaredMime), 'application/vnd.openxmlformats-')) {
+            throw ZipCentralDirectoryGuard::invalid();
+        }
+
+        return 'application/zip';
     }
 
     /**

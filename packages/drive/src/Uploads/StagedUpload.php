@@ -99,8 +99,9 @@ final readonly class StagedUpload
             $target = null;
             $digest = hash_final($hash);
             $name ??= $source->name();
+            $declaredMime ??= $source->declaredMimeType();
             $facts = new UploadFacts($name, strtolower(pathinfo($name, PATHINFO_EXTENSION)), $size, $digest,
-                app(MimeSniffer::class)->detect($path), $declaredMime ?? $source->declaredMimeType(), $path);
+                app(MimeSniffer::class)->detect($path, $declaredMime), $declaredMime, $path);
 
             return new PreparedUpload(new StagedTempObject($path, $digest, $size), $facts);
         } catch (Throwable $exception) {
