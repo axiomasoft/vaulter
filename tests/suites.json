@@ -967,7 +967,6 @@
             "packages/drive/tests/Concurrency/CompleteUploadRetryTest.php",
             "packages/drive/tests/Concurrency/DedicatedConnectionTest.php",
             "packages/drive/tests/Concurrency/DriveArchiveRaceTest.php",
-            "packages/drive/tests/Concurrency/DerivativeRaceTest.php",
             "packages/drive/tests/Concurrency/GcNewRevisionRaceTest.php",
             "packages/drive/tests/Concurrency/IngestTransactionTest.php",
             "packages/drive/tests/Concurrency/LockOrderRaceTest.php",

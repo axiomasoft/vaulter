@@ -4062,8 +4062,27 @@ paths:
       - $ref: '#/components/parameters/IfMatch'
       - $ref: '#/components/parameters/IdempotencyKey'
       responses:
+        '200':
+          description: The cleared placeholder when another author has replies and the caller lacks Manage.
+          headers:
+            X-Vaulter-Api-Version:
+              $ref: '#/components/headers/XVaulterApiVersion'
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlStore'
+            ETag:
+              $ref: '#/components/headers/ETagRequired'
+            X-Vaulter-ETag:
+              $ref: '#/components/headers/XVaulterETagRequired'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentEnvelope'
         '204':
-          description: No content
+          description: The comment and its descendants were removed.
           headers:
             X-Vaulter-Api-Version:
               $ref: '#/components/headers/XVaulterApiVersion'
@@ -5731,6 +5750,7 @@ components:
       - author
       - body
       - anchor
+      - deleted_at
       - resolved_at
       - resolved_by
       - version
@@ -5765,6 +5785,13 @@ components:
           type:
           - object
           - 'null'
+        deleted_at:
+          description: A deleted comment retains its place in the thread with an empty body.
+          type:
+          - string
+          - 'null'
+          format: date-time
+          pattern: Z$
         resolved_at:
           type:
           - string
@@ -5778,7 +5805,7 @@ components:
         version:
           type: integer
           minimum: 0
-          description: Raised by the resolution.
+          description: Raised on resolution or conversion to a placeholder.
         etag:
           type: string
           description: The comment's tag (the ETag of its responses); send it back verbatim as If-Match.

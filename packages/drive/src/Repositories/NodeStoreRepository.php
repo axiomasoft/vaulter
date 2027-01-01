@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vaulter\Drive\Repositories;
 
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,6 +28,7 @@ final class NodeStoreRepository
     public function __construct(
         private readonly DriveOptions $vaulterConfig,
         private readonly VaulterDatabase $database,
+        private readonly ?Container $container = null,
     ) {}
 
     /**
@@ -145,6 +147,13 @@ final class NodeStoreRepository
     {
         if ($ids->isEmpty()) {
             return;
+        }
+
+        // Optional modules can drain deep dependent trees before the node FK cascades.
+        foreach ($this->container?->tagged('vaulter.drive.before_node_purge') ?? [] as $handler) {
+            if (is_callable($handler)) {
+                $handler($ids->all());
+            }
         }
 
         $model = $this->vaulterConfig->model('node');

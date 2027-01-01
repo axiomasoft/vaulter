@@ -31,5 +31,6 @@ final readonly class CommentSnapshot
         public ?string $resolvedBy,
         public DateTimeImmutable $createdAt,
         public int $version = 0,
+        public ?DateTimeImmutable $deletedAt = null,
     ) {}
 }

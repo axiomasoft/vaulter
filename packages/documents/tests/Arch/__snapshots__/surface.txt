@@ -280,6 +280,7 @@ Vaulter\Documents\Data\Snapshots\CommentSnapshot api since 1.0 final readonly cl
   public string $authorType
   public string $body
   public DateTimeImmutable $createdAt
+  public ?DateTimeImmutable $deletedAt
   public string $id
   public string $nodeId
   public ?string $parentId

@@ -665,6 +665,7 @@ export interface components {
             };
             body: string;
             anchor: Record<string, never> | null;
+            deleted_at: string | null;
             resolved_at: string | null;
             resolved_by: string | null;
             version: number;
@@ -1547,6 +1548,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            200: {
+                headers: {
+                    "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["CacheControlStore"];
+                    ETag: components["headers"]["ETagRequired"];
+                    "X-Vaulter-ETag": components["headers"]["XVaulterETagRequired"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentEnvelope"];
+                };
+            };
             204: {
                 headers: {
                     "X-Vaulter-Api-Version": components["headers"]["XVaulterApiVersion"];
@@ -6097,7 +6112,7 @@ export interface VaulterClient {
         list(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Comment_2>>;
         add(nodeId: NodeId, input: CreateCommentInput): Promise<Comment_2>;
         resolve(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment_2>;
-        remove(nodeId: NodeId, commentId: string, options: IfMatch): Promise<void>;
+        remove(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment_2 | void>;
     };
     // (undocumented)
     documents: {
@@ -6300,11 +6315,6 @@ export interface VaulterHostContext {
 // @public (undocumented)
 export const vaulterHostContextKey: InjectionKey<VaulterHostContext>;
 
-// Warning: (ae-forgotten-export) The symbol "HostAdapter" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const vaulterHostKey: InjectionKey<HostAdapter>;
-
 // @public (undocumented)
 export interface VaulterI18n {
     // (undocumented)
@@ -6351,7 +6361,6 @@ export interface VaulterPluginOptions extends VaulterClientOptions {
     abilities?: string[];
     client?: VaulterClient;
     collaboration?: CollaborationAdapter;
-    host?: HostAdapter;
     i18n?: VaulterI18nOptions;
     instanceId?: string;
     theme?: string;

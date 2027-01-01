@@ -58,6 +58,13 @@ describe('createVaulterClient — requests', () => {
     expect(sent.headers['Content-Type']).toBe('application/json')
   })
 
+  it('returns the retained placeholder on a comment deletion', async () => {
+    const data = { id: '7', body: '', deleted_at: '2026-01-01T00:00:00Z', etag: '"comment.7.1"' }
+    const client = createVaulterClient({ fetch: fetchSequence(() => jsonResponse({ data })) })
+
+    await expect(client.comments.remove('1', '7', { etag: '"comment.7.0"' })).resolves.toEqual(data)
+  })
+
   it('resolves a 204 to undefined', async () => {
     const client = createVaulterClient({ fetch: fetchSequence(() => emptyResponse()) })
 

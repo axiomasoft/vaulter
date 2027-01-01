@@ -97,9 +97,34 @@ export function useComments(nodeId: NodeId): UseCommentsReturn {
   }
 
   async function remove(commentId: string, options?: Partial<IfMatch>): Promise<void> {
-    await client.comments.remove(nodeId, commentId, tagOf(commentId, options))
+    const placeholder = await client.comments.remove(nodeId, commentId, tagOf(commentId, options))
     guard.invalidate()
-    comments.value = comments.value.filter((comment) => comment.id !== commentId)
+    if (placeholder) {
+      comments.value = comments.value.map((comment) => comment.id === commentId ? placeholder : comment)
+      return
+    }
+
+    // Pages and local additions need not put every parent before its replies.
+    const loaded = new Set(comments.value.map(({ id }) => id))
+    let incomplete = cursor.value?.next_cursor != null
+    const children = new Map<string, string[]>()
+    for (const { id, parent_id } of comments.value) {
+      if (parent_id == null) continue
+      if (!loaded.has(parent_id)) incomplete = true
+      const siblings = children.get(parent_id) ?? []
+      siblings.push(id)
+      children.set(parent_id, siblings)
+    }
+    const removed = new Set([commentId])
+    for (const id of removed) {
+      for (const child of children.get(id) ?? []) removed.add(child)
+    }
+    comments.value = comments.value.filter((comment) => !removed.has(comment.id))
+    if (incomplete) {
+      // A missing ancestor can disconnect a deleted reply from the local subtree.
+      cursor.value = null
+      await list()
+    }
   }
 
   return { comments, cursor, loading, error, list, loadMore, add, resolve, remove }

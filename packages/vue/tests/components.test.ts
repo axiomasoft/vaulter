@@ -19,6 +19,18 @@ function mockClient(overrides: Record<string, unknown> = {}) {
 }
 
 describe('VaulterCommentsPanel', () => {
+  it('shows a deleted placeholder and the surviving reply', async () => {
+    const client = mockClient({
+      list: vi.fn().mockResolvedValue(pageOf([
+        { id: '1', deleted_at: '2026-01-01T00:00:00Z', body: '' },
+        { id: '2', parent_id: '1', deleted_at: null, author: { type: 'user', id: '2' }, body: 'Reply' },
+      ])),
+    })
+    const wrapper = mount(VaulterCommentsPanel, { props: { nodeId: '42' }, ...withClient(client) })
+    await flushPromises()
+    expect(wrapper.findAll('li').map((item) => item.text())).toEqual(['Comment deleted', 'user#2: Reply'])
+  })
+
   it('mounts and loads the node\'s comments on mount', async () => {
     const client = mockClient({
       list: vi.fn().mockResolvedValue(pageOf([

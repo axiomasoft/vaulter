@@ -59,6 +59,7 @@ final class CommentResource extends JsonResource
             'body' => $comment->body,
             'anchor' => $comment->anchor,
             'resolved_at' => SnapshotValue::iso($comment->resolvedAt),
+            'deleted_at' => SnapshotValue::iso($comment->deletedAt),
             'resolved_by' => $comment->resolvedBy,
             'version' => $comment->version,
             'etag' => $this->etag(),

@@ -6245,6 +6245,25 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "property:deletedAt": {
+                    "kind": "property",
+                    "name": "deletedAt",
+                    "visibility": "public",
+                    "set_visibility": null,
+                    "internal": false,
+                    "promoted": true,
+                    "static": false,
+                    "readonly": false,
+                    "abstract": false,
+                    "final": false,
+                    "type": "DateTimeImmutable|null",
+                    "default": null,
+                    "hooks": [],
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "property:id": {
                     "kind": "property",
                     "name": "id",
@@ -13584,6 +13603,12 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": []
+                },
+                "method:deletewithresult": {
+                    "kind": "method",
+                    "name": "deleteWithResult",
+                    "visibility": "public",
+                    "internal": true
                 },
                 "method:forwrite": {
                     "kind": "method",

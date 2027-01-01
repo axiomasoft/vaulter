@@ -23,9 +23,8 @@ use Vaulter\ValueObjects\Events\EventScope;
 use Vaulter\ValueObjects\Events\EventSubject;
 
 /**
- * A node comment was permanently deleted (no soft-delete). Broadcast
- * on the node's private collaboration channel so open editors drop it live. The model
- * still carries its id/node_id in memory after the delete, so the payload is complete.
+ * The comment was removed or cleared to preserve replies. The broadcast identifies
+ * the affected row so readers can refresh the thread. A placeholder has deletedAt set.
  */
 #[Api]
 final readonly class CommentDeleted extends DriveEvent implements ShouldBroadcast

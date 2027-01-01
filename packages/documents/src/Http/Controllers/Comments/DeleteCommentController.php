@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Vaulter\Documents\Http\Controllers\Comments;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Packman\Attributes\Internal;
 use Vaulter\Documents\DocumentsManager;
 use Vaulter\Documents\Http\Resources\CommentPreconditions;
+use Vaulter\Documents\Http\Resources\CommentResource;
 use Vaulter\Drive\Http\Support\HttpOperationContextFactory;
 use Vaulter\Drive\Http\Support\HttpResourceResolver;
 
@@ -18,11 +20,17 @@ final readonly class DeleteCommentController
 {
     public function __construct(private HttpResourceResolver $resolver, private HttpOperationContextFactory $contexts, private DocumentsManager $documents, private CommentPreconditions $preconditions) {}
 
-    public function __invoke(Request $request, string $node, string $comment): Response
+    public function __invoke(Request $request, string $node, string $comment): Response|JsonResponse
     {
         $drive = $this->contexts->forDrive($request, $this->resolver->driveOfNode($node));
-        $this->documents->comments($drive)->delete($node, $comment, $this->preconditions->expectedVersion($request, $drive, $node, $comment, delete: true));
+        $placeholder = $this->documents->comments($drive)->deleteWithResult($node, $comment, $this->preconditions->expectedVersion($request, $drive, $node, $comment, delete: true));
 
-        return new Response(status: 204);
+        if ($placeholder === null) {
+            return new Response(status: 204);
+        }
+
+        $resource = new CommentResource($placeholder);
+
+        return $resource->response()->setEtag($resource->etag());
     }
 }

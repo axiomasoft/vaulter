@@ -42,6 +42,7 @@ use Vaulter\Documents\Models\Revisions\DocumentRevisionPayload;
 use Vaulter\Documents\Models\Revisions\DocumentRevisionSyncState;
 use Vaulter\Documents\Operations\CommentOperations;
 use Vaulter\Documents\Operations\DocumentOperations;
+use Vaulter\Documents\Repositories\Comments\NodeCommentStoreRepository;
 use Vaulter\Documents\State\CollaborativeState;
 use Vaulter\Documents\State\DatabaseCollaborativeState;
 use Vaulter\Documents\Types\DocumentTypeRegistry;
@@ -79,6 +80,9 @@ final class BindingsRegistrar implements ModuleBindings
         $app->instance('vaulter.config_validator.documents', $validate);
         $app->tag('vaulter.config_validator.documents', ConfigValidCheck::TAG);
         ConfigSectionRegistration::registerValidator($app, 'vaulter.documents', $validate);
+
+        $app->bind('vaulter.documents.purge_comments', static fn (Container $app): \Closure => $app->make(NodeCommentStoreRepository::class)->purgeNodes(...));
+        $app->tag('vaulter.documents.purge_comments', 'vaulter.drive.before_node_purge');
 
         $app->scoped(DocumentTypeRegistry::class);
         $app->scoped(DocumentExporterRegistry::class);

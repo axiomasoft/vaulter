@@ -344,6 +344,7 @@ Vaulter\Documents\Data\Documents\DocumentMutationState
 
 Vaulter\Documents\Data\Snapshots\CommentSnapshot
 
+  readonly ?\DateTimeImmutable $deletedAt
   readonly ?\DateTimeImmutable $resolvedAt
   readonly ?array $anchor
   readonly ?string $parentId

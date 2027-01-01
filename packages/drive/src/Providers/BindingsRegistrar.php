@@ -35,7 +35,6 @@ use Vaulter\Drive\Configuration\SharingOptions;
 use Vaulter\Drive\Configuration\TrashOptions;
 use Vaulter\Drive\Configuration\UploadsOptions;
 use Vaulter\Drive\Configuration\UploadsScanOptions;
-use Vaulter\Drive\Content\DerivativeAdmission;
 use Vaulter\Drive\Content\DocumentPurgeLifecycle;
 use Vaulter\Drive\Content\NodeContentLifecycleRegistry;
 use Vaulter\Drive\Contracts\Content\ScanPolicyResolver;
@@ -109,7 +108,6 @@ final class BindingsRegistrar implements ModuleBindings
 
         $app->bind(ScanPolicyResolver::class, \Vaulter\Drive\Content\ScanPolicyResolver::class);
         $app->bind(\Vaulter\Drive\Content\ScanPolicyResolver::class);
-        $app->bind(DerivativeAdmission::class);
         $app->booted(function () use ($app): void {
             $this->validateScanner($app);
         });

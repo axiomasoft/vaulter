@@ -198,7 +198,6 @@ final class DriveModule implements ExtensionPlugin, WithCapabilities, WithConfig
             'activity',
             'drive_change_heads',
             'drive_changes',
-            'derivative_intents',
         ];
     }
 

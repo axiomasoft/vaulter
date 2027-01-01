@@ -3886,6 +3886,16 @@
                     "doc": [],
                     "hooks": []
                 },
+                "deletedAt": {
+                    "flags": 1,
+                    "type": "?DateTimeImmutable",
+                    "readonly": true,
+                    "visibility": "public",
+                    "static": false,
+                    "default": null,
+                    "doc": [],
+                    "hooks": []
+                },
                 "id": {
                     "flags": 1,
                     "type": "string",

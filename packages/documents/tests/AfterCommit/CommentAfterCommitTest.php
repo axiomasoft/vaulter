@@ -138,3 +138,69 @@ it('raises exactly one event per mutation through a faked dispatcher', function 
     Event::assertDispatchedTimes(CommentResolved::class, 1);
     Event::assertDispatchedTimes(CommentDeleted::class, 1);
 });
+
+it('records each deleted comment children first for own replies or Manage', function (bool $manage): void {
+    [$owner, $node] = afterCommitFixture();
+    AccessTestHelpers::grant($node, RoleRegistry::COMMENTER, subjectId: 2);
+    $author = Documents::comments($owner->actingAs(AccessTestHelpers::user(2)));
+    $actor = $manage ? Documents::comments($owner) : $author;
+    $root = $actor->add($node, new AddCommentInput('root'));
+    $reply = $author->add($node, new AddCommentInput('reply', parentId: $root->id));
+    $leaf = $author->add($node, new AddCommentInput('leaf', parentId: $reply->id));
+    $seen = afterCommitListen();
+
+    $actor->delete($node, $root);
+
+    expect(NodeComment::query()->count())->toBe(0)
+        ->and(array_map(static fn (CommentDeleted $event): string => $event->comment->id, $seen->getArrayCopy()))
+        ->toBe([$leaf->id, $reply->id, $root->id]);
+})->with([false, true]);
+
+it('records only the cleared root when a grandchild belongs to another author', function (): void {
+    [$owner, $node] = afterCommitFixture();
+    AccessTestHelpers::grant($node, RoleRegistry::COMMENTER, subjectId: 2);
+    $author = Documents::comments($owner->actingAs(AccessTestHelpers::user(2)));
+    $root = $author->add($node, new AddCommentInput('private'));
+    $reply = $author->add($node, new AddCommentInput('reply', parentId: $root->id));
+    Documents::comments($owner)->add($node, new AddCommentInput('leaf', parentId: $reply->id));
+    $seen = afterCommitListen();
+
+    $author->delete($node, $root);
+
+    expect($seen)->toHaveCount(1)
+        ->and($seen[0])->toBeInstanceOf(CommentDeleted::class)
+        ->and($seen[0]->comment->id)->toBe($root->id)
+        ->and($seen[0]->comment->body)->toBe('')
+        ->and($seen[0]->comment->deletedAt)->not->toBeNull()
+        ->and(NodeComment::query()->count())->toBe(3);
+});
+
+it('rolls back the whole thread and its events when an observer vetoes the root write', function (bool $tombstone): void {
+    [$owner, $node] = afterCommitFixture();
+    AccessTestHelpers::grant($node, RoleRegistry::COMMENTER, subjectId: 2);
+    $author = Documents::comments($owner->actingAs(AccessTestHelpers::user(2)));
+    $root = $author->add($node, new AddCommentInput('private'));
+    $reply = $author->add($node, new AddCommentInput('reply', parentId: $root->id));
+    $writer = $tombstone ? Documents::comments($owner) : $author;
+    $writer->add($node, new AddCommentInput('leaf', parentId: $reply->id));
+    $seen = afterCommitListen();
+
+    if ($tombstone) {
+        NodeComment::updating(static fn (): bool => false);
+    } else {
+        // Both replies have already been deleted when the root observer runs.
+        NodeComment::deleting(static fn (NodeComment $comment): bool => (string) $comment->id !== $root->id);
+    }
+
+    expect(fn () => $author->delete($node, $root))->toThrow(RuntimeException::class, $tombstone
+        ? 'Comment save was cancelled.'
+        : 'Comment deletion was cancelled.');
+    $saved = NodeComment::query()->findOrFail($root->id);
+    expect($saved->deleted_at)->toBeNull()
+        ->and($saved->body)->toBe('private')
+        ->and($saved->version)->toBe($root->version)
+        ->and(NodeComment::query()->count())->toBe(3)
+        ->and($seen)->toHaveCount(0)
+        ->and(Activity::query()->where('verb', 'comment.deleted')->exists())->toBeFalse()
+        ->and(OutboxEvent::query()->where('type', 'comment.deleted')->exists())->toBeFalse();
+})->with(['deleting' => false, 'updating' => true]);

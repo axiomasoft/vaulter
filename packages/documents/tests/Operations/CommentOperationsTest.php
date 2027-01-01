@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Vaulter\Data\Page;
 use Vaulter\Database\VaulterDatabase;
@@ -12,11 +13,13 @@ use Vaulter\Documents\Facades\Documents;
 use Vaulter\Documents\Models\Comments\NodeComment;
 use Vaulter\Documents\Tests\Document\DocumentTestHelpers;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Actions\Drives\PurgeDriveStepAction;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\DriveHandle;
 use Vaulter\Drive\Exceptions\Access\PermissionDeniedException;
 use Vaulter\Drive\Exceptions\Profiles\ProfileRestrictionException;
+use Vaulter\Drive\Models\Node;
 use Vaulter\Drive\Profiles\Profile;
 use Vaulter\Drive\Profiles\ProfileRegistry;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
@@ -187,6 +190,55 @@ it('deletes for the author or a manager only', function (): void {
     expect(NodeComment::query()->where('node_id', $node->id)->exists())->toBeFalse();
 });
 
+it('preserves a foreign reply hidden by a global scope when the author deletes the root', function (): void {
+    [$handle, $node] = commentsFixture();
+    $alice = Documents::comments(commenter($handle, $node, RoleRegistry::COMMENTER, 1));
+    $bob = Documents::comments(commenter($handle, $node, RoleRegistry::COMMENTER, 2));
+    $root = $alice->add($node, new AddCommentInput('private'));
+    $reply = $bob->add($node, new AddCommentInput('hidden', parentId: $root->id));
+
+    $scopes = NodeComment::getAllGlobalScopes();
+    try {
+        NodeComment::addGlobalScope('own', static fn (Builder $query) => $query->where('author_id', 1));
+        expect(NodeComment::query()->find($reply->id))->toBeNull();
+        $alice->delete($node, $root);
+    } finally {
+        NodeComment::setAllGlobalScopes($scopes);
+    }
+
+    $saved = NodeComment::query()->findOrFail($root->id);
+    expect($saved->deleted_at)->not->toBeNull()
+        ->and($saved->body)->toBe('')
+        ->and($saved->version)->toBe(1)
+        ->and(NodeComment::query()->findOrFail($reply->id)->body)->toBe('hidden');
+});
+
+it('inspects replies beyond the first page without hydrating reply models for a tombstone', function (): void {
+    [$handle, $node] = commentsFixture();
+    $alice = Documents::comments(commenter($handle, $node, RoleRegistry::COMMENTER, 1));
+    $bob = Documents::comments(commenter($handle, $node, RoleRegistry::COMMENTER, 2));
+    $root = $alice->add($node, new AddCommentInput('private'));
+    $template = NodeComment::query()->findOrFail($root->id);
+    app(VaulterDatabase::class)->write(static function () use ($template): void {
+        for ($i = 0; $i < 500; $i++) {
+            $template->replicate()->forceFill(['parent_id' => $template->id])->save();
+        }
+    });
+    $bob->add($node, new AddCommentInput('last', parentId: $root->id));
+    $hydrated = new ArrayObject;
+    NodeComment::retrieved(static function (NodeComment $comment) use ($hydrated): void {
+        if ($comment->parent_id !== null) {
+            $hydrated[] = $comment->id;
+        }
+    });
+
+    $alice->delete($node, $root);
+
+    expect($hydrated)->toHaveCount(0)
+        ->and($template->fresh()->deleted_at)->not->toBeNull()
+        ->and(NodeComment::query()->where('parent_id', $root->id)->count())->toBe(501);
+});
+
 it('applies the drive profile comments feature to every method', function (): void {
     [$handle, $node] = commentsFixture();
     $owner = commenter($handle, $node, RoleRegistry::OWNER, 1);
@@ -200,4 +252,37 @@ it('applies the drive profile comments feature to every method', function (): vo
         ->and(fn () => Documents::comments($owner)->add($node->id, new AddCommentInput('after')))->toThrow(ProfileRestrictionException::class)
         ->and(fn () => Documents::comments($owner)->resolve($node->id, $comment->id))->toThrow(ProfileRestrictionException::class)
         ->and(fn () => Documents::comments($owner)->delete($node->id, $comment->id))->toThrow(ProfileRestrictionException::class);
+});
+
+it('purges deep comment trees with their node', function (): void {
+    [$handle, $node] = commentsFixture();
+    $comments = Documents::comments(commenter($handle, $node, RoleRegistry::COMMENTER, 1));
+    $parent = null;
+    for ($i = 0; $i < 18; $i++) {
+        $parent = $comments->add($node, new AddCommentInput('nested', parentId: $parent?->id));
+    }
+
+    $scopes = NodeComment::getAllGlobalScopes();
+    try {
+        NodeComment::addGlobalScope('roots', static fn (Builder $query) => $query->whereNull('parent_id'));
+        $handle->nodes()->trash($node);
+        $handle->trash()->purge($node);
+    } finally {
+        NodeComment::setAllGlobalScopes($scopes);
+    }
+    expect(NodeComment::query()->where('node_id', $node->id)->exists())->toBeFalse();
+});
+
+it('drains replies even on nodes outside the root subtree during drive purge', function (): void {
+    [$handle, $node] = commentsFixture();
+    $comments = Documents::comments(commenter($handle, $node, RoleRegistry::COMMENTER, 1));
+    $root = $comments->add($node, new AddCommentInput('root'));
+    $comments->add($node, new AddCommentInput('reply', parentId: $root->id));
+    $driveId = $handle->model()->getKey();
+    $otherRoot = DocumentTestHelpers::drive()->root();
+    app(VaulterDatabase::class)->write(static fn () => Node::query()->whereKey($node->id)->update(['parent_id' => $otherRoot->id]));
+
+    $handle->delete();
+    expect(app(PurgeDriveStepAction::class)->execute($driveId))->toBeTrue()
+        ->and(NodeComment::query()->where('node_id', $node->id)->exists())->toBeFalse();
 });
