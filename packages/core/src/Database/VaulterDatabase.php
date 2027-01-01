@@ -244,9 +244,7 @@ final class VaulterDatabase
     {
         $this->requireTransaction('lockAggregate');
 
-        if ($this->driver() === 'pgsql') {
-            $this->advisoryLock('vaulter:'.$entity.':'.$id);
-
+        if ($this->advisoryLock('vaulter:'.$entity.':'.$id)) {
             return;
         }
 
@@ -280,13 +278,16 @@ final class VaulterDatabase
         $this->lockAggregate($entity, $id);
     }
 
-    public function advisoryLock(string $key): void
+    /** Returns false on drivers without transaction advisory locks. Callers must provide their own fallback. */
+    public function advisoryLock(string $key): bool
     {
         $this->requireTransaction('advisoryLock');
 
-        if ($this->driver() === 'pgsql') {
-            $this->connection()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+        if ($this->driver() !== 'pgsql') {
+            return false;
         }
+
+        return $this->connection()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
     }
 
     /**

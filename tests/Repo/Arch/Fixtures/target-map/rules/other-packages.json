@@ -829,6 +829,14 @@
             "action": "keep",
             "phase": "stay",
             "why": "media owns derived conversion metadata referencing v_media_attachments and v_blobs"
+        },
+        {
+            "match": "file",
+            "value": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+            "owner": "media",
+            "action": "keep",
+            "phase": "stay",
+            "why": "media owns collection slot locks for polymorphic attachments"
         }
     ]
 }

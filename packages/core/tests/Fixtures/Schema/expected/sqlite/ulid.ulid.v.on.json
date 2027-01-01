@@ -3626,6 +3626,61 @@
             },
             "create_sql": "CREATE TABLE \"v_media_conversions\" (\"id\" varchar not null, \"attachment_id\" varchar not null, \"blob_id\" varchar not null, \"conversion\" varchar not null, \"spec_hash\" varchar not null, \"mime_type\" varchar not null, \"size_bytes\" integer not null, \"width\" integer, \"height\" integer, \"created_at\" datetime, \"updated_at\" datetime, foreign key(\"attachment_id\") references \"v_media_attachments\"(\"id\") on delete cascade, foreign key(\"blob_id\") references \"v_blobs\"(\"id\") on delete restrict, primary key (\"id\"))"
         },
+        "v_media_slots": {
+            "columns": [
+                {
+                    "name": "model_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 1,
+                    "hidden": 0
+                },
+                {
+                    "name": "model_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 2,
+                    "hidden": 0
+                },
+                {
+                    "name": "collection",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 3,
+                    "hidden": 0
+                }
+            ],
+            "indexes": {
+                "sqlite_autoindex_v_media_slots_1": {
+                    "unique": 1,
+                    "origin": "pk",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "model_type",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "model_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "collection",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": null
+                }
+            },
+            "foreign_keys": [],
+            "create_sql": "CREATE TABLE \"v_media_slots\" (\"model_type\" varchar not null, \"model_id\" varchar not null, \"collection\" varchar not null, primary key (\"model_type\", \"model_id\", \"collection\"))"
+        },
         "v_node_comments": {
             "columns": [
                 {

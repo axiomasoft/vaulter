@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vaulter\Media\Repositories\Attachments;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Support\Collection;
 use Packman\Attributes\Internal;
 use Vaulter\Media\Models\Attachments\MediaAttachment;
@@ -88,8 +89,9 @@ final readonly class MediaAttachmentRepository
         ?string $collection = null,
         int|string|null $tenantId = null,
         bool $enforceTenant = false,
+        bool $forUpdate = false,
     ): array {
-        $query = MediaAttachment::query()
+        $query = $this->slotQuery($forUpdate)
             ->with(['blob', 'conversions.blob'])
             ->where('model_type', $modelType)
             ->where('model_id', $modelId);
@@ -110,7 +112,7 @@ final readonly class MediaAttachmentRepository
 
     public function countForSlot(string $modelType, int|string $modelId, string $collection): int
     {
-        return MediaAttachment::query()
+        return $this->slotQuery(true)
             ->where('model_type', $modelType)
             ->where('model_id', $modelId)
             ->where('collection', $collection)
@@ -119,13 +121,26 @@ final readonly class MediaAttachmentRepository
 
     public function nextSortOrder(string $modelType, int|string $modelId, string $collection): int
     {
-        $max = MediaAttachment::query()
+        $max = $this->slotQuery(true)
             ->where('model_type', $modelType)
             ->where('model_id', $modelId)
             ->where('collection', $collection)
             ->max('sort_order');
 
         return is_numeric($max) ? ((int) $max) + 1 : 0;
+    }
+
+    /** @return Builder<MediaAttachment> */
+    private function slotQuery(bool $forUpdate): Builder
+    {
+        $query = MediaAttachment::query();
+        // A surrounding InnoDB transaction may already have a repeatable-read snapshot
+        // from before the slot lock. Locking reads see the writer we just waited for.
+        if ($forUpdate && $query->getConnection() instanceof MySqlConnection) {
+            $query->lockForUpdate();
+        }
+
+        return $query;
     }
 
     public function updateSortOrder(MediaAttachment $attachment, int $sortOrder): void

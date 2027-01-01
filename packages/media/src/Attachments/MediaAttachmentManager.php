@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use RuntimeException;
+use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Configuration\IdsOptions;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Tenancy\TenantResolver;
@@ -112,7 +113,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         ): MediaAttachment {
             $modelType = $owner->getMorphClass();
             $modelId = $this->ownerKey($owner);
-            $this->lockSlot($modelType, $modelId, $collection);
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             if ($definition?->isSingleFile() === true) {
                 $this->clearSlotInTransaction($modelType, $modelId, $collection);
@@ -181,7 +182,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         ): MediaAttachment {
             $modelType = $owner->getMorphClass();
             $modelId = $this->ownerKey($owner);
-            $this->lockSlot($modelType, $modelId, $collection);
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             if ($definition?->isSingleFile() === true) {
                 $this->clearSlotInTransaction($modelType, $modelId, $collection);
@@ -299,8 +300,8 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $modelType = $owner->getMorphClass();
         $modelId = $this->ownerKey($owner);
 
-        $this->database->transaction(function () use ($modelType, $modelId, $collection, $attachmentIds): void {
-            $this->lockSlot($modelType, $modelId, $collection);
+        $this->database->transaction(function () use ($owner, $modelType, $modelId, $collection, $attachmentIds): void {
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             $existing = $this->attachments->listForOwner(
                 modelType: $modelType,
@@ -308,6 +309,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 collection: $collection,
                 tenantId: $this->currentTenantId(),
                 enforceTenant: $this->shouldEnforceTenant(),
+                forUpdate: true,
             );
 
             $byId = [];
@@ -381,6 +383,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $newlyCreated = [];
 
         $this->database->transaction(function () use (
+            $owner,
             $modelType,
             $modelId,
             $collection,
@@ -390,7 +393,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             $preparedBlobs,
             &$newlyCreated,
         ): void {
-            $this->lockSlot($modelType, $modelId, $collection);
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             $existing = $this->attachments->listForOwner(
                 modelType: $modelType,
@@ -398,6 +401,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 collection: $collection,
                 tenantId: $tenantId,
                 enforceTenant: $this->shouldEnforceTenant(),
+                forUpdate: true,
             );
 
             $existingById = [];
@@ -583,9 +587,9 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $modelType = $owner->getMorphClass();
         $modelId = $this->ownerKey($owner);
 
-        return $this->database->transaction(function () use ($modelType, $modelId, $collection): int {
+        return $this->database->transaction(function () use ($owner, $modelType, $modelId, $collection): int {
             if ($collection !== null) {
-                $this->lockSlot($modelType, $modelId, $collection);
+                $this->lockSlot($owner, $modelType, $modelId, $collection);
             }
 
             return $this->clearSlotInTransaction($modelType, $modelId, $collection);
@@ -1096,6 +1100,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             collection: $collection,
             tenantId: $this->currentTenantId(),
             enforceTenant: $this->shouldEnforceTenant(),
+            forUpdate: true,
         );
 
         foreach ($rows as $row) {
@@ -1253,9 +1258,26 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         );
     }
 
-    private function lockSlot(string $modelType, int|string $modelId, string $collection): void
+    private function lockSlot(Model $owner, string $modelType, int|string $modelId, string $collection): void
     {
-        $this->database->advisoryLock('vaulter:media_slot:'.$modelType.':'.Identity::stringify($modelId).':'.$collection);
+        if ($this->database->advisoryLock('vaulter:media_slot:'.$modelType.':'.Identity::stringify($modelId).':'.$collection)) {
+            return;
+        }
+
+        $connection = $this->database->connection();
+        // SQLite ignores FOR UPDATE. Start with a write there so even an empty slot is serialized.
+        if ($this->database->driver() !== 'sqlite' && $owner->getConnection() === $connection) {
+            $key = $owner->getKeyName();
+            $row = $connection->table($owner->getTable())->where($key, $modelId)->lockForUpdate()->first([$key]);
+            if ($row !== null) {
+                return;
+            }
+        }
+
+        // Both the insert and the duplicate-key update hold the write lock until commit.
+        $slot = ['model_type' => $modelType, 'model_id' => $modelId, 'collection' => $collection];
+        $connection->table($this->container->make(DatabaseOptions::class)->table('media_slots'))
+            ->upsert([$slot], array_keys($slot), ['collection']);
     }
 
     private function assertOwnerPersisted(Model $owner): void

@@ -4306,6 +4306,69 @@
             },
             "create_sql": "CREATE TABLE `custom_media_conversions` (\n  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `attachment_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `blob_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `conversion` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `spec_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `mime_type` varchar(127) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `size_bytes` bigint NOT NULL,\n  `width` int unsigned DEFAULT NULL,\n  `height` int unsigned DEFAULT NULL,\n  `created_at` timestamp NULL DEFAULT NULL,\n  `updated_at` timestamp NULL DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `custom_media_conversions_attachment_conv_uniq` (`attachment_id`,`conversion`),\n  KEY `custom_media_conversions_blob_idx` (`blob_id`),\n  KEY `custom_media_conversions_spec_idx` (`spec_hash`),\n  KEY `custom_media_conversions_attachment_id_index` (`attachment_id`),\n  KEY `custom_media_conversions_blob_id_index` (`blob_id`),\n  CONSTRAINT `custom_media_conversions_attachment_fk` FOREIGN KEY (`attachment_id`) REFERENCES `custom_media_attachments` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `custom_media_conversions_blob_fk` FOREIGN KEY (`blob_id`) REFERENCES `custom_blobs` (`id`) ON DELETE RESTRICT\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         },
+        "custom_media_slots": {
+            "columns": [
+                {
+                    "name": "model_type",
+                    "type": "varchar(191)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "model_id",
+                    "type": "bigint unsigned",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": null,
+                    "collation": null,
+                    "extra": "",
+                    "generation": ""
+                },
+                {
+                    "name": "collection",
+                    "type": "varchar(64)",
+                    "nullable": "NO",
+                    "default": null,
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "extra": "",
+                    "generation": ""
+                }
+            ],
+            "indexes": {
+                "PRIMARY": {
+                    "unique": true,
+                    "type": "BTREE",
+                    "visible": "YES",
+                    "parts": [
+                        {
+                            "column": "model_type",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "model_id",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        },
+                        {
+                            "column": "collection",
+                            "expression": null,
+                            "sub_part": null,
+                            "direction": "A"
+                        }
+                    ]
+                }
+            },
+            "constraints": [],
+            "create_sql": "CREATE TABLE `custom_media_slots` (\n  `model_type` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,\n  `model_id` bigint unsigned NOT NULL,\n  `collection` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,\n  PRIMARY KEY (`model_type`,`model_id`,`collection`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        },
         "custom_node_comments": {
             "columns": [
                 {

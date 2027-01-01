@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Contracts\Tenancy\TenantResolver;
+use Vaulter\Database\VaulterDatabase;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
 use Vaulter\Media\Cas\BlobGarbageCollector;
 use Vaulter\Media\Content\ImmutableContentIdentity;
@@ -24,6 +27,7 @@ use Vaulter\Media\Exceptions\Attachments\MediaCollectionConstraintException;
 use Vaulter\Media\Facades\Media;
 use Vaulter\Media\Models\Attachments\MediaAttachment;
 use Vaulter\Media\Models\Cas\Blob;
+use Vaulter\Media\Schema\MediaSchema;
 use Vaulter\Media\Tests\Fixtures\MediaTestImages;
 use Vaulter\Media\Tests\Fixtures\MutableTestTenantResolver;
 use Vaulter\Media\Tests\Fixtures\TestMediaEntry;
@@ -347,4 +351,91 @@ it('enforces multi-tenant isolation across browseAssets, find, attachBlob, and d
     Media::detach($attA->id);
     MutableTestTenantResolver::set('tenant-a');
     expect(Media::find($attA->id))->not->toBeNull();
+});
+
+it('locks an empty slot before replacement, limit checks and sort allocation', function (bool $remote): void {
+    $database = app(VaulterDatabase::class);
+    if ($database->driver() === 'pgsql') {
+        $this->markTestSkipped('PostgreSQL uses advisory locks.');
+    }
+
+    $entry = TestMediaEntry::query()->create(['title' => 'Slot']);
+    if ($remote) {
+        config()->set('database.connections.media_owner', ['driver' => 'sqlite', 'database' => ':memory:']);
+        $entry->setConnection('media_owner');
+    }
+
+    $connection = $database->connection();
+    $options = app(DatabaseOptions::class);
+    $slots = $options->table('media_slots');
+    $attachments = $options->table('media_attachments');
+    $queries = [];
+    $connection->listen(static function (QueryExecuted $event) use ($connection, $slots, $attachments, &$queries): void {
+        if ($event->connection === $connection && $connection->transactionLevel() > 0
+            && (str_contains($event->sql, $slots) || str_contains($event->sql, $attachments) || str_contains($event->sql, 'test_media_entries'))) {
+            $queries[] = strtolower($event->sql);
+        }
+    });
+
+    $usesSlot = $remote || $database->driver() === 'sqlite';
+    $assertLocked = static function (string $read) use (&$queries, $usesSlot, $slots, $attachments): void {
+        if ($usesSlot) {
+            expect($queries[0])->toStartWith('insert into')->toContain($slots);
+        } else {
+            expect($queries[0])->toContain('test_media_entries')->toEndWith('for update');
+        }
+        expect($queries[1])->toContain($attachments)->toContain($read);
+        $queries = [];
+    };
+
+    $input = MediaInput::fromString(MediaTestImages::png(32, 32, 1, 2, 3), 'slot.png');
+    $first = $entry->attachMedia($input)->toCollection('preview')->save();
+    $assertLocked('order by');
+    $replacement = $entry->attachExistingBlob($first->blobId)->toCollection('preview')->save();
+    $assertLocked('order by');
+    expect($entry->media('preview'))->toHaveCount(1)
+        ->and($entry->firstMedia('preview')?->id)->toBe($replacement->id);
+
+    $append = fn (string $slot) => $entry->attachExistingBlob($first->blobId)->toCollection($slot)->save();
+    foreach ([0, 1, 2] as $position) {
+        expect($append('gallery')->sortOrder)->toBe($position);
+        $assertLocked('count(');
+        expect($append('binary')->sortOrder)->toBe($position);
+        $assertLocked('max(');
+    }
+    expect(fn () => $append('gallery'))->toThrow(MediaCollectionConstraintException::class);
+    $assertLocked('count(');
+    expect($entry->media('gallery'))->toHaveCount(3)
+        ->and($connection->table($slots)->count())->toBe($usesSlot ? 3 : 0);
+})->with(['local owner' => false, 'remote owner' => true]);
+
+it('holds the SQLite writer lock through the outer transaction even for an empty slot', function (): void {
+    $database = app(VaulterDatabase::class);
+    if ($database->driver() !== 'sqlite') {
+        $this->markTestSkipped('SQLite writer contention.');
+    }
+
+    $entry = TestMediaEntry::query()->create(['title' => 'Concurrent writers']);
+    $file = tempnam(sys_get_temp_dir(), 'media-slots-');
+    $original = app(DatabaseOptions::class);
+    try {
+        config()->set('database.connections.slot_writer', ['driver' => 'sqlite', 'database' => $file]);
+        app()->instance(DatabaseOptions::class, new DatabaseOptions(connection: 'slot_writer'));
+        $schema = app(MediaSchema::class);
+        $schema->create('media_slots');
+        $schema->create('media_attachments');
+
+        $other = new PDO('sqlite:'.$file);
+        $other->exec('PRAGMA busy_timeout = 0');
+        $database->transaction(function () use ($entry, $other): void {
+            expect($entry->clearMediaCollection('preview'))->toBe(0);
+            expect(fn () => $other->exec('BEGIN IMMEDIATE'))->toThrow(PDOException::class, 'database is locked');
+        });
+
+        $other->exec('BEGIN IMMEDIATE');
+        $other->exec('ROLLBACK');
+    } finally {
+        app()->instance(DatabaseOptions::class, $original);
+        unlink($file);
+    }
 });

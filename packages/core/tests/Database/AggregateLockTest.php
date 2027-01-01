@@ -70,3 +70,10 @@ it('keeps the aggregate lock free of the entities of any module: the entity key 
     expect($source)->not->toContain("'drives'")
         ->and($source)->not->toContain('lockTree');
 });
+
+it('reports whether the driver acquired a transaction advisory lock', function (): void {
+    $database = app(VaulterDatabase::class);
+
+    expect($database->transaction(fn (): bool => $database->advisoryLock('media-slot-probe')))
+        ->toBe($database->driver() === 'pgsql');
+});

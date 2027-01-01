@@ -28,6 +28,7 @@ final class MediaSchema implements ModuleSchema
             'blob_references',
             'media_attachments',
             'media_conversions',
+            'media_slots',
         ];
     }
 
@@ -42,6 +43,7 @@ final class MediaSchema implements ModuleSchema
             new KeyColumnExpectation('media_attachments', 'blob_id', 'REF'),
             new KeyColumnExpectation('media_conversions', 'attachment_id', 'REF'),
             new KeyColumnExpectation('media_conversions', 'blob_id', 'REF'),
+            new KeyColumnExpectation('media_slots', 'model_id', 'HK'),
         ];
     }
 
@@ -55,6 +57,7 @@ final class MediaSchema implements ModuleSchema
                 'blob_references' => $this->defineBlobReferences(table: $table, ids: $ids),
                 'media_attachments' => $this->defineMediaAttachments(table: $table, ids: $ids),
                 'media_conversions' => $this->defineMediaConversions(table: $table, ids: $ids),
+                'media_slots' => $this->defineMediaSlots($table),
                 default => throw new InvalidArgumentException(sprintf('Unknown media entity [%s].', $entity)),
             };
         });
@@ -160,6 +163,15 @@ final class MediaSchema implements ModuleSchema
             ->references('id')
             ->on($this->helpers->table('blobs'))
             ->restrictOnDelete();
+    }
+
+    /** Stable lock targets even when a collection is empty and its owner is on another connection. */
+    private function defineMediaSlots(Blueprint $table): void
+    {
+        $table->string('model_type', 191);
+        HostKeyColumns::add(table: $table, column: 'model_id', nullable: false, index: false);
+        $table->string('collection', 64);
+        $table->primary(['model_type', 'model_id', 'collection']);
     }
 
     /**
