@@ -43,6 +43,9 @@ beforeEach(function (): void {
     $this->underscoreNode = $make('a_b');
     $this->ordinaryOne = $make('alpha');
     $this->ordinaryTwo = $make('bravo');
+    $make('Отчёт.pdf');
+    $make('café.pdf');
+    $make('strasse.pdf');
 });
 
 function searchNames(Drive $storage, string $term): array
@@ -71,3 +74,11 @@ it('plain substring search keeps working unchanged', function (): void {
 it('a compound term with "%" inside matches literally', function (): void {
     expect(searchNames($this->storage, '50% rep'))->toBe(['50% report']);
 });
+
+it('matches Unicode substrings using the node name key', function (string $term, string $name): void {
+    expect(searchNames($this->storage, $term))->toBe([$name]);
+})->with([
+    'Cyrillic case' => ['отчёт', 'Отчёт.pdf'],
+    'decomposed query against precomposed name' => ["cafe\u{0301}", 'café.pdf'],
+    'full case folding of sharp s' => ['straße', 'strasse.pdf'],
+]);

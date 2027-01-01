@@ -427,12 +427,12 @@ final class NodeReadRepository
         return $this->metrics->timing(
             name: 'vaulter_tree_query_duration_seconds',
             operation: function () use ($storage, $term): Builder {
-                $escaped = addcslashes(mb_strtolower($term), '%_\\');
+                $escaped = addcslashes(NodeName::key($term), '%_\\');
 
                 return $this->query()
                     ->treeOf($storage->id)
                     ->whereNull('trashed_at')
-                    ->whereRaw('lower(name) like ? escape ?', ['%'.$escaped.'%', '\\'])
+                    ->whereRaw('name_key like ? escape ?', ['%'.$escaped.'%', '\\'])
                     ->orderBy('name')
                     ->orderBy('id');
             },
