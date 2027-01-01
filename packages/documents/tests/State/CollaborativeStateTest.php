@@ -16,6 +16,8 @@ use Vaulter\Documents\State\CollaborativeStateTransition;
 use Vaulter\Documents\State\LockedDocumentState;
 use Vaulter\Documents\State\PendingMarker;
 use Vaulter\Documents\Tests\Fixtures\GrantedDocuments;
+use Vaulter\Documents\Tests\Fixtures\Types\ManagedNoteType;
+use Vaulter\Documents\Types\DocumentTypeRegistry;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
 use Vaulter\Drive\Models\Node;
 use Vaulter\Support\Identity;
@@ -89,6 +91,24 @@ it('locks the document of a node and reads its state', function (): void {
         ->and($locked->stateVersion)->toBe($document->state_version)
         ->and($locked->pending)->toBeNull()
         ->and($locked->trashed)->toBeFalse();
+});
+
+it('preserves empty objects and lists when locking managed content', function (): void {
+    $types = new DocumentTypeRegistry(app());
+    $types->register(ManagedNoteType::class);
+    $types->freeze();
+    app()->instance(DocumentTypeRegistry::class, $types);
+
+    $node = GrantedDocuments::document(
+        level: null,
+        content: OpaqueContent::fromArray(['items' => [new stdClass, []]]),
+        type: ManagedNoteType::KEY,
+    );
+
+    $locked = collabStateIn(static fn (CollaborativeState $state): LockedDocumentState => $state->lock($node->getKey()));
+
+    expect($locked->content['items'][0])->toBeInstanceOf(stdClass::class)
+        ->and($locked->content['items'][1])->toBe([]);
 });
 
 it('addresses a document by its aggregate id inside a transaction, distinct from the node id', function (): void {
