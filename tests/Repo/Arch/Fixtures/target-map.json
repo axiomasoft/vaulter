@@ -13789,6 +13789,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Events/Outbox/OutboxConsumerTuning.php",
+            "fqcn": "Vaulter\\Events\\Outbox\\OutboxConsumerTuning",
+            "kind": "interface",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Events\\Outbox\\OutboxConsumerTuning",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Events\\Outbox\\OutboxConsumerTuning"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Events/Outbox/OutboxEnvelope.php",
             "fqcn": "Vaulter\\Events\\Outbox\\OutboxEnvelope",
             "kind": "final-class",

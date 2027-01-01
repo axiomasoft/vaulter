@@ -355,6 +355,10 @@ Vaulter\Events\Outbox\OutboxConsumer spi:implement since 1.0 interface
   public function id(): string
   public function subscribes(Vaulter\Events\EventTypeContract $type): bool
 
+Vaulter\Events\Outbox\OutboxConsumerTuning spi:implement since 1.0 interface
+  public function batchSize(): ?int
+  public function leaseSeconds(): ?int
+
 Vaulter\Events\Outbox\OutboxEnvelope spi:call since 1.0 final readonly class
   public const array FORBIDDEN_KEYS = ['name', 'from_name', 'to_name', 'path', 'mime', 'mime_type', 'content', 'token', 'token_hash', 'token_prefix', 'secret', 'password', 'ip', 'user_agent', 'request_id', 'storage_path']
   public const string SCOPE_DRIVE = 'drive'

@@ -6,6 +6,7 @@ namespace Vaulter\Events\Outbox;
 
 use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use LogicException;
@@ -325,6 +326,23 @@ final readonly class OutboxStore
         $ceiling = min($this->config->backoffCapSeconds, $this->config->backoffBaseSeconds * (2 ** min($attempts, 30)));
 
         return random_int(0, max($ceiling, 0));
+    }
+
+    public function renew(string $eventId, string $consumerId, int $generation, DateTimeInterface $leaseUntil): bool
+    {
+        $lease = $this->deliveries()
+            ->where('event_id', $eventId)
+            ->where('consumer_id', $consumerId)
+            ->where('state', DeliveryState::Leased->value)
+            ->where('lease_generation', $generation);
+
+        if ($lease->update(['lease_expires_at' => $leaseUntil]) === 1) {
+            return true;
+        }
+
+        // MySQL reports zero changed rows when claim and renewal fall in the same second.
+        return in_array($this->database->driver(), ['mysql', 'mariadb'], true)
+            && $lease->useWritePdo()->where('lease_expires_at', $leaseUntil)->exists();
     }
 
     /**

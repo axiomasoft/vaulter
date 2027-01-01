@@ -60,14 +60,15 @@ final readonly class OutboxRelay
      *
      * @return array<string, int>
      */
-    public function pass(?string $only = null, ?int $limit = null): array
+    public function pass(?string $only = null, ?int $limit = null, bool $maintenance = true): array
     {
         return $this->metrics->timing(
             name: 'vaulter_outbox_relay_duration_seconds',
-            operation: function () use ($only, $limit): array {
+            operation: function () use ($only, $limit, $maintenance): array {
                 $consumers = $this->consumers();
-                $now = CarbonImmutable::now();
-                $this->store->register(array_map(static fn (OutboxConsumer $c): DeliveryClass => $c->deliveryClass(), $consumers), $now);
+                if ($maintenance) {
+                    $this->store->register(array_map(static fn (OutboxConsumer $c): DeliveryClass => $c->deliveryClass(), $consumers), CarbonImmutable::now());
+                }
 
                 $finished = [];
                 foreach ($consumers as $id => $consumer) {
@@ -75,7 +76,17 @@ final readonly class OutboxRelay
                         continue;
                     }
                     $this->reconcile($id, $consumer, CarbonImmutable::now());
-                    $finished[$id] = $this->deliver($id, $consumer, $limit ?? $this->config->batch);
+                    $tuning = $consumer instanceof OutboxConsumerTuning ? $consumer : null;
+                    $batch = $limit ?? $tuning?->batchSize() ?? $this->config->batch;
+                    $seconds = $tuning?->leaseSeconds() ?? $this->config->leaseSeconds;
+                    if ($batch < 1 || $seconds < 1) {
+                        throw new LogicException(sprintf('[Vaulter] Invalid batch size or lease duration for "%s".', $id));
+                    }
+                    $finished[$id] = $this->deliver($id, $consumer, $batch, $seconds);
+                }
+
+                if (!$maintenance) {
+                    return $finished;
                 }
 
                 foreach ($this->store->detachExpired(CarbonImmutable::now()->subSeconds($this->config->maxConsumerHoldSeconds), CarbonImmutable::now()) as $id => $events) {
@@ -170,10 +181,10 @@ final readonly class OutboxRelay
         }
     }
 
-    private function deliver(string $id, OutboxConsumer $consumer, int $limit): int
+    private function deliver(string $id, OutboxConsumer $consumer, int $limit, int $seconds): int
     {
         $now = CarbonImmutable::now();
-        $claims = $this->store->claim($id, $this->owner(), $now, $this->config->leaseSeconds, $limit, $this->config->maxAttempts);
+        $claims = $this->store->claim($id, $this->owner(), $now, $seconds, $limit, $this->config->maxAttempts);
         if ($claims === []) {
             return 0;
         }
@@ -189,6 +200,12 @@ final readonly class OutboxRelay
         $context = $this->container->make(RestoreTenantContext::class);
         $finished = 0;
         foreach ($claims as $claim) {
+            if (!$this->store->renew($claim['event_id'], $id, $claim['generation'], CarbonImmutable::now()->addSeconds($seconds))) {
+                $this->metrics->counter(name: 'vaulter_outbox_lease_lost_total', labels: ['consumer' => $id]);
+
+                continue;
+            }
+
             $finished += $this->consumeClaim(
                 $id,
                 $claim,

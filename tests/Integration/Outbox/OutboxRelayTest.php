@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Packman\Context\Contracts\ContextResolverInterface;
 use Packman\Context\Data\ScopeRef;
@@ -17,8 +18,10 @@ use Vaulter\Events\Outbox\DeliveryControl;
 use Vaulter\Events\Outbox\DeliveryState;
 use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Events\Outbox\OutboxConsumer;
+use Vaulter\Events\Outbox\OutboxConsumerTuning;
 use Vaulter\Events\Outbox\OutboxEnvelope;
 use Vaulter\Events\Outbox\OutboxRelay;
+use Vaulter\Events\Outbox\OutboxSchedule;
 use Vaulter\Events\Outbox\OutboxStore;
 use Vaulter\Integration\Tests\Concerns\EnablesWebhooksModule;
 use Vaulter\Integration\Tests\Outbox\Fixtures\EphemeralConsumer;
@@ -586,4 +589,103 @@ it('runs a single pass for one consumer with vaulter:relay', function (): void {
     expect(rowOf($ephemeral, EphemeralConsumer::ID)['state'])->toBe('done')
         ->and(rowOf($durable)['state'])->toBe('pending');
     $this->artisan('vaulter:relay', ['--consumer' => 'test.unknown'])->assertExitCode(1);
+});
+
+it('renews only the generation that still owns a leased delivery', function (): void {
+    $store = app(OutboxStore::class);
+    $event = eventFor(ScriptedConsumer::ID);
+    $now = CarbonImmutable::now();
+    $first = $store->claim(ScriptedConsumer::ID, 'first', $now, 1, 1)[0];
+    $until = $now->addSeconds(10);
+    expect($store->renew($event->event_id, ScriptedConsumer::ID, $first['generation'], $until))->toBeTrue()
+        ->and($store->renew($event->event_id, ScriptedConsumer::ID, $first['generation'], $until))->toBeTrue()
+        ->and($store->claim(ScriptedConsumer::ID, 'second', $now->addSeconds(2), 5, 1))->toBe([]);
+
+    $store->claim(ScriptedConsumer::ID, 'second', $until->addSecond(), 5, 1);
+    $next = $store->claim(ScriptedConsumer::ID, 'second', $until->addMinute(), 5, 1)[0];
+    expect($next['generation'])->toBeGreaterThan($first['generation'])
+        ->and($store->renew($event->event_id, ScriptedConsumer::ID, $first['generation'], $until->addHour()))->toBeFalse()
+        ->and(rowOf($event)['lease_owner'])->toBe('second');
+});
+
+it('skips a later claim taken over during the first delivery', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $first = eventFor(ScriptedConsumer::ID);
+    $second = eventFor(ScriptedConsumer::ID);
+    app()->instance(ScriptedConsumer::class, new class extends ScriptedConsumer
+    {
+        public function consume(OutboxEnvelope $envelope, DeliveryControl $control): ConsumeResult
+        {
+            app(VaulterDatabase::class)->connection()->table(app(DatabaseOptions::class)->table(OutboxStore::DELIVERIES))
+                ->where('consumer_id', self::ID)->where('event_id', '!=', $envelope->eventId)
+                ->where('state', 'leased')->increment('lease_generation', 1, ['lease_owner' => 'successor']);
+
+            return parent::consume($envelope, $control);
+        }
+    });
+
+    expect(relayPass())->toBe([ScriptedConsumer::ID => 1])
+        ->and(ScriptedConsumer::$consumed)->toBe([ScriptedConsumer::ID.':'.$first->event_id])
+        ->and(rowOf($second))->toMatchArray(['state' => 'leased', 'lease_owner' => 'successor', 'attempts' => 0]);
+    $this->metrics->assertCounter('vaulter_outbox_lease_lost_total', ['consumer' => ScriptedConsumer::ID]);
+});
+
+it('uses the consumer batch and refreshes its tuned lease before each delivery', function (): void {
+    $this->freezeTime();
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $consumer = new class extends ScriptedConsumer implements OutboxConsumerTuning
+    {
+        public array $durations = [];
+
+        public function batchSize(): ?int
+        {
+            return 2;
+        }
+
+        public function leaseSeconds(): ?int
+        {
+            return 17;
+        }
+
+        public function consume(OutboxEnvelope $envelope, DeliveryControl $control): ConsumeResult
+        {
+            $row = WebhookTestHelpers::outboxDelivery($envelope->eventId, self::ID);
+            $this->durations[] = CarbonImmutable::parse($row['lease_expires_at'])->getTimestamp() - now()->getTimestamp();
+            CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(5));
+
+            return parent::consume($envelope, $control);
+        }
+    };
+    app()->instance(ScriptedConsumer::class, $consumer);
+    eventFor(ScriptedConsumer::ID);
+    eventFor(ScriptedConsumer::ID);
+    $third = eventFor(ScriptedConsumer::ID);
+
+    expect(relayPass())->toBe([ScriptedConsumer::ID => 2])
+        ->and($consumer->durations)->toBe([17, 17])
+        ->and(rowOf($third)['state'])->toBe('pending');
+});
+
+it('schedules independent background relay mutexes with one maintenance owner', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class, EphemeralConsumer::ID => EphemeralConsumer::class]);
+    $schedule = new Schedule;
+    app(OutboxSchedule::class)->define($schedule, app('config'));
+    [$first, $second] = $schedule->events();
+    expect($first->command)->toContain('--consumer='.ScriptedConsumer::ID)->not->toContain('--skip-maintenance')
+        ->and($second->command)->toContain('--consumer='.EphemeralConsumer::ID, '--skip-maintenance')
+        ->and($first->mutexName())->not->toBe($second->mutexName());
+    foreach ([$first, $second] as $task) {
+        expect($task->runInBackground)->toBeTrue()
+            ->and($task->withoutOverlapping)->toBeTrue()
+            ->and($task->onOneServer)->toBeTrue();
+    }
+});
+
+it('polls an idle daemon until the deadline and caps the final sleep', function (): void {
+    relayConsumers([]);
+    $start = hrtime(true);
+    $this->artisan('vaulter:relay', ['--daemon' => true, '--sleep-ms' => 700, '--max-seconds' => 1])->assertSuccessful();
+    $elapsed = (hrtime(true) - $start) / 1_000_000_000;
+    $passes = array_filter($this->metrics->emissions(), static fn (array $metric): bool => $metric['name'] === 'vaulter_outbox_relay_duration_seconds');
+    expect($elapsed)->toBeBetween(0.99, 1.35)->and($passes)->toHaveCount(2);
 });

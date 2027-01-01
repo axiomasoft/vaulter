@@ -373,19 +373,28 @@ The outbox relay (D29). One pass registers the outbox consumers of the module gr
 older graph missed — only for events older than `outbox.settle_window_seconds` — delivers
 the due rows under a fenced lease with full-jitter retries and a dead-letter state, and
 detaches the consumers paused longer than `outbox.max_consumer_hold_seconds` with an
-explicit gap. Without `--once` it repeats passes while work remains, for at most
-`--max-seconds`. Several relays may run at once. See [The outbox](/concepts/events-outbox).
+explicit gap. The scheduler runs each consumer in the background with its own overlap
+lock. The first handles registration and holds for all consumers. Each delivery lease
+is renewed before consumption. Consumers can implement `OutboxConsumerTuning` to set
+a batch size and lease duration. An explicit `--limit` takes precedence.
+
+By default the relay repeats passes until idle or the time limit. With `--daemon` it
+keeps polling when idle, shortening the last sleep to fit the deadline. The current
+pass finishes on timeout or, with PCNTL, SIGTERM or SIGINT. `--once` takes precedence. See [The outbox](/concepts/events-outbox).
 
 ```
 vaulter:relay
     {--consumer=}       Only this outbox consumer (registration and holds still cover all)
     {--limit=}          Deliveries leased per consumer and pass (default outbox.batch)
     {--once}            Run a single pass
+    {--daemon}          Keep polling when idle
+    {--sleep-ms=250}    Milliseconds between idle daemon polls
+    {--skip-maintenance} Let another relay handle registration, holds and gauges
     {--max-seconds=50}  Stop starting passes after this many seconds
 ```
 
 ```bash
-php artisan vaulter:relay
+php artisan vaulter:relay --daemon --max-seconds=55
 php artisan vaulter:relay --consumer=webhooks.fanout --once
 ```
 
@@ -597,7 +606,7 @@ Schedule::command('vaulter:changes:prune')->daily();
 | `vaulter:modules` | List the Vaulter modules, their activation and what they contribute | `[--json]` |
 | `vaulter:operations` | List the mutating operations with their concurrency and idempotency policies. | `[--json]` |
 | `vaulter:outbox:prune` | Delete outbox events and deliveries past their retention without losing undelivered ones. | — |
-| `vaulter:relay` | Relay the outbox to its consumers: register, reconcile, deliver, hold. | `[--consumer [CONSUMER]] [--limit [LIMIT]] [--once] [--max-seconds [MAX-SECONDS]]` |
+| `vaulter:relay` | Relay the outbox to its consumers: register, reconcile, deliver, hold. | `[--consumer [CONSUMER]] [--limit [LIMIT]] [--once] [--daemon] [--sleep-ms [SLEEP-MS]] [--skip-maintenance] [--max-seconds [MAX-SECONDS]]` |
 | `vaulter:relay:replay` | Replay a range of the outbox to one consumer, or acknowledge its gap. | `[--consumer [CONSUMER]] [--from [FROM]] [--to [TO]] [--ack-only]` |
 | `vaulter:revisions:prune` | Delete non-current file revisions past their profile retention policy. | `[--drive [DRIVE]] [--dry-run]` |
 | `vaulter:rls:install` | Install PostgreSQL Row-Level Security policies, security_invoker views and roles for Vaulter tables. | `[--schema [SCHEMA]] [--prefix [PREFIX]] [--role [ROLE]] [--migrator-role [MIGRATOR-ROLE]] [--roles] [--dry-run]` |
