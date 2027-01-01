@@ -135,6 +135,6 @@ interface MediaLibrary
      */
     public function browseAssets(?AssetQuery $query = null): Page;
 
-    /** Resolve a displayable preview snapshot for a standalone blob ID in the current tenant scope. */
+    /** Resolve a displayable preview snapshot for an attached media blob in the current tenant scope. */
     public function assetForBlob(int|string $blobId): ?MediaAssetSnapshot;
 }

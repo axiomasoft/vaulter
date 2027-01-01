@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Vaulter\Filament\Support;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Internal;
 use Vaulter\Filament\Forms\Components\VaulterFileUpload;
 use Vaulter\Filament\Forms\Components\VaulterMediaPicker;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
+use Vaulter\Media\Contracts\Cas\BlobStore;
+use Vaulter\Media\Contracts\Cas\ContentStore;
 use Vaulter\Media\Data\Snapshots\BlobSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaAssetSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot;
@@ -18,15 +23,14 @@ use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 use Vaulter\Media\ValueObjects\Attachments\MediaInput;
 
 /**
- * Pure state-normalization & synchronization helper for {@see VaulterFileUpload}
+ * State normalization, authorization and synchronization for {@see VaulterFileUpload}
  * and {@see VaulterMediaPicker}.
- *
- * Operates exclusively through the public {@see Media} facade and immutable snapshots.
  *
  * @phpstan-type MediaItem array{
  *     key: string,
  *     attachment_id: string|null,
  *     blob_id: string|null,
+ *     blob_ref?: string|null,
  *     name: string,
  *     file_name: string,
  *     mime_type: string,
@@ -43,6 +47,35 @@ use Vaulter\Media\ValueObjects\Attachments\MediaInput;
 #[Internal]
 final class MediaFieldState
 {
+    public static function issueBlobRef(string $blobId, string $statePath, string $referenceScope, int $ttlSeconds = 86400): string
+    {
+        return Crypt::encryptString(json_encode([
+            'blob_id' => $blobId,
+            'state_path' => $statePath,
+            'scope' => $referenceScope,
+            'exp' => now()->getTimestamp() + $ttlSeconds,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    public static function verifyBlobRef(?string $token, string $blobId, string $statePath, string $referenceScope): bool
+    {
+        if ($token === null || $token === '') {
+            return false;
+        }
+
+        try {
+            $payload = json_decode(Crypt::decryptString($token), true);
+        } catch (DecryptException) {
+            return false;
+        }
+
+        return is_array($payload)
+            && is_int($payload['exp'] ?? null) && $payload['exp'] > now()->getTimestamp()
+            && is_string($payload['blob_id'] ?? null) && hash_equals($blobId, $payload['blob_id'])
+            && is_string($payload['state_path'] ?? null) && hash_equals($statePath, $payload['state_path'])
+            && is_string($payload['scope'] ?? null) && hash_equals($referenceScope, $payload['scope']);
+    }
+
     /**
      * Hydrate field state from persisted collection attachment snapshots.
      *
@@ -173,7 +206,7 @@ final class MediaFieldState
         }
 
         if (!is_array($raw)) {
-            return self::fromStandaloneValue($raw);
+            $raw = [$raw];
         }
 
         $items = [];
@@ -181,10 +214,8 @@ final class MediaFieldState
             if (self::isItemArray($entry)) {
                 $items[] = self::normalizeItem($entry);
             } elseif (is_int($entry) || (is_string($entry) && trim($entry) !== '')) {
-                $hydrated = self::fromStandaloneValue($entry);
-                if ($hydrated !== []) {
-                    $items[] = $hydrated[0];
-                }
+                // Never resolve URLs from raw Livewire state.
+                $items[] = self::normalizeItem(['blob_id' => trim((string) $entry)]);
             }
         }
 
@@ -217,20 +248,28 @@ final class MediaFieldState
      * Convert raw field state (normalized items, raw blob IDs, UploadedFiles, or MediaInputs)
      * into an ordered list of {@see SyncAttachmentItem} objects for {@see Media::syncCollection()}.
      *
+     * @param  array<int|string, string> $allowedBlobIds
+     * @param  list<string>              $acceptedMimeTypes
      * @return list<SyncAttachmentItem>
      */
-    public static function toSyncItems(mixed $rawState, bool $multiple): array
-    {
+    public static function toSyncItems(
+        mixed $rawState,
+        bool $multiple,
+        ?string $statePath = null,
+        ?string $referenceScope = null,
+        array $allowedBlobIds = [],
+        bool $requireSignedRef = false,
+        array $acceptedMimeTypes = [],
+        ?int $maxFileSizeBytes = null,
+        ?int $maxFiles = null,
+    ): array {
         if ($rawState === null || $rawState === '' || $rawState === []) {
             return [];
         }
 
-        $entries = self::isItemArray($rawState) || !is_array($rawState)
-            ? [$rawState]
-            : array_values($rawState);
-
-        if (!$multiple && count($entries) > 1) {
-            $entries = [array_last($entries)];
+        $entries = self::boundedEntries($rawState, $multiple, $maxFiles, $statePath);
+        if ($requireSignedRef) {
+            self::checkReferences($entries, $statePath, $referenceScope, $allowedBlobIds, $acceptedMimeTypes, $maxFileSizeBytes);
         }
 
         $syncItems = [];
@@ -296,7 +335,8 @@ final class MediaFieldState
     /**
      * Dehydrate standalone field state into a single blob ID (`?string`) or ordered `list<string>`.
      *
-     * @param  list<string>             $acceptedMimeTypes
+     * @param  list<string>              $acceptedMimeTypes
+     * @param  array<int|string, string> $allowedBlobIds
      * @return string|list<string>|null
      */
     public static function dehydrateStandalone(
@@ -306,14 +346,20 @@ final class MediaFieldState
         array $acceptedMimeTypes = [],
         ?int $maxFileSizeBytes = null,
         ?string $disk = null,
+        ?string $statePath = null,
+        ?string $referenceScope = null,
+        array $allowedBlobIds = [],
+        bool $requireSignedRef = false,
+        ?int $maxFiles = null,
     ): string|array|null {
         if ($rawState === null || $rawState === '' || $rawState === []) {
             return $multiple ? [] : null;
         }
 
-        $entries = self::isItemArray($rawState) || !is_array($rawState)
-            ? [$rawState]
-            : array_values($rawState);
+        $entries = self::boundedEntries($rawState, $multiple, $maxFiles, $statePath);
+        if ($requireSignedRef) {
+            self::checkReferences($entries, $statePath, $referenceScope, $allowedBlobIds, $acceptedMimeTypes, $maxFileSizeBytes);
+        }
 
         $blobIds = [];
         foreach ($entries as $entry) {
@@ -352,6 +398,103 @@ final class MediaFieldState
         }
 
         return $blobIds !== [] ? array_last($blobIds) : null;
+    }
+
+    /** @return list<mixed> */
+    private static function boundedEntries(mixed $rawState, bool $multiple, ?int $maxFiles, ?string $statePath): array
+    {
+        $entries = self::isItemArray($rawState) || !is_array($rawState)
+            ? [$rawState]
+            : array_values($rawState);
+
+        if (!$multiple && count($entries) > 1) {
+            $entries = [array_last($entries)];
+        }
+        if ($maxFiles !== null && count($entries) > $maxFiles) {
+            throw ValidationException::withMessages([$statePath => "You may select at most {$maxFiles} files."]);
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @param list<mixed>               $entries
+     * @param array<int|string, string> $allowedBlobIds    Persisted attachments are keyed by "att:<id>".
+     * @param list<string>              $acceptedMimeTypes
+     */
+    private static function checkReferences(array $entries, ?string $statePath, ?string $referenceScope, array $allowedBlobIds, array $acceptedMimeTypes, ?int $maxFileSizeBytes): void
+    {
+        if ($statePath === null || $referenceScope === null) {
+            throw ValidationException::withMessages([$statePath => 'Invalid media reference.']);
+        }
+
+        $ids = [];
+        foreach ($entries as $entry) {
+            if ($entry instanceof UploadedFile || $entry instanceof MediaInput) {
+                continue;
+            }
+
+            $item = self::isItemArray($entry) ? self::normalizeItem($entry) : [];
+            $id = is_string($entry) || is_int($entry) ? trim((string) $entry) : ($item['blob_id'] ?? null);
+            $attachment = $item['attachment_id'] ?? null;
+            if ($attachment !== null) {
+                $persisted = $allowedBlobIds['att:'.$attachment] ?? null;
+                if ($persisted === null || ($id !== null && $id !== $persisted)) {
+                    throw ValidationException::withMessages([$statePath => 'Invalid media attachment.']);
+                }
+                $id = $persisted;
+            }
+
+            if ($id === null || (!in_array($id, $allowedBlobIds, true)
+                && !self::verifyBlobRef($item['blob_ref'] ?? null, $id, $statePath, $referenceScope))) {
+                throw ValidationException::withMessages([$statePath => 'Invalid media reference.']);
+            }
+
+            $ids[$id] = $id;
+        }
+
+        foreach ($ids as $id) {
+            try {
+                self::checkBlobConstraints($id, $statePath, $acceptedMimeTypes, $maxFileSizeBytes);
+            } catch (MediaCollectionConstraintException $e) {
+                throw ValidationException::withMessages([$statePath => $e->getMessage()]);
+            }
+        }
+    }
+
+    /** @param list<string> $acceptedMimeTypes */
+    private static function checkBlobConstraints(string $id, string $statePath, array $acceptedMimeTypes, ?int $maxFileSizeBytes): void
+    {
+        if (Media::availableBlob($id) === null) {
+            throw ValidationException::withMessages([$statePath => 'Media unavailable.']);
+        }
+        if ($acceptedMimeTypes === [] && $maxFileSizeBytes === null) {
+            return;
+        }
+
+        $asset = Media::assetForBlob($id);
+        if ($asset !== null) {
+            self::assertConstraints($asset->sizeBytes, $asset->mimeType, $statePath, $acceptedMimeTypes, $maxFileSizeBytes);
+
+            return;
+        }
+
+        // Standalone uploads have no attachment metadata. Inspect only authorized bytes.
+        $stream = app(BlobStore::class)->read($id);
+        if ($stream === null) {
+            throw ValidationException::withMessages([$statePath => 'Media unavailable.']);
+        }
+        try {
+            $staged = app(ContentStore::class)->stage($stream);
+            try {
+                $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($staged->path());
+                self::assertConstraints($staged->sizeBytes(), is_string($mime) ? $mime : 'application/octet-stream', $statePath, $acceptedMimeTypes, $maxFileSizeBytes);
+            } finally {
+                $staged->discard();
+            }
+        } finally {
+            fclose($stream);
+        }
     }
 
     /**
@@ -510,7 +653,12 @@ final class MediaFieldState
         array $acceptedMimeTypes,
         ?int $maxFileSizeBytes,
     ): void {
-        $size = $file->getSize();
+        self::assertConstraints($file->getSize(), $file->getMimeType() ?? 'application/octet-stream', $collection, $acceptedMimeTypes, $maxFileSizeBytes);
+    }
+
+    /** @param list<string> $acceptedMimeTypes */
+    private static function assertConstraints(int|false $size, string $mime, string $collection, array $acceptedMimeTypes, ?int $maxFileSizeBytes): void
+    {
         if ($maxFileSizeBytes !== null && is_int($size) && $size > $maxFileSizeBytes) {
             throw MediaCollectionConstraintException::fileTooLarge($collection, $size, $maxFileSizeBytes);
         }
@@ -519,7 +667,7 @@ final class MediaFieldState
             return;
         }
 
-        $detectedMime = strtolower($file->getMimeType() ?? 'application/octet-stream');
+        $detectedMime = strtolower($mime);
         foreach ($acceptedMimeTypes as $pattern) {
             $normalized = strtolower(trim($pattern));
             if ($normalized === '' || $normalized === '*/*' || $normalized === $detectedMime) {
@@ -577,7 +725,7 @@ final class MediaFieldState
 
         $asset = Media::assetForBlob($blob->id);
         $url = $asset?->url;
-        $previewUrl = $asset !== null ? ($asset->previewUrl ?? $url) : $url;
+        $previewUrl = $asset->previewUrl ?? $url;
 
         return [
             'key' => 'blob:'.$blob->id.':'.bin2hex(random_bytes(4)),
@@ -643,6 +791,7 @@ final class MediaFieldState
             'key' => $key,
             'attachment_id' => $attachmentId,
             'blob_id' => $blobId,
+            'blob_ref' => is_string($raw['blob_ref'] ?? null) ? $raw['blob_ref'] : null,
             'name' => $name,
             'file_name' => $fileName,
             'mime_type' => $mimeType,
