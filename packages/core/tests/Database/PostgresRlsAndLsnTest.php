@@ -35,6 +35,84 @@ it('builds idempotent PG RLS, view security_invoker, and role DDL statements', f
         ->and($roleSql)->toContain('NOBYPASSRLS');
 });
 
+it('protects document content through its owner and grants all prefixed tables', function (): void {
+    $children = [
+        'doc_document_payloads' => ['doc_documents', 'document_id', 'bigint'],
+        'doc_document_sync_states' => ['doc_documents', 'document_id', 'bigint'],
+        'doc_document_revision_payloads' => ['doc_document_revisions', 'revision_id', 'uuid'],
+        'doc_document_revision_sync_states' => ['doc_document_revisions', 'revision_id', 'uuid'],
+    ];
+    $rows = [];
+    foreach (array_keys($children) as $table) {
+        $rows[] = (object) ['table_name' => $table, 'column_type' => null];
+    }
+    $rows[] = (object) ['table_name' => 'doc_documents', 'column_type' => 'bigint'];
+    $rows[] = (object) ['table_name' => 'doc_document_revisions', 'column_type' => 'uuid'];
+    $rows[] = (object) ['table_name' => 'doc_unowned', 'column_type' => null];
+
+    $connection = Mockery::mock(Connection::class);
+    $connection->shouldReceive('getDriverName')->andReturn('pgsql');
+    $connection->shouldReceive('select')->with(Mockery::pattern('/LEFT JOIN pg_catalog.pg_attribute/'), ['tenant_id', 'archive', 'doc\\_%'])->andReturn($rows);
+    $connection->shouldReceive('select')->with(Mockery::pattern('/AS view_name/'), ['archive', 'doc\\_%'])->andReturn([]);
+    $manager = Mockery::mock(DatabaseManager::class);
+    $manager->shouldReceive('connection')->andReturn($connection);
+    $database = new VaulterDatabase(app(DatabaseOptions::class), $manager, app());
+    app()->instance(VaulterDatabase::class, $database);
+    $builder = new RlsPolicyBuilder($database);
+    app()->instance(RlsPolicyBuilder::class, $builder);
+
+    $plan = $builder->buildPlan('doc_', 'archive', withRoles: true);
+    expect($plan['uncovered'])->toBe(['doc_unowned'])
+        ->and($plan['tables'])->toHaveCount(6)->not->toContain('doc_unowned')
+        ->and($plan['statements'])->not->toContain('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "archive"."doc_unowned" TO "vaulter_runtime"');
+
+    foreach ($children as $table => [$parent, $key, $type]) {
+        $tenant = "(SELECT current_setting('vaulter.bypass', true)) = 'on' OR ((SELECT current_setting('vaulter.central', true)) = 'on' AND p.\"tenant_id\" IS NULL) OR p.\"tenant_id\" = (SELECT NULLIF(current_setting('vaulter.tenant_id', true), '')::$type)";
+        $predicate = "EXISTS (SELECT 1 FROM \"archive\".\"$parent\" p WHERE p.\"id\" = \"$table\".\"$key\" AND ($tenant))";
+        expect($plan['statements'])->toContain(
+            "CREATE POLICY \"vaulter_rls_tenant_isolation\" ON \"archive\".\"$table\" AS RESTRICTIVE FOR ALL TO \"vaulter_runtime\" USING ($predicate) WITH CHECK ($predicate)",
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE \"archive\".\"$table\" TO \"vaulter_runtime\"",
+        );
+    }
+
+    $this->artisan('vaulter:rls:install', ['--dry-run' => true, '--prefix' => 'doc_', '--schema' => 'archive'])
+        ->expectsOutputToContain('EXISTS (SELECT 1 FROM "archive"."doc_documents"')
+        ->expectsOutput('-- No RLS policy generated for archive.doc_unowned')
+        ->assertSuccessful();
+});
+
+it('enforces document ownership for runtime reads and writes on PostgreSQL', function (): void {
+    $connection = app(VaulterDatabase::class)->connection();
+    $connection->beginTransaction();
+    try {
+        $connection->unprepared('CREATE TABLE probe_documents (id bigint PRIMARY KEY, tenant_id bigint)');
+        $connection->unprepared('CREATE TABLE probe_document_payloads (document_id bigint REFERENCES probe_documents)');
+        $connection->unprepared('CREATE TABLE probe_other (id bigint)');
+        $connection->unprepared('INSERT INTO probe_documents VALUES (1, 101), (2, 202), (3, NULL)');
+        $connection->unprepared('INSERT INTO probe_document_payloads VALUES (1), (2), (3)');
+
+        $this->artisan('vaulter:rls:install', ['--prefix' => 'probe_', '--roles' => true])
+            ->expectsOutput('-- No RLS policy generated for public.probe_other')
+            ->assertSuccessful();
+
+        $connection->unprepared('SET LOCAL ROLE vaulter_runtime');
+        $visible = fn () => $connection->table('probe_document_payloads')->orderBy('document_id')->pluck('document_id')->all();
+        $connection->unprepared("SET LOCAL vaulter.tenant_id = '101'; SET LOCAL vaulter.central = 'off'; SET LOCAL vaulter.bypass = 'off'");
+        expect($visible())->toBe([1]);
+        $connection->unprepared("SET LOCAL vaulter.tenant_id = ''; SET LOCAL vaulter.central = 'on'");
+        expect($visible())->toBe([3]);
+        $connection->unprepared("SET LOCAL vaulter.bypass = 'on'");
+        expect($visible())->toBe([1, 2, 3]);
+
+        $connection->unprepared("SET LOCAL vaulter.bypass = 'off'");
+        $connection->table('probe_document_payloads')->insert(['document_id' => 3]);
+        expect(fn () => $connection->table('probe_document_payloads')->insert(['document_id' => 2]))
+            ->toThrow(QueryException::class, 'row-level security');
+    } finally {
+        $connection->rollBack();
+    }
+})->group('engine:pgsql', 'database');
+
 it('sets allow-listed isolation before transaction-local RLS settings', function (string $level): void {
     $connection = new class(new PDO('sqlite::memory:')) extends Connection
     {

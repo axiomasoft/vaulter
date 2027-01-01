@@ -53,24 +53,26 @@ final class InstallRlsCommand extends Command
             foreach ($plan['statements'] as $statement) {
                 $this->line($statement.';');
             }
+        } else {
+            $plan = $builder->install(
+                prefix: $prefix,
+                schema: $schema,
+                runtimeRole: $runtimeRole,
+                migratorRole: $migratorRole,
+                withRoles: $withRoles,
+            );
 
-            return self::SUCCESS;
+            $this->components->info(sprintf(
+                'PostgreSQL RLS configured: %d table(s), %d view(s), %d statement(s).',
+                count($plan['tables']),
+                count($plan['views']),
+                count($plan['statements']),
+            ));
         }
 
-        $plan = $builder->install(
-            prefix: $prefix,
-            schema: $schema,
-            runtimeRole: $runtimeRole,
-            migratorRole: $migratorRole,
-            withRoles: $withRoles,
-        );
-
-        $this->components->info(sprintf(
-            'PostgreSQL RLS configured: %d table(s), %d view(s), %d statement(s).',
-            count($plan['tables']),
-            count($plan['views']),
-            count($plan['statements']),
-        ));
+        foreach ($plan['uncovered'] as $table) {
+            $this->warn(sprintf('-- No RLS policy generated for %s.%s', $schema, $table));
+        }
 
         return self::SUCCESS;
     }
