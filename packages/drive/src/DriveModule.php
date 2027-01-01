@@ -65,6 +65,7 @@ use Vaulter\Drive\Contracts\Uploads\UploadInspector;
 use Vaulter\Drive\Contracts\Uploads\UploadProtocolHandler;
 use Vaulter\Drive\Doctor\Checks\AccessDriverCheck;
 use Vaulter\Drive\Doctor\Checks\SchemaIntegrityCheck;
+use Vaulter\Drive\Doctor\CustodyAnchorsCheck;
 use Vaulter\Drive\Doctor\DedupScopeCheck;
 use Vaulter\Drive\Doctor\DiskProbeCheck;
 use Vaulter\Drive\Doctor\DrivesDeletingCheck;
@@ -126,6 +127,7 @@ final class DriveModule implements ExtensionPlugin, WithCapabilities, WithConfig
         'drive.scan.policy' => ScanPolicyCheck::class,
         'drive.scan.obligations' => ScanObligationsCheck::class,
         'drive.scan.scope' => ScanScopeCheck::class,
+        'drive.custody_anchors' => CustodyAnchorsCheck::class,
         'drive.drives.deleting' => DrivesDeletingCheck::class,
         'drive.drives.usage' => DrivesUsageCheck::class,
         'media.disk.probe' => DiskProbeCheck::class,

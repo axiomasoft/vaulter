@@ -18,6 +18,7 @@ use Throwable;
  * superseding a held revision, and restoring an older revision with HTTP 423 Locked
  * (`ERR_LEGAL_HOLD` / `vaulter.custody.retention_locked`) whenever:
  * - `litigation_hold === true`,
+ * - a calendar profile has no computable retention horizon,
  * - an open-ended event-driven profile is active (`retention_until === null` with no release event), or
  * - `retention_until > nowUtc`.
  *
@@ -99,6 +100,10 @@ final readonly class NodeDeletionGuard
 
         if ($openEnded) {
             return $this->lockedDecision('open_ended_event_hold_active', $profileCode, $retainUntil);
+        }
+
+        if ($retainUntil === null && $profile !== null && $profile['kind'] === 'calendar') {
+            return $this->lockedDecision('retention_anchor_missing', $profileCode, null);
         }
 
         if ($retainUntil !== null && $retainUntil > $now) {
@@ -370,7 +375,10 @@ final readonly class NodeDeletionGuard
             if (!is_string($raw['retention_profile']) || trim($raw['retention_profile']) === '') {
                 throw new InvalidArgumentException('Custody retention_profile must be a non-empty registered profile code.');
             }
-            RetentionProfileRegistry::get($raw['retention_profile']);
+            $profile = RetentionProfileRegistry::get($raw['retention_profile']);
+            if ($profile['kind'] === 'calendar' && !isset($raw['anchor_at']) && !isset($raw['retention_until'])) {
+                throw new InvalidArgumentException('Custody calendar retention profiles require anchor_at or retention_until.');
+            }
         }
 
         foreach (['retention_until', 'event_released_at', 'anchor_at'] as $dateKey) {
