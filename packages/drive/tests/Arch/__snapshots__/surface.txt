@@ -315,6 +315,9 @@ Vaulter\Drive\Contracts\Access\BreakGlassAuditSink spi:implement since 1.0 inter
 Vaulter\Drive\Contracts\Access\BreakGlassPolicy spi:implement since 1.0 interface
   public function resolve(Illuminate\Contracts\Auth\Access\Authorizable $actor, Vaulter\Drive\Access\ValueObjects\AccessScope $scope, ?Vaulter\Drive\Data\Snapshots\NodeSnapshot $node = null): ?Vaulter\Drive\Access\ValueObjects\Decision
 
+Vaulter\Drive\Contracts\Access\EnumeratesCandidateDrives spi:implement since 1.0 interface
+  public function candidateDriveIds(Illuminate\Contracts\Auth\Access\Authorizable $actor): array
+
 Vaulter\Drive\Contracts\Access\EnumeratesRoleSubjects spi:implement since 1.0 interface
 
 Vaulter\Drive\Contracts\Access\GrantAuthoritativeDriver spi:implement since 1.0 interface

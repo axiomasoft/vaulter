@@ -2,15 +2,20 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\DB;
 use Vaulter\Contracts\Tenancy\TenantResolver;
+use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
+use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Contracts\Access\EnumeratesCandidateDrives;
 use Vaulter\Drive\Data\ListOptions;
 use Vaulter\Drive\Enums\Access\GrantScope;
 use Vaulter\Drive\Enums\NodeSort;
 use Vaulter\Drive\Exceptions\Nodes\InvalidCursorException;
 use Vaulter\Drive\Facades\Vaulter;
 use Vaulter\Drive\Models\Access\NodeGrant;
+use Vaulter\Drive\Repositories\NodeReadRepository;
 use Vaulter\Drive\Testing\Access\AccessTestHelpers;
 use Vaulter\Testing\Tenancy\MutableTenantResolver;
 
@@ -164,4 +169,98 @@ it('keeps the lookup and the listing inside the current tenant', function (): vo
     expect(listedDriveIds(Vaulter::drives($this->actor)))->toBe([(string) $b->getKey()])
         ->and(Vaulter::findDriveById($a->getKey()))->toBeNull()
         ->and(Vaulter::findDriveById($b->getKey()))->not->toBeNull();
+});
+
+it('resumes empty and short drive pages after the last scanned candidate', function (): void {
+    config()->set('vaulter-drive.listing.scan_budget', 2);
+    $expected = [];
+    foreach ([false, false, true, false, true] as $visible) {
+        $drive = AccessTestHelpers::storage();
+        $node = $visible ? $drive->rootNode()->firstOrFail() : AccessTestHelpers::folder($drive, null, 'Inner');
+        AccessTestHelpers::grant($node, RoleRegistry::READER, scope: GrantScope::Item);
+        if ($visible) {
+            $expected[] = (string) $drive->id;
+        }
+    }
+
+    $empty = Vaulter::drives($this->actor);
+    expect($empty->items)->toBe([])
+        ->and($empty->scanned)->toBe(2)
+        ->and($empty->nextCursor)->not->toBeNull();
+
+    $short = Vaulter::drives($this->actor, new ListOptions(cursor: $empty->nextCursor));
+    expect(listedDriveIds($short))->toBe([$expected[0]])
+        ->and($short->scanned)->toBe(2)
+        ->and($short->nextCursor)->not->toBeNull();
+
+    $last = Vaulter::drives($this->actor, new ListOptions(cursor: $short->nextCursor));
+    expect(listedDriveIds($last))->toBe([$expected[1]])
+        ->and($last->scanned)->toBe(1)
+        ->and($last->nextCursor)->toBeNull();
+});
+
+it('scans only granted and actor-owned drives on the database lane', function (): void {
+    AccessTestHelpers::storage();
+    AccessTestHelpers::storage();
+    Vaulter::drive($this->actor)->model();
+    $drive = AccessTestHelpers::storage();
+    AccessTestHelpers::grant($drive->rootNode()->firstOrFail(), RoleRegistry::READER);
+
+    $page = Vaulter::drives($this->actor);
+    expect($page->scanned)->toBe(2)
+        ->and(listedDriveIds($page))->toContain((string) $drive->id);
+});
+
+it('bounds a non-enumerating role scan and resumes on the next candidate', function (): void {
+    config()->set('vaulter-drive.access.permission_driver', 'gate');
+    config()->set('vaulter-drive.listing.scan_budget', 1);
+    AccessTestHelpers::storage();
+    $drive = AccessTestHelpers::storage();
+    AccessTestHelpers::grant($drive->rootNode()->firstOrFail(), RoleRegistry::READER);
+
+    $first = Vaulter::drives($this->actor);
+    expect($first->items)->toBe([])
+        ->and($first->scanned)->toBe(1)
+        ->and($first->nextCursor)->not->toBeNull();
+
+    $second = Vaulter::drives($this->actor, new ListOptions(cursor: $first->nextCursor));
+    expect(listedDriveIds($second))->toBe([(string) $drive->id])
+        ->and($second->scanned)->toBe(1)
+        ->and($second->nextCursor)->toBeNull();
+});
+
+it('limits role candidates to enumerated drives and still checks their roots', function (): void {
+    $other = AccessTestHelpers::storage();
+    $hidden = AccessTestHelpers::storage();
+    $visible = AccessTestHelpers::storage();
+    AccessTestHelpers::grant($visible->rootNode()->firstOrFail(), RoleRegistry::READER);
+
+    $driver = new class([$hidden->id, $visible->id]) extends DatabasePermissionDriver implements EnumeratesCandidateDrives
+    {
+        public function __construct(private array $ids) {}
+
+        public function isGrantAuthoritative(): bool
+        {
+            return false;
+        }
+
+        public function candidateDriveIds(Authorizable $actor): array
+        {
+            return $this->ids;
+        }
+    };
+    app()->instance($driver::class, $driver);
+    config()->set('vaulter-drive.access.permission_drivers.enumerating', $driver::class);
+    config()->set('vaulter-drive.access.permission_driver', 'enumerating');
+    app()->forgetInstance(PermissionDriverManager::class);
+
+    $page = Vaulter::drives($this->actor);
+    expect($page->scanned)->toBe(2)
+        ->and(listedDriveIds($page))->toBe([(string) $visible->id]);
+
+    $repository = app(NodeReadRepository::class);
+    foreach ([$repository->candidateNodeIds($this->actor), $repository->queryForUser($this->actor)->pluck('id')->all()] as $ids) {
+        expect($ids)->toContain($visible->root_node_id, $hidden->root_node_id)
+            ->not->toContain($other->root_node_id);
+    }
 });
