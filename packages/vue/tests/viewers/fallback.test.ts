@@ -7,6 +7,7 @@ import { builtinViewers, VIEWER_KEYS } from '../../src/viewers/builtin'
 import { createViewerRegistry, viewerRegistryKey, type ViewerEntry } from '../../src/viewers/registry'
 import { vaulterClientKey } from '../../src/composables/useVaulterClient'
 import { createVaulterI18n, vaulterI18nKey, type VaulterI18nOptions } from '../../src/i18n'
+import { deferred } from '../support/deferred'
 import { makeDocument, makeFile, makePresentation, settle, stubClient } from '../support/nodes'
 import type { Node } from '../../src/api/types'
 
@@ -285,4 +286,65 @@ describe('built-in preview viewers', () => {
     expect(calls).toHaveLength(1)
     expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
+})
+
+describe.each([
+  { key: VIEWER_KEYS.imagePreview, selector: 'img' },
+  { key: VIEWER_KEYS.pdfPreview, selector: 'iframe' },
+])('$key lifecycle', ({ key, selector }) => {
+  it('reloads when the file or its head revision changes', async () => {
+    let count = 0
+    URL.createObjectURL = vi.fn(() => `blob:preview-${++count}`)
+    URL.revokeObjectURL = vi.fn()
+    const file = {
+      revision_id: 'r1', revision_number: 1, mime: null,
+      size_bytes: 3, sha256: 'a'.repeat(64), scan_status: 'clean' as const,
+    }
+    const node = makeFile({ id: '8', file, presentation: makePresentation({ key }) })
+    const { wrapper, calls } = mountViewer(node, {
+      respond: () => new Response('abc', { headers: { 'X-Vaulter-Api-Version': '1' } }),
+    })
+    await settle()
+    expect(wrapper.get(selector).attributes('src')).toBe('blob:preview-1')
+
+    const second = { ...node, id: '9' }
+    await wrapper.setProps({ node: second })
+    await settle()
+    expect(wrapper.get(selector).attributes('src')).toBe('blob:preview-2')
+
+    await wrapper.setProps({ node: { ...second, file: { ...file, revision_id: 'r2' } } })
+    await settle()
+    expect(wrapper.get(selector).attributes('src')).toBe('blob:preview-3')
+    expect(calls.map(call => call.url)).toEqual(['/files/8/download', '/files/9/download', '/files/9/download'])
+    wrapper.unmount()
+    expect(vi.mocked(URL.revokeObjectURL).mock.calls).toEqual([
+      ['blob:preview-1'], ['blob:preview-2'], ['blob:preview-3'],
+    ])
+  })
+
+  it('revokes an object URL created after unmount', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:late')
+    URL.revokeObjectURL = vi.fn()
+    const bytes = deferred<Blob>()
+    const response = new Response(null, { headers: { 'X-Vaulter-Api-Version': '1' } })
+    const read = vi.spyOn(response, 'blob').mockReturnValue(bytes.promise)
+    const node = makeFile({ presentation: makePresentation({ key }) })
+    const { wrapper } = mountViewer(node, { respond: () => response })
+    await settle()
+    expect(read).toHaveBeenCalledOnce()
+
+    wrapper.unmount()
+    bytes.resolve(new Blob(['late']))
+    await settle()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:late')
+  })
+})
+
+it('keeps the document viewer mounted when its ETag changes', async () => {
+  const setup = vi.fn(() => () => h('div'))
+  const node = makeDocument()
+  const { wrapper } = mountViewer(node, { viewers: { [VIEWER_KEYS.tiptap]: defineComponent({ setup }) } })
+  await wrapper.setProps({ node: { ...node, etag: '"updated"' } })
+  expect(setup).toHaveBeenCalledOnce()
+  wrapper.unmount()
 })
