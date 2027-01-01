@@ -18,6 +18,7 @@ const { t } = useVaulterI18n()
 const src = ref<string | null>(null)
 const failed = ref(false)
 const useAnchor = ref(false)
+let disposed = false
 
 onMounted(async () => {
   if (!props.node.abilities.download) {
@@ -25,7 +26,12 @@ onMounted(async () => {
   }
   try {
     const blob = await client.files.download(props.node.id)
-    src.value = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
+    const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
+    if (disposed) {
+      URL.revokeObjectURL(url)
+      return
+    }
+    src.value = url
   } catch (error) {
     if (isContentUnavailable(error)) {
       failed.value = true
@@ -40,6 +46,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   if (src.value !== null) {
     URL.revokeObjectURL(src.value)
   }
