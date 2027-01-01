@@ -55,6 +55,7 @@ Vaulter\Drive\Contracts\DriveHandle
   extension(string $operations): object
   files(): \Vaulter\Drive\Contracts\FileOperations
   folders(): \Vaulter\Drive\Contracts\FolderOperations
+  listings(): \Vaulter\Drive\Operations\DriveListings
   nodes(): \Vaulter\Drive\Contracts\NodeOperations
   profile(): \Vaulter\Drive\Profiles\Profile
   quota(): \Vaulter\Drive\Data\Snapshots\QuotaSnapshot
