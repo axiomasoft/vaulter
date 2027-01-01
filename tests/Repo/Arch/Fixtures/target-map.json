@@ -366,15 +366,6 @@
         },
         {
             "action": "keep",
-            "file": "packages/drive/database/migrations/0001_01_01_000222_create_derivative_intents.php",
-            "note": null,
-            "owner": "drive",
-            "package": "drive",
-            "phase": "stay",
-            "role": "migration"
-        },
-        {
-            "action": "keep",
             "file": "packages/drive/routes/drive.php",
             "note": null,
             "owner": "drive",
@@ -6225,20 +6216,6 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Drive\\Content\\CopyDestinationAdmission"
-        },
-        {
-            "action": "keep",
-            "eloquent": false,
-            "file": "packages/drive/src/Content/DerivativeAdmission.php",
-            "fqcn": "Vaulter\\Drive\\Content\\DerivativeAdmission",
-            "kind": "final-class",
-            "note": null,
-            "owner": "drive",
-            "package": "drive",
-            "phase": "stay",
-            "rule": "other-packages:prefix:Vaulter\\Drive\\",
-            "surface": "Internal",
-            "target_fqcn": "Vaulter\\Drive\\Content\\DerivativeAdmission"
         },
         {
             "action": "keep",

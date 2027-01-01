@@ -67,43 +67,4 @@ final readonly class ScanAdmission
         }
         $revision->forceFill(['scan_status' => ($pending ? ScanStatus::Pending : ($clean ? ScanStatus::Clean : ($failed ? ScanStatus::Failed : ScanStatus::NotRequired)))->value])->save();
     }
-
-    /**
-     * Admit a derivative job after verifying the revision is not quarantined.
-     *
-     * @return array<string, mixed>
-     */
-    public function admitDerivative(
-        DriveContext $context,
-        FileRevision $revision,
-        string $operationId,
-        string $derivativeKind,
-        DerivativeAdmission $derivatives,
-        int $reservedBytes = 0,
-    ): array {
-        if ($this->evidence->infected($revision)) {
-            throw new ContentQuarantinedException;
-        }
-
-        $revisionId = $revision->getKey();
-        if ((!is_string($revisionId) && !is_int($revisionId)) || $revisionId === '') {
-            throw new LogicException('Derivative admission requires a persisted source revision.');
-        }
-        $actor = $context->actor->ref();
-
-        $tenantId = $context->drive->tenant_id;
-
-        return $derivatives->admit(
-            operationId: $operationId,
-            tenantId: is_int($tenantId) || is_string($tenantId) ? $tenantId : null,
-            driveId: (string) $context->driveId(),
-            nodeId: (string) $revision->file()->firstOrFail()->node_id,
-            sourceRevisionId: (string) $revisionId,
-            sourceBlobId: (string) $revision->blob_id,
-            derivativeKind: $derivativeKind,
-            actorType: $actor->type ?? throw new LogicException('Derivative admission requires an identified actor.'),
-            actorId: $actor->id === null ? null : (string) $actor->id,
-            reservedBytes: $reservedBytes,
-        );
-    }
 }
