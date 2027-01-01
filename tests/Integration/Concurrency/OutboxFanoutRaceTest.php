@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Vaulter\Configuration\DatabaseOptions;
+use Vaulter\Configuration\OutboxOptions;
 use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Events\Outbox\OutboxRelay;
 use Vaulter\Events\Outbox\OutboxStore;
@@ -107,6 +108,11 @@ it('resumes a delivery after its relay is killed in the middle of a chunk', func
     Bus::fake();
     expect(app(OutboxRelay::class)->pass())->toBe([WebhookFanoutConsumer::ID => 0]);
     $this->travel(61)->seconds();
+    // Expired-lease recovery moves the delivery back to pending with a retry backoff of at least 1s.
+    expect(app(OutboxRelay::class)->pass())->toBe([WebhookFanoutConsumer::ID => 0])
+        ->and(WebhookTestHelpers::outboxDelivery($message->event_id)['state'])->toBe('pending');
+    $options = app(OutboxOptions::class);
+    $this->travel(max(1, min($options->backoffCapSeconds, $options->backoffBaseSeconds * 2)) + 1)->seconds();
     expect(app(OutboxRelay::class)->pass())->toBe([WebhookFanoutConsumer::ID => 1]);
 
     $endpointIds = WebhookDelivery::query()->where('event_id', 'killed')->pluck('endpoint_id');
