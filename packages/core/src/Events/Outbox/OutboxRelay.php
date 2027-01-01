@@ -22,6 +22,8 @@ use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Kernel;
 use Vaulter\Modules\SlotContribution;
 use Vaulter\Observability\OtlpOpenTelemetryTraceRecorder;
+use Vaulter\Tenancy\RestoreTenantContext;
+use Vaulter\Tenancy\TenancyBypass;
 
 /**
  * The relay of the outbox, run by `vaulter:relay`. One pass:
@@ -58,14 +60,15 @@ final readonly class OutboxRelay
      *
      * @return array<string, int>
      */
-    public function pass(?string $only = null, ?int $limit = null): array
+    public function pass(?string $only = null, ?int $limit = null, bool $maintenance = true): array
     {
         return $this->metrics->timing(
             name: 'vaulter_outbox_relay_duration_seconds',
-            operation: function () use ($only, $limit): array {
+            operation: function () use ($only, $limit, $maintenance): array {
                 $consumers = $this->consumers();
-                $now = CarbonImmutable::now();
-                $this->store->register(array_map(static fn (OutboxConsumer $c): DeliveryClass => $c->deliveryClass(), $consumers), $now);
+                if ($maintenance) {
+                    $this->store->register(array_map(static fn (OutboxConsumer $c): DeliveryClass => $c->deliveryClass(), $consumers), CarbonImmutable::now());
+                }
 
                 $finished = [];
                 foreach ($consumers as $id => $consumer) {
@@ -73,7 +76,17 @@ final readonly class OutboxRelay
                         continue;
                     }
                     $this->reconcile($id, $consumer, CarbonImmutable::now());
-                    $finished[$id] = $this->deliver($id, $consumer, $limit ?? $this->config->batch);
+                    $tuning = $consumer instanceof OutboxConsumerTuning ? $consumer : null;
+                    $batch = $limit ?? $tuning?->batchSize() ?? $this->config->batch;
+                    $seconds = $tuning?->leaseSeconds() ?? $this->config->leaseSeconds;
+                    if ($batch < 1 || $seconds < 1) {
+                        throw new LogicException(sprintf('[Vaulter] Invalid batch size or lease duration for "%s".', $id));
+                    }
+                    $finished[$id] = $this->deliver($id, $consumer, $batch, $seconds);
+                }
+
+                if (!$maintenance) {
+                    return $finished;
                 }
 
                 foreach ($this->store->detachExpired(CarbonImmutable::now()->subSeconds($this->config->maxConsumerHoldSeconds), CarbonImmutable::now()) as $id => $events) {
@@ -168,48 +181,47 @@ final readonly class OutboxRelay
         }
     }
 
-    private function deliver(string $id, OutboxConsumer $consumer, int $limit): int
+    private function deliver(string $id, OutboxConsumer $consumer, int $limit, int $seconds): int
     {
         $now = CarbonImmutable::now();
-        $claims = $this->store->claim($id, $this->owner(), $now, $this->config->leaseSeconds, $limit);
+        $claims = $this->store->claim($id, $this->owner(), $now, $seconds, $limit, $this->config->maxAttempts);
         if ($claims === []) {
             return 0;
         }
 
         /** @var class-string<OutboxEvent> $model */
         $model = $this->vaulterConfig->outboxModel();
-        $events = $model::whereIn('event_id', array_column($claims, 'event_id'))->get()->keyBy('event_id');
+        $bypass = $this->container->make(TenancyBypass::class);
+        $events = $bypass->run(fn () => $this->database->read(
+            static fn () => $model::whereIn('event_id', array_column($claims, 'event_id'))->get()->keyBy('event_id'),
+        ));
 
         $otlpTracer = $this->resolveOtlpTracer();
+        $context = $this->container->make(RestoreTenantContext::class);
         $finished = 0;
+        foreach ($claims as $claim) {
+            if (!$this->store->renew($claim['event_id'], $id, $claim['generation'], CarbonImmutable::now()->addSeconds($seconds))) {
+                $this->metrics->counter(name: 'vaulter_outbox_lease_lost_total', labels: ['consumer' => $id]);
 
-        if ($otlpTracer === null) {
-            foreach ($claims as $claim) {
-                $finished += $this->consumeClaim(
-                    $id,
-                    $claim,
-                    $events->get($claim['event_id']),
-                    static fn (OutboxEvent $event, DeliveryControl $control): ConsumeResult => $consumer->consume($event->toEnvelope(), $control),
-                );
+                continue;
             }
 
-            return $finished;
-        }
-
-        foreach ($claims as $claim) {
             $finished += $this->consumeClaim(
                 $id,
                 $claim,
                 $events->get($claim['event_id']),
-                static function (OutboxEvent $event, DeliveryControl $control) use ($consumer, $id, $otlpTracer): ConsumeResult {
-                    $traceparent = $event->traceparent();
-                    if ($traceparent === null) {
-                        return $consumer->consume($event->toEnvelope(), $control);
+                static function (OutboxEvent $event, DeliveryControl $control) use ($consumer, $id, $otlpTracer, $context): ConsumeResult {
+                    $envelope = $event->toEnvelope();
+                    $consume = static fn (): ConsumeResult => $consumer->consume($envelope, $control);
+                    $deliver = static fn (): ConsumeResult => $context->deliver($envelope->tenantId, $consume);
+                    $traceparent = $otlpTracer === null ? null : $event->traceparent();
+                    if ($otlpTracer === null || $traceparent === null) {
+                        return $deliver();
                     }
 
                     return $otlpTracer->linkedSpan(
                         name: 'vaulter.outbox.deliver',
-                        operation: static fn (): ConsumeResult => $consumer->consume($event->toEnvelope(), $control),
+                        operation: $deliver,
                         attributes: [
                             'vaulter.outbox.consumer' => $id,
                             'vaulter.outbox.event_type' => $event->type,
@@ -247,8 +259,8 @@ final readonly class OutboxRelay
     private function consumeClaim(string $id, array $claim, mixed $event, callable $consume): int
     {
         if (!$event instanceof OutboxEvent) {
-            // Retention never deletes an event with an open row; a host that deleted it by hand loses it here.
-            return (int) $this->finish($id, $claim, ConsumeResult::dead('the outbox event is gone'));
+            // An older installed policy may ignore bypass. A miss cannot prove deletion, so use the retry budget.
+            return (int) $this->finish($id, $claim, ConsumeResult::retry('the outbox event is not visible'));
         }
 
         $control = new DeliveryControl($this->database, $this->tables, $claim['event_id'], $id, $claim['generation'], $claim['continuation']);
@@ -275,7 +287,7 @@ final readonly class OutboxRelay
             ConsumeResult::DONE => [DeliveryState::Done, null],
             ConsumeResult::RETRY => $attempts >= $this->config->maxAttempts
                 ? [DeliveryState::Dead, null]
-                : [DeliveryState::Pending, $now->addSeconds($this->backoff($attempts))],
+                : [DeliveryState::Pending, $now->addSeconds($this->store->backoff($attempts))],
             default => [DeliveryState::Dead, null],
         };
 
@@ -293,14 +305,6 @@ final readonly class OutboxRelay
         };
 
         return $state !== DeliveryState::Pending;
-    }
-
-    /** Full jitter: a random delay up to min(cap, base · 2^attempts). */
-    private function backoff(int $attempts): int
-    {
-        $ceiling = min($this->config->backoffCapSeconds, $this->config->backoffBaseSeconds * (2 ** min($attempts, 30)));
-
-        return random_int(0, max($ceiling, 0));
     }
 
     /**

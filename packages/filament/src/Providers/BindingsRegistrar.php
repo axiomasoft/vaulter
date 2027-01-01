@@ -13,7 +13,12 @@ use Illuminate\View\Factory as ViewFactory;
 use Packman\Attributes\Internal;
 use Packman\Filament\PackmanFilamentServiceProvider;
 use Vaulter\Configuration\CompiledOptionsCache;
+use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Filament\Configuration\FilamentOptions;
+use Vaulter\Filament\Support\MediaFieldAccess;
+use Vaulter\Media\Contracts\Cas\BlobStore;
+use Vaulter\Media\Contracts\Cas\ContentStore;
 use Vaulter\Modules\ModuleBindings;
 
 /** The container wiring of the Filament module: its config reader, panel gates, and form view namespace. */
@@ -24,6 +29,13 @@ final class BindingsRegistrar implements ModuleBindings
     {
         $app->register(PackmanFilamentServiceProvider::class);
         $app->bind(FilamentOptions::class, static fn (Container $app): FilamentOptions => CompiledOptionsCache::resolve($app, 'vaulter-filament', static fn (array $raw): FilamentOptions => FilamentOptions::fromArray($raw)));
+        $app->bind(MediaFieldAccess::class, static fn (Container $app): MediaFieldAccess => new MediaFieldAccess(
+            resolveTenant: static fn (): int|string|null => $app->make(TenancyOptions::class)->enabled
+                ? $app->make(TenantResolver::class)->current()
+                : null,
+            resolveBlobStore: static fn (): BlobStore => $app->make(BlobStore::class),
+            resolveContentStore: static fn (): ContentStore => $app->make(ContentStore::class),
+        ));
     }
 
     public function boot(Application $app): void

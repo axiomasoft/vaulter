@@ -228,7 +228,8 @@ Vaulter\Database\VaulterDatabase api since 1.0 final class
   public function driver(): string
   public function lockAggregate(string $entity, int|string $id): void
   public function lockAggregateShared(string $entity, int|string $id): void
-  public function transaction(Closure $callback, int $attempts = 3): mixed
+  public function read(Closure $callback): mixed
+  public function transaction(Closure $callback, int $attempts = 3, ?string $isolation = null): mixed
 
 Vaulter\Database\WaitForLsn api since 1.0 final readonly class
   public const int DEFAULT_TIMEOUT_MS = 120
@@ -353,6 +354,10 @@ Vaulter\Events\Outbox\OutboxConsumer spi:implement since 1.0 interface
   public function deliveryClass(): Vaulter\Events\Outbox\DeliveryClass
   public function id(): string
   public function subscribes(Vaulter\Events\EventTypeContract $type): bool
+
+Vaulter\Events\Outbox\OutboxConsumerTuning spi:implement since 1.0 interface
+  public function batchSize(): ?int
+  public function leaseSeconds(): ?int
 
 Vaulter\Events\Outbox\OutboxEnvelope spi:call since 1.0 final readonly class
   public const array FORBIDDEN_KEYS = ['name', 'from_name', 'to_name', 'path', 'mime', 'mime_type', 'content', 'token', 'token_hash', 'token_prefix', 'secret', 'password', 'ip', 'user_agent', 'request_id', 'storage_path']

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
 use InvalidArgumentException;
 use Packman\Attributes\Api;
+use Packman\Attributes\Internal;
 use Packman\Context\Exceptions\ScopeUnavailableException;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Tenancy\HostTenantResolver;
@@ -105,6 +106,31 @@ final readonly class RestoreTenantContext
         return Context::scope(fn () => $this->within($tenantId, $work));
     }
 
+    /**
+     * A persisted outbox claim supplies its own scope, independent of hydrated job metadata.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn $work
+     * @return TReturn
+     */
+    #[Internal]
+    public function deliver(?string $tenantId, Closure $work): mixed
+    {
+        if ($tenantId === '') {
+            throw new InvalidArgumentException('An outbox tenant key cannot be empty.');
+        }
+
+        return Context::scope(function () use ($tenantId, $work) {
+            Context::forget(self::CONTEXT_KEY);
+
+            return $this->resolveContainer()->make(TenancyBypass::class)->deliver(
+                $tenantId,
+                fn () => $this->within($tenantId, $work, delivery: true),
+            );
+        });
+    }
+
     /** Null means the host does not own restoration. A live resolver can itself report central work. */
     public function hostResolver(): ?HostTenantResolver
     {
@@ -158,7 +184,7 @@ final readonly class RestoreTenantContext
      * @param  Closure(): TReturn $next
      * @return TReturn
      */
-    private function within(?string $fromJob, Closure $next): mixed
+    private function within(?string $fromJob, Closure $next, bool $delivery = false): mixed
     {
         $container = $this->resolveContainer();
         $fromContext = self::current();
@@ -176,7 +202,10 @@ final readonly class RestoreTenantContext
             if ($active === '') {
                 throw new InvalidArgumentException('The active host tenant key cannot be empty.');
             }
-            if ($tenant !== null && $active !== $tenant) {
+            if ($delivery && $active === null) {
+                // A central host owns the frame. Only the relay's database scope and metadata change.
+                $active = $tenant;
+            } elseif (($delivery || $tenant !== null) && $active !== $tenant) {
                 throw new InvalidArgumentException('Work tenant_id does not match the active host scope.');
             }
             if ($active !== null) {
@@ -190,23 +219,27 @@ final readonly class RestoreTenantContext
 
         if ($tenant !== null && $tenant !== '') {
             Context::add(self::CONTEXT_KEY, $tenant);
+        } else {
+            Context::forget(self::CONTEXT_KEY);
+        }
+
+        $replace = $delivery || ($tenant !== null && $tenant !== '');
+        if ($replace) {
             $container->instance(TenantResolver::class, new class($tenant) implements TenantResolver
             {
-                public function __construct(private readonly string $tenant) {}
+                public function __construct(private readonly ?string $tenant) {}
 
-                public function current(): string
+                public function current(): ?string
                 {
                     return $this->tenant;
                 }
             });
-        } else {
-            Context::forget(self::CONTEXT_KEY);
         }
 
         try {
             return $next();
         } finally {
-            if ($tenant !== null && $tenant !== '') {
+            if ($replace) {
                 if ($previousResolver instanceof TenantResolver) {
                     $container->instance(TenantResolver::class, $previousResolver);
                 } else {

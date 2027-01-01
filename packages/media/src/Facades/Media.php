@@ -9,6 +9,8 @@ use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Facade;
 use Packman\Attributes\Api;
+use Vaulter\Configuration\TenancyOptions;
+use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Data\Page;
 use Vaulter\Media\Attachments\MediaCollectionDefinition;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
@@ -19,9 +21,12 @@ use Vaulter\Media\Data\Snapshots\MediaAssetSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaAttachmentSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaConversionSnapshot;
 use Vaulter\Media\Data\Snapshots\ResponsiveImageSet;
+use Vaulter\Media\Enums\Cas\BlobStatus;
 use Vaulter\Media\ValueObjects\Attachments\AssetQuery;
 use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 use Vaulter\Media\ValueObjects\Attachments\MediaInput;
+use Vaulter\Support\Identity;
+use Vaulter\Tenancy\TenancyBypass;
 
 /**
  * Facade for {@see MediaLibrary} — strictly typed CAS-backed attachments, collections, conversions, and URLs.
@@ -67,6 +72,31 @@ final class Media extends Facade
     public static function options(): MediaOptions
     {
         return Container::getInstance()->make(MediaOptions::class);
+    }
+
+    /** Returns current metadata for a committed, intact, unquarantined blob in this tenant. */
+    public static function availableBlob(int|string $blobId): ?BlobSnapshot
+    {
+        $model = self::options()->blobModel();
+        $blob = $model::query()->whereKey($blobId)->first();
+        if ($blob === null) {
+            return null;
+        }
+
+        $container = Container::getInstance();
+        $enforce = $container->make(TenancyOptions::class)->enabled
+            && !$container->make(TenancyBypass::class)->active();
+        $snapshot = BlobSnapshot::fromModel($blob);
+        if ($enforce) {
+            $resolved = $container->make(TenantResolver::class)->current();
+            $tenantId = $resolved !== null ? Identity::stringify($resolved) : null;
+            if ($snapshot->tenantId !== $tenantId) {
+                return null;
+            }
+        }
+
+        return !$snapshot->quarantined && $snapshot->intact && $snapshot->status === BlobStatus::Committed
+            ? $snapshot : null;
     }
 
     protected static function getFacadeAccessor(): string

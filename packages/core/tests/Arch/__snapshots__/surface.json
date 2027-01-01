@@ -4799,7 +4799,7 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": [
-                        "@return array{tables: list<string>, views: list<string>, statements: list<string>}"
+                        "@return array{tables: list<string>, uncovered: list<string>, views: list<string>, statements: list<string>}"
                     ]
                 },
                 "method:discovertargets": {
@@ -4854,7 +4854,7 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": [
-                        "@return array{tables: list<array{table: string, type: string}>, views: list<string>}"
+                        "@return array{tables: list<array{table: string, type: string}>, allTables: list<string>, views: list<string>}"
                     ]
                 },
                 "method:install": {
@@ -4918,7 +4918,7 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": [
-                        "@return array{tables: list<string>, views: list<string>, statements: list<string>}"
+                        "@return array{tables: list<string>, uncovered: list<string>, views: list<string>, statements: list<string>}"
                     ]
                 },
                 "method:statementforview": {
@@ -5283,6 +5283,36 @@
                     "doc_internal": false,
                     "doc": []
                 },
+                "method:read": {
+                    "kind": "method",
+                    "name": "read",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [
+                        {
+                            "name": "callback",
+                            "type": "Closure",
+                            "default": null,
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        }
+                    ],
+                    "return": "mixed",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": [
+                        "@param Closure(Connection):",
+                        "@return TReturn",
+                        "@template TReturn"
+                    ]
+                },
                 "method:retryingoutermost": {
                     "kind": "method",
                     "name": "retryingOutermost",
@@ -5312,6 +5342,15 @@
                             "name": "attempts",
                             "type": "int",
                             "default": "3",
+                            "variadic": false,
+                            "by_ref": false,
+                            "promoted": false,
+                            "attributes": []
+                        },
+                        {
+                            "name": "isolation",
+                            "type": "null|string",
+                            "default": "null",
                             "variadic": false,
                             "by_ref": false,
                             "promoted": false,
@@ -7373,6 +7412,61 @@
                         }
                     ],
                     "return": "bool",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                }
+            }
+        },
+        "Vaulter\\Events\\Outbox\\OutboxConsumerTuning": {
+            "kind": "interface",
+            "surface": "Spi:Implement",
+            "since": "1.0",
+            "modifiers": {
+                "abstract": false,
+                "final": false,
+                "readonly": false
+            },
+            "backing": null,
+            "extends": [],
+            "implements": [],
+            "traits": [],
+            "adaptations": [],
+            "attributes": [
+                "Packman\\Attributes\\Spi(\\Packman\\Attributes\\SpiKind::Implement)"
+            ],
+            "deprecated": false,
+            "doc_internal": false,
+            "doc": [],
+            "members": {
+                "method:batchsize": {
+                    "kind": "method",
+                    "name": "batchSize",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": true,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int|null",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
+                "method:leaseseconds": {
+                    "kind": "method",
+                    "name": "leaseSeconds",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": true,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "int|null",
                     "attributes": [],
                     "deprecated": false,
                     "doc_internal": false,
@@ -18837,6 +18931,12 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": []
+                },
+                "method:deliver": {
+                    "kind": "method",
+                    "name": "deliver",
+                    "visibility": "public",
+                    "internal": true
                 },
                 "method:handle": {
                     "kind": "method",

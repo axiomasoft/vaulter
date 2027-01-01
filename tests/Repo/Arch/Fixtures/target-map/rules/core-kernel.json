@@ -535,6 +535,14 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Events\\Outbox\\OutboxConsumerTuning",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "CORE-04: optional per-consumer batch and lease tuning SPI paired with OutboxConsumer"
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Events\\Outbox\\OutboxEnvelope",
             "owner": "core",
             "action": "keep",

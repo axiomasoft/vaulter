@@ -7211,6 +7211,26 @@
             "uses": [],
             "doc": [],
             "methods": {
+                "availableBlob": {
+                    "visibility": "public",
+                    "static": true,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "blobId",
+                            "type": "int|string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?Vaulter\\Media\\Data\\Snapshots\\BlobSnapshot",
+                    "doc": []
+                },
                 "getFacadeAccessor": {
                     "visibility": "protected",
                     "static": true,

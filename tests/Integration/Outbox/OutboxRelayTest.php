@@ -3,16 +3,25 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Packman\Context\Contracts\ContextResolverInterface;
+use Packman\Context\Data\ScopeRef;
 use Packman\Doctor\Data\DoctorContext;
 use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Contracts\Observability\MetricsRecorder;
+use Vaulter\Contracts\Tenancy\TenantResolver;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Doctor\Checks\OutboxConsumerGapCheck;
 use Vaulter\Events\Outbox\ConsumeResult;
+use Vaulter\Events\Outbox\DeliveryControl;
+use Vaulter\Events\Outbox\DeliveryState;
 use Vaulter\Events\Outbox\Models\OutboxEvent;
 use Vaulter\Events\Outbox\OutboxConsumer;
+use Vaulter\Events\Outbox\OutboxConsumerTuning;
+use Vaulter\Events\Outbox\OutboxEnvelope;
 use Vaulter\Events\Outbox\OutboxRelay;
+use Vaulter\Events\Outbox\OutboxSchedule;
 use Vaulter\Events\Outbox\OutboxStore;
 use Vaulter\Integration\Tests\Concerns\EnablesWebhooksModule;
 use Vaulter\Integration\Tests\Outbox\Fixtures\EphemeralConsumer;
@@ -22,6 +31,9 @@ use Vaulter\Integration\Tests\TestCase;
 use Vaulter\Kernel;
 use Vaulter\Modules\CompiledModules;
 use Vaulter\Modules\SlotContribution;
+use Vaulter\Tenancy\PackmanTenantResolver;
+use Vaulter\Tenancy\RestoreTenantContext;
+use Vaulter\Tenancy\TenancyBypass;
 use Vaulter\Testing\FakeMetricsRecorder;
 use Vaulter\Webhooks\Testing\WebhookTestHelpers;
 
@@ -93,6 +105,104 @@ function setReconciled(string $id, int $seq): void
         ->where('consumer_id', $id)->update(['reconciled_through_seq' => $seq, 'activation_seq' => $seq]);
 }
 
+function observingRelayConsumer(): ScriptedConsumer
+{
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $consumer = new class extends ScriptedConsumer
+    {
+        public array $seen = [];
+
+        public function consume(OutboxEnvelope $envelope, DeliveryControl $control): ConsumeResult
+        {
+            $this->seen[$envelope->tenantId ?? 'central'] = [RestoreTenantContext::current(), app(TenantResolver::class)->current(), app(TenancyBypass::class)->active()];
+
+            return parent::consume($envelope, $control);
+        }
+    };
+    app()->instance(ScriptedConsumer::class, $consumer);
+
+    return $consumer;
+}
+
+it('isolates central delivery and restores the enclosing tenant even on failure', function (): void {
+    $consumer = observingRelayConsumer();
+    $event = WebhookTestHelpers::outbox(['tenant_id' => null], ScriptedConsumer::ID);
+    ScriptedConsumer::$answers = ['throw'];
+
+    app(RestoreTenantContext::class)->run('202', function () use ($consumer, $event): void {
+        $ambient = app(TenantResolver::class);
+        relayPass();
+
+        expect($consumer->seen)->toBe(['central' => [null, null, false]])
+            ->and(rowOf($event)['state'])->toBe('pending')
+            ->and(RestoreTenantContext::current())->toBe('202')
+            ->and(app(TenantResolver::class))->toBe($ambient)
+            ->and($ambient->current())->toBe('202');
+    });
+});
+
+it('delivers tenant claims from a central Packman frame without replacing the host', function (): void {
+    $consumer = observingRelayConsumer();
+    $event = WebhookTestHelpers::outbox(['tenant_id' => '101'], ScriptedConsumer::ID);
+    $host = Mockery::mock(ContextResolverInterface::class);
+    $host->shouldReceive('current')->andReturn(new ScopeRef('system'));
+    $resolver = new PackmanTenantResolver($host);
+    app()->instance(TenantResolver::class, $resolver);
+
+    relayPass();
+
+    expect(rowOf($event)['state'])->toBe('done')
+        ->and($consumer->seen)->toBe([101 => ['101', null, false]])
+        ->and(app(TenantResolver::class))->toBe($resolver)
+        ->and(app(TenancyBypass::class)->deliveryTenant())->toBeNull()
+        ->and(RestoreTenantContext::current())->toBeNull();
+});
+
+it('refuses claims that conflict with an active host tenant', function (?string $tenant): void {
+    $consumer = observingRelayConsumer();
+    $event = WebhookTestHelpers::outbox(['tenant_id' => $tenant], ScriptedConsumer::ID);
+    $host = Mockery::mock(ContextResolverInterface::class);
+    $host->shouldReceive('current')->andReturn(new ScopeRef('202'));
+    app()->instance(TenantResolver::class, new PackmanTenantResolver($host));
+
+    relayPass();
+
+    expect(rowOf($event)['state'])->toBe('pending')
+        ->and($consumer->seen)->toBe([])
+        ->and(app(TenantResolver::class)->current())->toBe('202');
+})->with([null, '101']);
+
+it('loads a batch under bypass and restores each tenant without bypass during delivery', function (): void {
+    $consumer = observingRelayConsumer();
+    foreach (['101', '202'] as $tenant) {
+        WebhookTestHelpers::outbox(['tenant_id' => $tenant], ScriptedConsumer::ID);
+    }
+    $loads = [];
+    $connection = app(VaulterDatabase::class)->connection();
+    $level = $connection->transactionLevel();
+    OutboxEvent::retrieved(function () use (&$loads, $connection): void {
+        $loads[] = [app(TenancyBypass::class)->active(), $connection->transactionLevel()];
+    });
+
+    relayPass();
+
+    expect($loads)->toBe([[true, $level + 1], [true, $level + 1]])
+        ->and($consumer->seen)->toMatchArray([101 => ['101', '101', false], 202 => ['202', '202', false]])
+        ->and(RestoreTenantContext::current())->toBeNull()
+        ->and(app(TenancyBypass::class)->active())->toBeFalse();
+});
+
+it('retries an invisible outbox event instead of assuming it was deleted', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $event = eventFor(ScriptedConsumer::ID);
+    app(VaulterDatabase::class)->connection()->table($event->getTable())->where('event_id', $event->event_id)->delete();
+
+    relayPass();
+
+    expect(rowOf($event))->toMatchArray(['state' => 'pending', 'attempts' => 1])
+        ->and(ScriptedConsumer::$consumed)->toBe([]);
+});
+
 it('registers a new consumer active at the current seq', function (): void {
     relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
     $old = bareEvent();
@@ -153,6 +263,72 @@ it('does not advance past an event committed late inside the settle window', fun
     $this->travel(201)->seconds();
     relayPass();
     expect(rowOf($late)['state'] ?? null)->toBe('done');
+});
+
+it('charges an expired lease once and backs off before retrying', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $event = eventFor(ScriptedConsumer::ID);
+    app(OutboxStore::class)->claim(ScriptedConsumer::ID, 'crashed', CarbonImmutable::now(), 1, 100);
+    $this->travel(2)->seconds();
+
+    expect(relayPass())->toBe([ScriptedConsumer::ID => 0]);
+    $row = rowOf($event);
+    expect($row)->toMatchArray([
+        'state' => 'pending', 'attempts' => 1, 'last_error' => 'lease expired without a result',
+        'lease_generation' => 1, 'lease_owner' => null, 'lease_expires_at' => null,
+    ])->and(CarbonImmutable::parse($row['next_attempt_at'])->getTimestamp() - now()->getTimestamp())->toBeBetween(1, 4)
+        ->and(ScriptedConsumer::$consumed)->toBe([]);
+    expect(app(OutboxStore::class)->complete($event->event_id, ScriptedConsumer::ID, 1, DeliveryState::Done, CarbonImmutable::now()))->toBeFalse();
+    $this->metrics->assertCounter(name: 'vaulter_outbox_lease_expired_total', labels: ['consumer' => ScriptedConsumer::ID]);
+});
+
+it('dead-letters repeated lease expiry at the configured budget without redelivery', function (): void {
+    config()->set('vaulter.outbox.max_attempts', 2);
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $event = eventFor(ScriptedConsumer::ID);
+    $store = app(OutboxStore::class);
+    foreach ([1, 2] as $generation) {
+        $claims = $store->claim(ScriptedConsumer::ID, 'crashed', CarbonImmutable::now(), 1, 100);
+        expect($claims[0]['generation'])->toBe($generation);
+        $this->travel(2)->seconds();
+        relayPass();
+        $this->travel(5)->seconds();
+    }
+
+    expect(rowOf($event))->toMatchArray([
+        'state' => 'dead', 'attempts' => 2, 'lease_generation' => 2, 'last_error' => 'lease expired without a result',
+    ])->and($store->claim(ScriptedConsumer::ID, 'later', CarbonImmutable::now(), 1, 100))->toBe([])
+        ->and(ScriptedConsumer::$consumed)->toBe([]);
+    $this->metrics->assertCounter(name: 'vaulter_outbox_dead_total', labels: ['consumer' => ScriptedConsumer::ID]);
+});
+
+it('recovers one expired lease per pass and isolates repeat crashes from healthy neighbors', function (): void {
+    config()->set('vaulter.outbox.backoff_base_seconds', 1);
+    config()->set('vaulter.outbox.backoff_cap_seconds', 1);
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $store = app(OutboxStore::class);
+    $crash = eventFor(ScriptedConsumer::ID);
+    $other = eventFor(ScriptedConsumer::ID);
+    $store->claim(ScriptedConsumer::ID, 'crashed', CarbonImmutable::now(), 1, 100);
+    $healthy = eventFor(ScriptedConsumer::ID);
+    $this->travel(2)->seconds();
+
+    expect(app(OutboxRelay::class)->pass(limit: 1))->toBe([ScriptedConsumer::ID => 1])
+        ->and(rowOf($healthy)['state'])->toBe('done')
+        ->and(rowOf($crash))->toMatchArray(['state' => 'pending', 'attempts' => 1])
+        ->and(rowOf($other))->toMatchArray(['state' => 'leased', 'attempts' => 0]);
+
+    relayPass();
+    $this->travel(5)->seconds();
+    $neighbor = eventFor(ScriptedConsumer::ID, age: 0);
+    $claims = $store->claim(ScriptedConsumer::ID, 'crashed-again', CarbonImmutable::now(), 1, 100);
+    expect(array_column($claims, 'event_id'))->toBe([$crash->event_id])
+        ->and(rowOf($neighbor)['state'])->toBe('pending');
+    $this->travel(2)->seconds();
+    relayPass();
+    relayPass();
+    expect(rowOf($neighbor)['state'])->toBe('done')
+        ->and(rowOf($crash)['attempts'])->toBe(2);
 });
 
 it('retries with full jitter inside the budget, then dead-letters', function (): void {
@@ -413,4 +589,103 @@ it('runs a single pass for one consumer with vaulter:relay', function (): void {
     expect(rowOf($ephemeral, EphemeralConsumer::ID)['state'])->toBe('done')
         ->and(rowOf($durable)['state'])->toBe('pending');
     $this->artisan('vaulter:relay', ['--consumer' => 'test.unknown'])->assertExitCode(1);
+});
+
+it('renews only the generation that still owns a leased delivery', function (): void {
+    $store = app(OutboxStore::class);
+    $event = eventFor(ScriptedConsumer::ID);
+    $now = CarbonImmutable::now();
+    $first = $store->claim(ScriptedConsumer::ID, 'first', $now, 1, 1)[0];
+    $until = $now->addSeconds(10);
+    expect($store->renew($event->event_id, ScriptedConsumer::ID, $first['generation'], $until))->toBeTrue()
+        ->and($store->renew($event->event_id, ScriptedConsumer::ID, $first['generation'], $until))->toBeTrue()
+        ->and($store->claim(ScriptedConsumer::ID, 'second', $now->addSeconds(2), 5, 1))->toBe([]);
+
+    $store->claim(ScriptedConsumer::ID, 'second', $until->addSecond(), 5, 1);
+    $next = $store->claim(ScriptedConsumer::ID, 'second', $until->addMinute(), 5, 1)[0];
+    expect($next['generation'])->toBeGreaterThan($first['generation'])
+        ->and($store->renew($event->event_id, ScriptedConsumer::ID, $first['generation'], $until->addHour()))->toBeFalse()
+        ->and(rowOf($event)['lease_owner'])->toBe('second');
+});
+
+it('skips a later claim taken over during the first delivery', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $first = eventFor(ScriptedConsumer::ID);
+    $second = eventFor(ScriptedConsumer::ID);
+    app()->instance(ScriptedConsumer::class, new class extends ScriptedConsumer
+    {
+        public function consume(OutboxEnvelope $envelope, DeliveryControl $control): ConsumeResult
+        {
+            app(VaulterDatabase::class)->connection()->table(app(DatabaseOptions::class)->table(OutboxStore::DELIVERIES))
+                ->where('consumer_id', self::ID)->where('event_id', '!=', $envelope->eventId)
+                ->where('state', 'leased')->increment('lease_generation', 1, ['lease_owner' => 'successor']);
+
+            return parent::consume($envelope, $control);
+        }
+    });
+
+    expect(relayPass())->toBe([ScriptedConsumer::ID => 1])
+        ->and(ScriptedConsumer::$consumed)->toBe([ScriptedConsumer::ID.':'.$first->event_id])
+        ->and(rowOf($second))->toMatchArray(['state' => 'leased', 'lease_owner' => 'successor', 'attempts' => 0]);
+    $this->metrics->assertCounter('vaulter_outbox_lease_lost_total', ['consumer' => ScriptedConsumer::ID]);
+});
+
+it('uses the consumer batch and refreshes its tuned lease before each delivery', function (): void {
+    $this->freezeTime();
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class]);
+    $consumer = new class extends ScriptedConsumer implements OutboxConsumerTuning
+    {
+        public array $durations = [];
+
+        public function batchSize(): ?int
+        {
+            return 2;
+        }
+
+        public function leaseSeconds(): ?int
+        {
+            return 17;
+        }
+
+        public function consume(OutboxEnvelope $envelope, DeliveryControl $control): ConsumeResult
+        {
+            $row = WebhookTestHelpers::outboxDelivery($envelope->eventId, self::ID);
+            $this->durations[] = CarbonImmutable::parse($row['lease_expires_at'])->getTimestamp() - now()->getTimestamp();
+            CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(5));
+
+            return parent::consume($envelope, $control);
+        }
+    };
+    app()->instance(ScriptedConsumer::class, $consumer);
+    eventFor(ScriptedConsumer::ID);
+    eventFor(ScriptedConsumer::ID);
+    $third = eventFor(ScriptedConsumer::ID);
+
+    expect(relayPass())->toBe([ScriptedConsumer::ID => 2])
+        ->and($consumer->durations)->toBe([17, 17])
+        ->and(rowOf($third)['state'])->toBe('pending');
+});
+
+it('schedules independent background relay mutexes with one maintenance owner', function (): void {
+    relayConsumers([ScriptedConsumer::ID => ScriptedConsumer::class, EphemeralConsumer::ID => EphemeralConsumer::class]);
+    $schedule = new Schedule;
+    app(OutboxSchedule::class)->define($schedule, app('config'));
+    [$first, $second] = $schedule->events();
+    expect($first->command)->toContain('--consumer='.ScriptedConsumer::ID)->not->toContain('--skip-maintenance')
+        ->and($second->command)->toContain('--consumer='.EphemeralConsumer::ID, '--skip-maintenance')
+        ->and($first->mutexName())->not->toBe($second->mutexName());
+    foreach ([$first, $second] as $task) {
+        expect($task->runInBackground)->toBeTrue()
+            ->and($task->withoutOverlapping)->toBeTrue()
+            ->and($task->onOneServer)->toBeTrue();
+    }
+});
+
+it('polls an idle daemon until the deadline and caps the final sleep', function (): void {
+    relayConsumers([]);
+    $start = hrtime(true);
+    $this->artisan('vaulter:relay', ['--daemon' => true, '--sleep-ms' => 700, '--max-seconds' => 1])->assertSuccessful();
+    $elapsed = (hrtime(true) - $start) / 1_000_000_000;
+    $passes = array_filter($this->metrics->emissions(), static fn (array $metric): bool => $metric['name'] === 'vaulter_outbox_relay_duration_seconds');
+    expect($elapsed)->toBeBetween(0.99, 1.35)->and($passes)->toHaveCount(2);
 });

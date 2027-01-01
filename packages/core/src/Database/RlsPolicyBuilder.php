@@ -25,6 +25,13 @@ final readonly class RlsPolicyBuilder
 
     public const string DEFAULT_MIGRATOR_ROLE = 'vaulter_migrator';
 
+    private const array OWNERS = [
+        'document_payloads' => ['documents', 'document_id'],
+        'document_sync_states' => ['documents', 'document_id'],
+        'document_revision_payloads' => ['document_revisions', 'revision_id'],
+        'document_revision_sync_states' => ['document_revisions', 'revision_id'],
+    ];
+
     public function __construct(private VaulterDatabase $database) {}
 
     /**
@@ -39,16 +46,29 @@ final readonly class RlsPolicyBuilder
         string $column = self::DEFAULT_COLUMN,
         string $role = self::DEFAULT_RUNTIME_ROLE,
     ): array {
-        $quotedTable = $this->quoteIdentifier($schema).'.'.$this->quoteIdentifier($table);
-        $quotedColumn = $this->quoteIdentifier($column);
-        $quotedRole = $this->quoteIdentifier($role);
-        $castType = $this->normalizeCastType($columnType);
+        return $this->policyStatements($table, $schema, $role, $this->tenantPredicate($this->quoteIdentifier($column), $columnType));
+    }
 
+    private function tenantPredicate(string $quotedColumn, string $columnType): string
+    {
         $initPlan = sprintf(
             "(SELECT NULLIF(current_setting('vaulter.tenant_id', true), '')::%s)",
-            $castType,
+            $this->normalizeCastType($columnType),
         );
-        $predicate = sprintf('%s = %s', $quotedColumn, $initPlan);
+
+        return sprintf(
+            "(SELECT current_setting('vaulter.bypass', true)) = 'on' OR ((SELECT current_setting('vaulter.central', true)) = 'on' AND %s IS NULL) OR %s = %s",
+            $quotedColumn,
+            $quotedColumn,
+            $initPlan,
+        );
+    }
+
+    /** @return list<string> */
+    private function policyStatements(string $table, string $schema, string $role, string $predicate): array
+    {
+        $quotedTable = $this->quoteIdentifier($schema).'.'.$this->quoteIdentifier($table);
+        $quotedRole = $this->quoteIdentifier($role);
 
         return [
             sprintf('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', $quotedTable),
@@ -132,9 +152,9 @@ final readonly class RlsPolicyBuilder
     }
 
     /**
-     * Discover prefixed PostgreSQL tables carrying `tenant_id` and prefixed views.
+     * Discover all prefixed tables and views, retaining column types for direct policies.
      *
-     * @return array{tables: list<array{table: string, type: string}>, views: list<string>}
+     * @return array{tables: list<array{table: string, type: string}>, allTables: list<string>, views: list<string>}
      */
     public function discoverTargets(
         Connection $connection,
@@ -154,23 +174,27 @@ final readonly class RlsPolicyBuilder
             "SELECT c.relname AS table_name, pg_catalog.format_type(a.atttypid, a.atttypmod) AS column_type
              FROM pg_catalog.pg_class c
              INNER JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-             INNER JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+             LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+               AND a.attname = ? AND a.attnum > 0 AND NOT a.attisdropped
              WHERE n.nspname = ?
                AND c.relkind IN ('r', 'p')
                AND c.relname LIKE ? ESCAPE '\\'
-               AND a.attname = ?
-               AND a.attnum > 0
-               AND NOT a.attisdropped
              ORDER BY c.relname",
-            [$schema, $likePattern, $column],
+            [$column, $schema, $likePattern],
         );
 
+        $allTables = [];
         $tables = [];
         foreach ($tableRows as $row) {
             $rowArray = (array) $row;
             $tableName = $rowArray['table_name'] ?? null;
             $columnType = $rowArray['column_type'] ?? null;
-            if (is_string($tableName) && is_string($columnType)) {
+            if (!is_string($tableName)) {
+                continue;
+            }
+
+            $allTables[] = $tableName;
+            if (is_string($columnType)) {
                 $tables[] = ['table' => $tableName, 'type' => $columnType];
             }
         }
@@ -195,13 +219,13 @@ final readonly class RlsPolicyBuilder
             }
         }
 
-        return ['tables' => $tables, 'views' => $views];
+        return ['tables' => $tables, 'allTables' => $allTables, 'views' => $views];
     }
 
     /**
      * Build the full idempotent DDL plan for the discovered targets.
      *
-     * @return array{tables: list<string>, views: list<string>, statements: list<string>}
+     * @return array{tables: list<string>, uncovered: list<string>, views: list<string>, statements: list<string>}
      */
     public function buildPlan(
         string $prefix,
@@ -211,10 +235,41 @@ final readonly class RlsPolicyBuilder
         bool $withRoles = false,
     ): array {
         $targets = $this->discoverTargets($this->database->connection(), $prefix, $schema);
-        $tableNames = array_map(static fn (array $item): string => $item['table'], $targets['tables']);
+        $types = array_column($targets['tables'], 'type', 'table');
+        $tableNames = [];
+        $uncovered = [];
         $views = $targets['views'];
 
         $statements = [];
+        $policyStatements = [];
+
+        foreach ($targets['allTables'] as $table) {
+            if (isset($types[$table])) {
+                $predicate = $this->tenantPredicate($this->quoteIdentifier(self::DEFAULT_COLUMN), $types[$table]);
+            } else {
+                $owner = self::OWNERS[substr($table, strlen($prefix))] ?? null;
+                if ($owner === null || !isset($types[$prefix.$owner[0]])) {
+                    $uncovered[] = $table;
+
+                    continue;
+                }
+
+                [$parent, $foreignKey] = $owner;
+                $parent = $prefix.$parent;
+                $predicate = sprintf(
+                    'EXISTS (SELECT 1 FROM %s.%s p WHERE p."id" = %s.%s AND (%s))',
+                    $this->quoteIdentifier($schema),
+                    $this->quoteIdentifier($parent),
+                    $this->quoteIdentifier($table),
+                    $this->quoteIdentifier($foreignKey),
+                    $this->tenantPredicate('p.'.$this->quoteIdentifier(self::DEFAULT_COLUMN), $types[$parent]),
+                );
+            }
+
+            $tableNames[] = $table;
+            array_push($policyStatements, ...$this->policyStatements($table, $schema, $runtimeRole, $predicate));
+        }
+
         if ($withRoles) {
             array_push($statements, ...$this->statementsForRoles(
                 tables: $tableNames,
@@ -225,26 +280,19 @@ final readonly class RlsPolicyBuilder
             ));
         }
 
-        foreach ($targets['tables'] as $target) {
-            array_push($statements, ...$this->statementsForTable(
-                table: $target['table'],
-                columnType: $target['type'],
-                schema: $schema,
-                role: $runtimeRole,
-            ));
-        }
+        array_push($statements, ...$policyStatements);
 
         foreach ($views as $view) {
             $statements[] = $this->statementForView($view, $schema);
         }
 
-        return ['tables' => $tableNames, 'views' => $views, 'statements' => $statements];
+        return ['tables' => $tableNames, 'uncovered' => $uncovered, 'views' => $views, 'statements' => $statements];
     }
 
     /**
      * Execute the idempotent RLS DDL plan inside a VaulterDatabase transaction.
      *
-     * @return array{tables: list<string>, views: list<string>, statements: list<string>}
+     * @return array{tables: list<string>, uncovered: list<string>, views: list<string>, statements: list<string>}
      */
     public function install(
         string $prefix,

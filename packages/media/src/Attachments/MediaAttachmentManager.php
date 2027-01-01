@@ -783,44 +783,11 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $tenantId = $this->currentTenantId();
         $enforce = $this->shouldEnforceTenant();
         $latest = $this->attachments->latestForBlob($blobId, $tenantId, $enforce);
-        if ($latest !== null && $latest->blob instanceof Blob && !$latest->blob->isQuarantined() && $latest->blob->isIntact()) {
+        if ($latest !== null && $latest->blob instanceof Blob && !$latest->blob->isQuarantined() && $latest->blob->isIntact() && $latest->blob->status === BlobStatus::Committed) {
             return $this->toAssetSnapshot($latest, 1);
         }
 
-        $blobModel = $this->mediaOptions->blobModel();
-        $blob = $blobModel::query()->whereKey($blobId)->first();
-        if (!$blob instanceof Blob || $blob->isQuarantined() || !$blob->isIntact() || $blob->status !== BlobStatus::Committed) {
-            return null;
-        }
-        if ($enforce && !$this->blobMatchesTenant($blob, $tenantId)) {
-            return null;
-        }
-
-        $url = $this->urlResolver->url(new MediaUrlContext(
-            blob: BlobSnapshot::fromModel($blob),
-            attachmentId: null,
-            fileName: $blob->sha256,
-            mimeType: 'application/octet-stream',
-            encrypted: $blob->encryption_key_id !== null,
-            storageVersion: $blob->storage_version,
-        ));
-
-        return new MediaAssetSnapshot(
-            blobId: Identity::stringify($blob->getKey()),
-            sha256: $blob->sha256,
-            name: substr($blob->sha256, 0, 12),
-            fileName: $blob->sha256,
-            mimeType: 'application/octet-stream',
-            sizeBytes: $blob->size_bytes,
-            width: null,
-            height: null,
-            url: $url,
-            previewUrl: $url,
-            attachmentCount: 0,
-            latestAttachedAt: $blob->committed_at !== null
-                ? CarbonImmutable::instance($blob->committed_at)
-                : CarbonImmutable::now(),
-        );
+        return null;
     }
 
     public static function pinReferenceKey(int|string $attachmentId): string

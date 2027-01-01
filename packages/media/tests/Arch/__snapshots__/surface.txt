@@ -518,6 +518,7 @@ Vaulter\Media\Facades\Media api since 1.0 final class extends Illuminate\Support
   @method static void detach(int|string $attachmentId)
   @method static void reorder(Model $owner, string $collection, list<int|string> $attachmentIds)
   protected static $cached = false
+  public static function availableBlob(int|string $blobId): ?Vaulter\Media\Data\Snapshots\BlobSnapshot
   protected static function getFacadeAccessor(): string
   public static function library(): Vaulter\Media\Contracts\Attachments\MediaLibrary
   public static function options(): Vaulter\Media\Configuration\MediaOptions

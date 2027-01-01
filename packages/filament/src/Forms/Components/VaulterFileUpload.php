@@ -16,12 +16,16 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Size;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
 use Packman\Attributes\Api;
 use ReflectionClass;
 use Throwable;
 use Vaulter\Exceptions\VaulterException;
+use Vaulter\Filament\Support\MediaFields;
 use Vaulter\Filament\Support\MediaFieldState;
 use Vaulter\Media\Attachments\MediaCollectionDefinition;
+use Vaulter\Media\Attachments\SyncAttachmentItem;
 use Vaulter\Media\Contracts\Attachments\HasMedia;
 use Vaulter\Media\Facades\Media;
 use Vaulter\Media\ValueObjects\Attachments\AssetQuery;
@@ -31,6 +35,8 @@ use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
  * Filament 5 form field backed by Vaulter CAS ({@see Media}), supporting single/multiple
  * named model collections, gallery reordering, preview conversions, focal-point picking,
  * optional tenant asset library reuse, and standalone blob-ID persistence.
+ *
+ * @phpstan-import-type MediaItem from MediaFieldState
  */
 #[Api(since: '1.0')]
 class VaulterFileUpload extends Field
@@ -87,6 +93,8 @@ class VaulterFileUpload extends Field
     /** @var bool|(Closure(mixed...): bool) */
     protected bool|Closure $isDeletable = true;
 
+    private bool $validatedForCreation = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -101,19 +109,28 @@ class VaulterFileUpload extends Field
             }
 
             $snapshots = Media::list($record, $component->getCollection());
-            $component->state(MediaFieldState::fromSnapshots($snapshots, $component->getPreviewConversion()));
+            $component->state($component->signItems(MediaFieldState::fromSnapshots($snapshots, $component->getPreviewConversion())));
         });
 
         $this->afterStateHydrated(static function (self $component, mixed $state, ?Model $record): void {
             if ($component->isStandalone()) {
-                $component->state(MediaFieldState::fromStandaloneValue($state));
+                $allowed = $component->persistedBlobIds();
+                $items = [];
+                foreach (MediaFieldState::normalizeItems($state) as $item) {
+                    if (in_array($item['blob_id'], $allowed, true)) {
+                        array_push($items, ...$component->signItems(MediaFieldState::fromStandaloneValue($item['blob_id'])));
+                    } else {
+                        $items[] = $item;
+                    }
+                }
+                $component->state($items);
 
                 return;
             }
 
             if (($state === null || $state === []) && $record instanceof Model && $record->exists) {
                 $snapshots = Media::list($record, $component->getCollection());
-                $component->state(MediaFieldState::fromSnapshots($snapshots, $component->getPreviewConversion()));
+                $component->state($component->signItems(MediaFieldState::fromSnapshots($snapshots, $component->getPreviewConversion())));
 
                 return;
             }
@@ -137,6 +154,11 @@ class VaulterFileUpload extends Field
                 acceptedMimeTypes: $component->getAcceptedMimeTypes(),
                 maxFileSizeBytes: $component->getMaxFileSize(),
                 disk: $component->getDiskName(),
+                statePath: $component->getStatePath(),
+                referenceScope: $component->referenceScope(),
+                allowedBlobIds: $component->persistedBlobIds(),
+                requireSignedRef: true,
+                maxFiles: $component->getMaxFiles(),
             );
         });
 
@@ -145,22 +167,95 @@ class VaulterFileUpload extends Field
                 return;
             }
 
-            $items = MediaFieldState::toSyncItems($component->getRawState(), $component->isMultiple());
+            // A create form acquires its key after validation, before relationship sync.
+            $creating = $component->validatedForCreation && $record->wasRecentlyCreated;
+            $component->validatedForCreation = false;
+            $items = $component->checkedItems($component->getRawState(), $creating);
             $synced = Media::syncCollection($record, $component->getCollection(), $items);
-            $component->state(MediaFieldState::fromSnapshots($synced, $component->getPreviewConversion()));
+            $component->state($component->signItems(MediaFieldState::fromSnapshots($synced, $component->getPreviewConversion())));
         });
 
         $this->rule(static function (self $component): Closure {
             return static function (string $attribute, mixed $value, Closure $fail) use ($component): void {
-                $count = count(MediaFieldState::toSyncItems($value, $component->isMultiple()));
-                $maxFiles = $component->getMaxFiles();
-                if ($maxFiles !== null && $count > $maxFiles) {
-                    $label = $component->getLabel();
-                    $labelText = is_string($label) ? $label : $component->getName();
-                    $fail(sprintf('The %s field may not have more than %d file(s).', $labelText, $maxFiles));
+                try {
+                    $component->checkedItems($value);
+                    $record = $component->getRecord();
+                    $component->validatedForCreation = !$record instanceof Model || !$record->exists;
+                } catch (ValidationException $exception) {
+                    $fail($exception->getMessage());
                 }
             };
         });
+    }
+
+    private function referenceScope(bool $creating = false): string
+    {
+        $tenant = MediaFields::currentTenant();
+
+        $record = $this->getRecord();
+
+        return json_encode([
+            $tenant,
+            auth()->id() ?? 'guest:'.Session::getId(),
+            $this->getLivewire()::class,
+            !$creating && $record instanceof Model && $record->exists ? [$record::class, $record->getKey()] : 'new',
+            $this->getCollection(),
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param  list<MediaItem> $items
+     * @return list<MediaItem>
+     */
+    private function signItems(array $items): array
+    {
+        foreach ($items as $index => $item) {
+            if ($item['blob_id'] !== null) {
+                $items[$index]['blob_ref'] = MediaFieldState::issueBlobRef($item['blob_id'], (string) $this->getStatePath(), $this->referenceScope());
+            }
+        }
+
+        return $items;
+    }
+
+    /** @return array<int|string, string> */
+    private function persistedBlobIds(): array
+    {
+        $record = $this->getRecord();
+        if (!$record instanceof Model || !$record->exists) {
+            return [];
+        }
+
+        $ids = [];
+        if ($this->isStandalone()) {
+            foreach ((array) $record->getOriginal($this->getName()) as $id) {
+                if (is_string($id) || is_int($id)) {
+                    $ids[] = (string) $id;
+                }
+            }
+        } else {
+            foreach (Media::list($record, $this->getCollection()) as $attachment) {
+                $ids['att:'.$attachment->id] = $attachment->blobId;
+            }
+        }
+
+        return $ids;
+    }
+
+    /** @return list<SyncAttachmentItem> */
+    private function checkedItems(mixed $state, bool $creating = false): array
+    {
+        return MediaFieldState::toSyncItems(
+            $state,
+            $this->isMultiple(),
+            statePath: $this->getStatePath(),
+            referenceScope: $this->referenceScope($creating),
+            maxFiles: $this->getMaxFiles(),
+            allowedBlobIds: $this->persistedBlobIds(),
+            requireSignedRef: true,
+            acceptedMimeTypes: $this->getAcceptedMimeTypes(),
+            maxFileSizeBytes: $this->getMaxFileSize(),
+        );
     }
 
     /**
@@ -588,6 +683,7 @@ class VaulterFileUpload extends Field
                     return;
                 }
 
+                $added = $component->signItems($added);
                 $next = $component->isMultiple()
                     ? [...$current, ...$added]
                     : [array_last($added)];
@@ -670,6 +766,10 @@ class VaulterFileUpload extends Field
                 return [$search, $selector];
             })
             ->action(static function (array $data, self $component): void {
+                if (!$component->allowsLibraryPicker()) {
+                    return;
+                }
+
                 $selectedIds = [];
                 if ($component->isMultiple()) {
                     $raw = $data['blob_ids'] ?? [];
@@ -704,6 +804,7 @@ class VaulterFileUpload extends Field
                     return;
                 }
 
+                $picked = $component->signItems($picked);
                 $next = $component->isMultiple()
                     ? [...$current, ...$picked]
                     : [array_last($picked)];

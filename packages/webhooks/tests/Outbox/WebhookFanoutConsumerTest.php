@@ -270,6 +270,8 @@ it('resumes from the continuation after the consumer dies between chunks, withou
     expect(WebhookTestHelpers::relay())->toBe([WebhookFanoutConsumer::ID => 0]);
 
     $this->travel(61)->seconds();
+    expect(WebhookTestHelpers::relay())->toBe([WebhookFanoutConsumer::ID => 0]);
+    $this->travel(5)->seconds();
     expect(WebhookTestHelpers::relay())->toBe([WebhookFanoutConsumer::ID => 1]);
 
     expect(fanoutRow($message)['state'])->toBe('done')
@@ -291,6 +293,8 @@ it('discards the chunk of a consumer whose lease was taken over', function (): v
 
     // Worker B takes the delivery over (generation 2) and finishes it.
     $this->travel(61)->seconds();
+    expect(WebhookTestHelpers::relay())->toBe([WebhookFanoutConsumer::ID => 0]);
+    $this->travel(5)->seconds();
     WebhookTestHelpers::relay();
     expect(fanoutRow($message)['state'])->toBe('done');
 
@@ -346,6 +350,8 @@ it('leaves out an endpoint deactivated while the event is being fanned out', fun
 
     $endpoints[3]->forceFill(['is_active' => false])->save();
     $this->travel(61)->seconds();
+    expect(WebhookTestHelpers::relay())->toBe([WebhookFanoutConsumer::ID => 0]);
+    $this->travel(5)->seconds();
     WebhookTestHelpers::relay();
 
     expect(fanoutRow($message)['state'])->toBe('done')

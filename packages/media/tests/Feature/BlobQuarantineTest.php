@@ -99,3 +99,9 @@ it('rejects a source quarantined while committing the encoded output', function 
         ->toThrow(BlobUnavailableException::class, 'is quarantined');
     expect(MediaConversion::query()->where('attachment_id', $attachment->id)->count())->toBe(0);
 });
+
+it('does not resolve a library asset or URL for an unattached committed blob', function (): void {
+    $blob = Media::uploadStandalone(MediaInput::fromString('private bytes', 'private.txt'));
+
+    expect(Media::assetForBlob($blob->id))->toBeNull();
+});

@@ -53,6 +53,7 @@ final class MediaFormPage extends Component implements HasActions, HasSchemas
                 VaulterMediaPicker::make('standalone_blob')
                     ->standalone()
                     ->single()
+                    ->maxFileSize(1024)
                     ->image(),
             ])
             ->model($this->record ?? TestMediaOwner::class)
