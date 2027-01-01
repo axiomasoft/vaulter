@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Drive\Data\UploadSource;
 use Vaulter\Drive\Exceptions\Uploads\StagedUploadMissingException;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Tests\Uploads\UploadTestHelpers;
@@ -223,7 +224,6 @@ it('rejects unsafe ZIP central directory metadata before reading a member', func
             'symlink' => $archive->setExternalAttributesName('ordinary.txt', ZipArchive::OPSYS_UNIX, 0120777 << 16),
             'traversal' => $archive->addFromString('nested/../outside.txt', 'plain content'),
             'duplicate' => $archive->addFromString('ORDINARY.TXT', 'plain content'),
-            'ratio' => $archive->addFromString('data.txt', str_repeat('a', 128 * 1024)),
             'nul' => $archive->addFromString('nul-name.txt', 'plain content'),
         };
         $archive->close();
@@ -235,7 +235,73 @@ it('rejects unsafe ZIP central directory metadata before reading a member', func
     } finally {
         unlink($path);
     }
-})->with(['symlink', 'traversal', 'duplicate', 'ratio', 'nul']);
+})->with(['symlink', 'traversal', 'duplicate', 'nul']);
+
+it('stages over-budget archives as ZIP but rejects a declared document', function (string $limit): void {
+    $path = tempnam(sys_get_temp_dir(), 'vaulter-zip-');
+    expect($path)->toBeString();
+    try {
+        $archive = new ZipArchive;
+        expect($archive->open($path, ZipArchive::OVERWRITE))->toBeTrue();
+        if ($limit === 'count') {
+            for ($i = 0; $i < 2001; $i++) {
+                $archive->addFromString("$i.txt", 'plain content');
+            }
+        } elseif ($limit === 'directory') {
+            $comment = str_repeat('c', 65535);
+            for ($i = 0; $i < 129; $i++) {
+                $archive->addFromString("$i.txt", 'plain content');
+                $archive->setCommentName("$i.txt", $comment);
+            }
+            $archive->addFromString('_rels/.rels', 'invalid XML');
+        } else {
+            // Reading relationships before completing the guard would reject this archive.
+            $archive->addFromString('_rels/.rels', 'invalid XML');
+            $archive->addFromString('data.txt', str_repeat('a', 128 * 1024));
+        }
+        expect($archive->close())->toBeTrue();
+
+        $bytes = (string) file_get_contents($path);
+        $staging = app(StagedUpload::class);
+        $prepared = $staging->stageSource(UploadSource::fromString($bytes, 'data.zip'), declaredMime: 'application/zip');
+        try {
+            expect($prepared->facts->detectedMimeType)->toBe('application/zip');
+        } finally {
+            $prepared->discard();
+        }
+
+        expect(fn () => $staging->stageSource(UploadSource::fromString($bytes, 'data.docx'),
+            declaredMime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'))
+            ->toThrow(ValidationException::class);
+    } finally {
+        unlink($path);
+    }
+})->with(['count', 'directory', 'ratio']);
+
+it('refines a document only after validating its relationships', function (bool $unsafe): void {
+    $path = tempnam(sys_get_temp_dir(), 'vaulter-zip-');
+    expect($path)->toBeString();
+    try {
+        $mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        $archive = new ZipArchive;
+        expect($archive->open($path, ZipArchive::OVERWRITE))->toBeTrue();
+        $archive->addFromString('[Content_Types].xml', '<Types><Override ContentType="'.$mime.'.main+xml"/></Types>');
+        $archive->addFromString('word/document.xml', '<document/>');
+        if ($unsafe) {
+            $archive->addFromString('_rels/.rels', '<!DOCTYPE Relationships><Relationships/>');
+        }
+        expect($archive->close())->toBeTrue();
+
+        $detect = fn () => app(MimeSniffer::class)->detect($path);
+        if ($unsafe) {
+            expect($detect)->toThrow(ValidationException::class);
+        } else {
+            expect($detect())->toBe($mime);
+        }
+    } finally {
+        unlink($path);
+    }
+})->with([true, false]);
 
 it('guards ZIP metadata independently of OOXML classification', function (bool $oversized, ?string $relationship, bool $accepted): void {
     $path = tempnam(sys_get_temp_dir(), 'vaulter-zip-');
