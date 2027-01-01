@@ -323,6 +323,7 @@ Vaulter\Media\Data\Snapshots\BlobSnapshot api since 1.0 final readonly class
   public string $disk
   public string $id
   public bool $intact
+  public bool $quarantined
   public string $scopeKey
   public string $sha256
   public int $sizeBytes
@@ -490,6 +491,7 @@ Vaulter\Media\Exceptions\Cas\BlobUnavailableException api since 1.0 final class 
   public static function forBlob(int|string $blobId, Vaulter\Media\Enums\Cas\BlobStatus $status): self
   public function httpStatus(): int
   public function problemCode(): string
+  public static function quarantined(int|string $blobId): self
 
 Vaulter\Media\Facades\Media api since 1.0 final class extends Illuminate\Support\Facades\Facade
   @method static BlobSnapshot uploadStandalone(MediaInput $input, ?string $disk = null)

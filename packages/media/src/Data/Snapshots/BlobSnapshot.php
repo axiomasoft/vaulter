@@ -31,6 +31,7 @@ final readonly class BlobSnapshot
         public bool $chunked,
         public ?string $tenantId,
         public ?string $storageId,
+        public bool $quarantined = false,
     ) {}
 
     /** @internal */
@@ -49,6 +50,7 @@ final readonly class BlobSnapshot
             chunked: (bool) $blob->getAttribute('chunked'),
             tenantId: SnapshotValue::nullableId($blob->tenant_id),
             storageId: SnapshotValue::nullableId($blob->storage_id),
+            quarantined: $blob->isQuarantined(),
         );
     }
 }

@@ -121,7 +121,7 @@ final readonly class DefaultMediaUrlResolver implements MediaUrlResolver
 
     private function isServable(MediaUrlContext $context): bool
     {
-        if (!$context->blob->intact) {
+        if ($context->blob->quarantined || !$context->blob->intact) {
             return false;
         }
 

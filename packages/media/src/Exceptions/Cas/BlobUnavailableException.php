@@ -30,12 +30,25 @@ final class BlobUnavailableException extends VaulterException implements Problem
 
     private const int HTTP_STATUS = 409;
 
+    private string $problemCode = self::PROBLEM_CODE;
+
+    private int $httpStatus = self::HTTP_STATUS;
+
     public static function forBlob(int|string $blobId, BlobStatus $status): self
     {
         return new self(
             '[Vaulter] The bytes of blob ['.Identity::stringify($blobId).'] are unavailable (status '.$status->value.'). '.
             'Fix: commit the bytes again through BlobStore::commitStaged() and pin the returned blob.',
         );
+    }
+
+    public static function quarantined(int|string $blobId): self
+    {
+        $exception = new self('[Vaulter] Blob ['.Identity::stringify($blobId).'] is quarantined.');
+        $exception->problemCode = 'content_unavailable';
+        $exception->httpStatus = 423;
+
+        return $exception;
     }
 
     #[Override]
@@ -49,11 +62,11 @@ final class BlobUnavailableException extends VaulterException implements Problem
 
     public function problemCode(): string
     {
-        return self::PROBLEM_CODE;
+        return $this->problemCode;
     }
 
     public function httpStatus(): int
     {
-        return self::HTTP_STATUS;
+        return $this->httpStatus;
     }
 }

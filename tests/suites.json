@@ -847,6 +847,7 @@
             "packages/media/tests/Cas/SweepPendingSerializableTest.php",
             "packages/media/tests/Doctor/BlobIntegrityCheckTest.php",
             "packages/media/tests/Doctor/BlobPinsCheckTest.php",
+            "packages/media/tests/Feature/BlobQuarantineTest.php",
             "packages/media/tests/Feature/BootTest.php",
             "packages/media/tests/Observability/P85Section53MediaMetricsTest.php",
             "packages/media/tests/Recipes/MediaRecipeTest.php",

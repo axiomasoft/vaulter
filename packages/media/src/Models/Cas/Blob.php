@@ -89,6 +89,11 @@ class Blob extends Model
         return $this->integrity_failed_at === null;
     }
 
+    public function isQuarantined(): bool
+    {
+        return $this->quarantined_at !== null;
+    }
+
     /**
      * GC-candidate scope: committed blobs whose ref-count CACHE is zero.
      * That cache is rebuilt from the pins by reconciliation, so a committed
