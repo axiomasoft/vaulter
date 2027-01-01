@@ -831,6 +831,7 @@
             "packages/media/tests/Cas/BlobGcBatchTest.php",
             "packages/media/tests/Cas/BlobGcCriteriaTest.php",
             "packages/media/tests/Cas/BlobGcPipelineTest.php",
+            "packages/media/tests/Cas/BlobMaintenanceFailureTest.php",
             "packages/media/tests/Cas/BlobOrphanPruneTest.php",
             "packages/media/tests/Cas/BlobOrphanSweepTest.php",
             "packages/media/tests/Cas/BlobPinGcTest.php",

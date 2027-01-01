@@ -92,11 +92,11 @@ it('refuses a pin of a pending row, loses nothing, and lands the commit after th
         ->and(gcCriteriaContents($pending))->toBe('pending bytes');
 
     $gc = app(BlobGarbageCollector::class);
-    expect($gc->sweepPending())->toBe(['swept' => 0, 'skipped' => 0])
+    expect($gc->sweepPending())->toBe(['swept' => 0, 'skipped' => 0, 'failed' => 0])
         ->and($pending->fresh()->status)->toBe(BlobStatus::Pending);
 
     $this->travel(3)->hours();
-    expect($gc->sweepPending())->toBe(['swept' => 1, 'skipped' => 0])
+    expect($gc->sweepPending())->toBe(['swept' => 1, 'skipped' => 0, 'failed' => 0])
         ->and($pending->fresh()->status)->toBe(BlobStatus::Deleted);
     Storage::disk('local')->assertMissing($pending->storage_key);
 
@@ -117,13 +117,13 @@ it('sweeps an unpinned pending row only past the orphan grace, not the tombstone
     $gc = app(BlobGarbageCollector::class);
 
     // Ten hours old: past the one-hour tombstone grace, inside the 48-hour orphan grace — not even a candidate.
-    expect($gc->sweepPending())->toBe(['swept' => 0, 'skipped' => 0])
+    expect($gc->sweepPending())->toBe(['swept' => 0, 'skipped' => 0, 'failed' => 0])
         ->and($pending->fresh()->status)->toBe(BlobStatus::Pending);
     Storage::disk('local')->assertExists($pending->storage_key);
 
     $this->travel(39)->hours();
 
-    expect($gc->sweepPending())->toBe(['swept' => 1, 'skipped' => 0])
+    expect($gc->sweepPending())->toBe(['swept' => 1, 'skipped' => 0, 'failed' => 0])
         ->and($pending->fresh()->status)->toBe(BlobStatus::Deleted)
         ->and($pending->fresh()->delete_after_at)->toBeNull();
     Storage::disk('local')->assertMissing($pending->storage_key);
@@ -135,13 +135,13 @@ it('sweeps a tombstone only once its deadline is strictly in the past', function
     $blob->forceFill(['status' => BlobStatus::Tombstoned, 'ref_count' => 0, 'delete_after_at' => now()])->save();
     $gc = app(BlobGarbageCollector::class);
 
-    expect($gc->sweep())->toBe(['swept' => 0, 'skipped' => 0])
+    expect($gc->sweep())->toBe(['swept' => 0, 'skipped' => 0, 'failed' => 0])
         ->and($blob->fresh()->status)->toBe(BlobStatus::Tombstoned);
     Storage::disk('local')->assertExists($blob->storage_key);
 
     $this->travel(1)->seconds();
 
-    expect($gc->sweep())->toBe(['swept' => 1, 'skipped' => 0])
+    expect($gc->sweep())->toBe(['swept' => 1, 'skipped' => 0, 'failed' => 0])
         ->and($blob->fresh()->status)->toBe(BlobStatus::Deleted);
     Storage::disk('local')->assertMissing($blob->storage_key);
 });
@@ -159,9 +159,9 @@ it('collects only the unpinned copy of bytes that a disabled drive pins in anoth
         ->and($driveCopy->storage_key)->not->toBe($tenantCopy->storage_key);
 
     $gc = app(BlobGarbageCollector::class);
-    expect($gc->collect(graceHours: 1))->toBe(['tombstoned' => 1, 'swept' => 0, 'skipped' => 1]);
+    expect($gc->collect(graceHours: 1))->toBe(['tombstoned' => 1, 'swept' => 0, 'skipped' => 1, 'failed' => 0]);
     $this->travel(2)->hours();
-    expect($gc->collect(graceHours: 1))->toBe(['tombstoned' => 0, 'swept' => 1, 'skipped' => 1])
+    expect($gc->collect(graceHours: 1))->toBe(['tombstoned' => 0, 'swept' => 1, 'skipped' => 1, 'failed' => 0])
         ->and($collected->fresh()->status)->toBe(BlobStatus::Deleted)
         ->and($kept->fresh()->status)->toBe(BlobStatus::Committed)
         ->and(gcCriteriaContents($kept))->toBe('same bytes, two scopes')

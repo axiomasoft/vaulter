@@ -69,6 +69,11 @@ final class ReconcileBlobsCommand extends Command
             $this->components->info('No dangling rows detected.');
         }
 
+        if ($report['unverified'] !== []) {
+            $this->components->warn('Unverified blobs: '.implode(', ', $report['unverified']));
+            $exit = self::FAILURE;
+        }
+
         if ($this->option('orphans')) {
             return $this->walkOrphans(reconciler: $reconciler, mediaConfig: $mediaConfig, exit: $exit);
         }

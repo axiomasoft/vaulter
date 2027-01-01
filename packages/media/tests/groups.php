@@ -23,6 +23,7 @@ return [
         'Cas/BlobGcBatchTest.php',
         'Cas/BlobGcCriteriaTest.php',
         'Cas/BlobGcPipelineTest.php',
+        'Cas/BlobMaintenanceFailureTest.php',
         'Cas/BlobOrphanPruneTest.php',
         'Cas/BlobOrphanSweepTest.php',
         'Cas/BlobPinGcTest.php',

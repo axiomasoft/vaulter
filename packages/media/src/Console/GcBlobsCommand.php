@@ -45,10 +45,19 @@ final class GcBlobsCommand extends Command
             '(grace '.$mediaConfig->gcGraceHours($grace).'h).',
         );
 
+        $failed = $result['failed'];
+
         if ($this->option('pending')) {
             $pending = $collector->sweepPending(graceHours: $grace);
+            $failed += $pending['failed'];
 
             $this->components->info("Pending sweep: swept {$pending['swept']}, skipped {$pending['skipped']}.");
+        }
+
+        if ($failed > 0) {
+            $this->components->warn("Blob sweep failures: {$failed}.");
+
+            return self::FAILURE;
         }
 
         return self::SUCCESS;

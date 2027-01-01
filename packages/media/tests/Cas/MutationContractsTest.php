@@ -247,7 +247,7 @@ it('keeps exact mark, sweep and pending totals across multiple candidates', func
         'delete_after_at' => now()->subMinute(),
     ])->save();
 
-    expect($collector->sweep())->toBe(['swept' => 2, 'skipped' => 1]);
+    expect($collector->sweep())->toBe(['swept' => 2, 'skipped' => 1, 'failed' => 0]);
 
     $pendingOne = CasTestHelpers::row($store->commit(CasTestHelpers::streamFor('pending one'), scope: BlobScope::forUpload((string) config('vaulter-media.dedup.scope'), (string) 1, 'unused')));
     $pendingTwo = CasTestHelpers::row($store->commit(CasTestHelpers::streamFor('pending two'), scope: BlobScope::forUpload((string) config('vaulter-media.dedup.scope'), (string) 1, 'unused')));
@@ -262,7 +262,7 @@ it('keeps exact mark, sweep and pending totals across multiple candidates', func
     // Seeded: through the protocol the pin would commit the pending row again.
     CasTestHelpers::seedPin($pendingLive, 'pending-reference');
 
-    expect($collector->sweepPending(graceHours: 2))->toBe(['swept' => 2, 'skipped' => 1]);
+    expect($collector->sweepPending(graceHours: 2))->toBe(['swept' => 2, 'skipped' => 1, 'failed' => 0]);
 });
 
 it('reconciles every blob and preserves all dangling identities', function (): void {
@@ -282,6 +282,7 @@ it('reconciles every blob and preserves all dangling identities', function (): v
         'reconciled' => 3,
         'changed' => 2,
         'dangling' => [(string) $dangling->getKey()],
+        'unverified' => [],
     ])->and($counted->fresh()->ref_count)->toBe(2)
         ->and($zeroed->fresh()->ref_count)->toBe(0);
 });

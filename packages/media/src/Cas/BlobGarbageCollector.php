@@ -65,7 +65,7 @@ final readonly class BlobGarbageCollector
     /**
      * Run both phases and return a per-phase tally.
      *
-     * @return array{tombstoned: int, swept: int, skipped: int}
+     * @return array{tombstoned: int, swept: int, skipped: int, failed: int}
      */
     public function collect(int $graceHours = 0): array
     {
@@ -78,6 +78,7 @@ final readonly class BlobGarbageCollector
             'tombstoned' => $mark['tombstoned'],
             'swept' => $sweep['swept'],
             'skipped' => $mark['skipped'] + $sweep['skipped'],
+            'failed' => $sweep['failed'],
         ];
     }
 
@@ -112,23 +113,24 @@ final readonly class BlobGarbageCollector
     /**
      * PHASE 2 — sweep tombstoned blobs past their grace and physically delete.
      *
-     * @return array{swept: int, skipped: int}
+     * @return array{swept: int, skipped: int, failed: int}
      */
     public function sweep(): array
     {
         $swept = 0;
+        $failed = 0;
         $skipped = 0;
         $hadBatch = false;
 
         $this->metrics->timing(
             name: 'vaulter_gc_duration_seconds',
-            operation: function () use (&$swept, &$skipped, &$hadBatch): void {
+            operation: function () use (&$swept, &$skipped, &$failed, &$hadBatch): void {
                 foreach ($this->candidateBatches(static fn (Builder $q): Builder => $q->sweepable()) as $batch) {
                     $hadBatch = true;
                     $batchSwept = 0;
 
                     foreach ($batch as $candidate) {
-                        $deleted = $this->serializable(fn (): bool => $this->lockedTransaction($candidate, function (Blob $blob): bool {
+                        $deleted = $this->sweepCandidate($candidate, 'sweep', function (Blob $blob): bool {
                             // (the body runs inside a SERIALIZABLE transaction on PG — see
                             // serializable()/lockedTransaction(): the isolation level is set as
                             // the FIRST statement inside the transaction, before the lock.)
@@ -154,7 +156,13 @@ final readonly class BlobGarbageCollector
                             $this->blobs->markDeleted($blob);
 
                             return true;
-                        }, serializable: true));
+                        });
+
+                        if ($deleted === null) {
+                            $failed++;
+
+                            continue;
+                        }
 
                         $deleted ? $batchSwept++ : $skipped++;
                     }
@@ -171,7 +179,7 @@ final readonly class BlobGarbageCollector
             $this->metrics->counter(name: 'vaulter_gc_objects_deleted_total', amount: 0);
         }
 
-        return ['swept' => $swept, 'skipped' => $skipped];
+        return ['swept' => $swept, 'skipped' => $skipped, 'failed' => $failed];
     }
 
     /**
@@ -183,13 +191,14 @@ final readonly class BlobGarbageCollector
      * all under the lock so a slow-but-live commit is not stolen. A positive
      * $graceHours overrides the configured window.
      *
-     * @return array{swept: int, skipped: int}
+     * @return array{swept: int, skipped: int, failed: int}
      */
     public function sweepPending(int $graceHours = 0): array
     {
         $grace = $this->mediaConfig->orphanGraceHours($graceHours);
         $cutoff = now()->subHours($grace);
         $swept = 0;
+        $failed = 0;
         $skipped = 0;
 
         $batches = $this->candidateBatches(static fn (Builder $q): Builder => $q
@@ -202,7 +211,7 @@ final readonly class BlobGarbageCollector
                 // SERIALIZABLE on PostgreSQL with retry-on-40001, so a transient
                 // serialization failure under concurrent GC is retried rather than
                 // propagated as a QueryException that aborts the whole pass.
-                $acted = $this->serializable(fn (): bool => $this->lockedTransaction($candidate, function (Blob $blob) use ($cutoff): bool {
+                $acted = $this->sweepCandidate($candidate, 'pending', function (Blob $blob) use ($cutoff): bool {
                     if ($blob->status !== BlobStatus::Pending) {
                         return false;
                     }
@@ -222,7 +231,13 @@ final readonly class BlobGarbageCollector
                     $this->blobs->markDeleted($blob);
 
                     return true;
-                }, serializable: true));
+                });
+
+                if ($acted === null) {
+                    $failed++;
+
+                    continue;
+                }
 
                 $acted ? $swept++ : $skipped++;
             }
@@ -230,7 +245,23 @@ final readonly class BlobGarbageCollector
             $this->metrics->histogram(name: 'vaulter_gc_batch_rows', value: $batch->count());
         }
 
-        return ['swept' => $swept, 'skipped' => $skipped];
+        return ['swept' => $swept, 'skipped' => $skipped, 'failed' => $failed];
+    }
+
+    /**
+     * Catch only after rollback and serialization retries. Null means the sweep failed.
+     *
+     * @param Closure(Blob): bool $work
+     */
+    private function sweepCandidate(Blob $candidate, string $phase, Closure $work): ?bool
+    {
+        try {
+            return $this->serializable(fn (): bool => $this->lockedTransaction($candidate, $work, serializable: true));
+        } catch (Throwable $error) {
+            BlobMaintenanceFailure::report($error, $this->database, $this->metrics, $phase);
+
+            return null;
+        }
     }
 
     /**

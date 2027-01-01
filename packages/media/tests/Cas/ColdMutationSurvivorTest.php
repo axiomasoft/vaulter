@@ -120,6 +120,7 @@ it('records exact sweep metrics including the zero deletion counter', function (
     expect(r18Collector($emptyMetrics)->sweep())->toBe([
         'swept' => 0,
         'skipped' => 0,
+        'failed' => 0,
     ])->and($emptyMetrics->emissions())->toHaveCount(2)
         ->and($emptyMetrics->emissions()[0]['name'])->toBe('vaulter_gc_duration_seconds')
         ->and($emptyMetrics->emissions()[0]['labels'])->toBe(['phase' => 'sweep'])
@@ -143,6 +144,7 @@ it('records exact sweep metrics including the zero deletion counter', function (
     expect(r18Collector($metrics)->sweep())->toBe([
         'swept' => 1,
         'skipped' => 0,
+        'failed' => 0,
     ])->and($metrics->emissions())->toHaveCount(3)
         ->and($metrics->emissions()[2]['labels'])->toBe(['phase' => 'sweep'])
         ->and($metrics->emissions()[0])->toBe([
@@ -176,6 +178,7 @@ it('adds skipped candidates from both collect phases', function (): void {
         'tombstoned' => 0,
         'swept' => 0,
         'skipped' => 2,
+        'failed' => 0,
     ]);
 });
 
@@ -198,6 +201,7 @@ it('keeps a pending blob seen exactly at the grace cutoff', function (): void {
     expect(r18Collector(new FakeMetricsRecorder)->sweepPending(graceHours: 2))->toBe([
         'swept' => 1,
         'skipped' => 1,
+        'failed' => 0,
     ])->and($atCutoff->fresh()->status)->toBe(BlobStatus::Pending)
         ->and($older->fresh()->status)->toBe(BlobStatus::Deleted)
         ->and($referenced->fresh()->status)->toBe(BlobStatus::Pending)
@@ -213,6 +217,7 @@ it('records the exact reconcile count and suppresses its zero-row counter', func
         'reconciled' => 0,
         'changed' => 0,
         'dangling' => [],
+        'unverified' => [],
     ])->and($emptyMetrics->emissions())->toHaveCount(1)
         ->and($emptyMetrics->emissions()[0]['name'])->toBe('vaulter_reconcile_duration_seconds');
 
