@@ -48,6 +48,7 @@
                 "packages/core/tests/Support/CheckedStreamFlushTest.php",
                 "packages/core/tests/Support/TenantFootgunGuardTest.php",
                 "packages/core/tests/Tenancy",
+                "packages/core/tests/Unit/CalendarRetentionTest.php",
                 "packages/core/tests/Unit/IdentityFitsKeyTest.php",
                 "packages/core/tests/Unit/StorageAdapterRemovedGuardTest.php"
             ],
