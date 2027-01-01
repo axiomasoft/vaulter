@@ -33,13 +33,13 @@ final readonly class MediaFieldAccess
     }
 
     /** @return resource|null */
-    public function readBlob(string $id)
+    public function readBlob(string $id): mixed
     {
         return ($this->resolveBlobStore)()->read($id);
     }
 
     /** @param resource $stream */
-    public function stageStream($stream): StagedObject
+    public function stageStream(mixed $stream): StagedObject
     {
         return ($this->resolveContentStore)()->stage($stream);
     }
