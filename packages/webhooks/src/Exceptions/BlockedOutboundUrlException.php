@@ -14,8 +14,8 @@ use Vaulter\Exceptions\VaulterException;
 use Vaulter\Webhooks\Errors\WebhooksErrorCode;
 
 /**
- * A webhook delivery (or endpoint registration) targeted a URL the outbound guard
- * refused: a non-http(s) scheme, an unresolvable host, or a host
+ * A webhook endpoint or delivery targeted a URL that exceeds the length limit
+ * or was refused by the outbound guard for a non-http(s) scheme, an unresolvable host, or a host
  * that resolves — on ANY A/AAAA record — into a private, loopback, link-local or
  * otherwise reserved range (cloud metadata at 169.254.169.254 included).
  *
@@ -30,6 +30,11 @@ final class BlockedOutboundUrlException extends VaulterException implements Prob
     private const string PROBLEM_CODE = 'validation_failed';
 
     private const int HTTP_STATUS = 422;
+
+    public static function tooLong(int $limit): self
+    {
+        return new self(sprintf('[Vaulter] The webhook endpoint URL must not exceed %d characters.', $limit));
+    }
 
     public static function scheme(string $scheme): self
     {

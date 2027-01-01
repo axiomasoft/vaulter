@@ -2194,6 +2194,14 @@
             "action": "keep",
             "phase": "stay",
             "why": "Core statutory retention profile registry and monotonic extension rules."
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Exceptions\\Custody\\RetentionLockedException",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "The core custody guard reports legal holds and retention locks as HTTP 423 problems."
         }
     ]
 }

@@ -3142,6 +3142,21 @@
             }
         },
         {
+            "default": {
+                "default": null,
+                "env": "VAULTER_WEBHOOKS_CONNECTION"
+            },
+            "env": "VAULTER_WEBHOOKS_CONNECTION",
+            "id": "config:vaulter-webhooks.connection",
+            "owner": "webhooks",
+            "registered_defaults": true,
+            "root": "vaulter-webhooks",
+            "source": {
+                "file": "packages/webhooks/config/vaulter-webhooks.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": [],
             "id": "config:vaulter-webhooks.delivery.allowed_ip_ranges",
             "owner": "webhooks",
@@ -3250,6 +3265,21 @@
         {
             "default": "Vaulter\\Webhooks\\Models\\WebhookEndpoint",
             "id": "config:vaulter-webhooks.models.webhook_endpoint",
+            "owner": "webhooks",
+            "registered_defaults": true,
+            "root": "vaulter-webhooks",
+            "source": {
+                "file": "packages/webhooks/config/vaulter-webhooks.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "default": {
+                "default": null,
+                "env": "VAULTER_WEBHOOKS_QUEUE"
+            },
+            "env": "VAULTER_WEBHOOKS_QUEUE",
+            "id": "config:vaulter-webhooks.queue",
             "owner": "webhooks",
             "registered_defaults": true,
             "root": "vaulter-webhooks",
@@ -4564,12 +4594,40 @@
         },
         {
             "config_keys": [
+                "vaulter-webhooks.connection"
+            ],
+            "defaults": [
+                null
+            ],
+            "id": "env:VAULTER_WEBHOOKS_CONNECTION",
+            "owner": "webhooks",
+            "source": {
+                "file": "packages/webhooks/config/vaulter-webhooks.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "config_keys": [
                 "vaulter-webhooks.manage_ability"
             ],
             "defaults": [
                 "vaulter.webhooks.manage"
             ],
             "id": "env:VAULTER_WEBHOOKS_MANAGE_ABILITY",
+            "owner": "webhooks",
+            "source": {
+                "file": "packages/webhooks/config/vaulter-webhooks.php",
+                "symbol": "<file>"
+            }
+        },
+        {
+            "config_keys": [
+                "vaulter-webhooks.queue"
+            ],
+            "defaults": [
+                null
+            ],
+            "id": "env:VAULTER_WEBHOOKS_QUEUE",
             "owner": "webhooks",
             "source": {
                 "file": "packages/webhooks/config/vaulter-webhooks.php",

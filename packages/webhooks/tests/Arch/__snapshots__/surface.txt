@@ -9,10 +9,12 @@ Vaulter\Webhooks\Configuration\WebhooksOptions api since 1.0 final readonly clas
   public function assertNoRemovedKeys(): void
   public function blockedIpRanges(): array
   public function connectTimeout(): int
+  public function connection(): ?string
   public function disableAfterDays(): int
   public static function fromArray(array $config, string $path = 'vaulter-webhooks'): self
   public function manageAbility(): ?string
   public function maxResponseBytes(): int
+  public function queue(): ?string
   public function relayFanoutChunk(): int
   public function retentionDays(): int
   public function retryClaimSeconds(): int

@@ -7469,6 +7469,15 @@
                     "identity": "",
                     "generated": "",
                     "collation": "default"
+                },
+                {
+                    "name": "dispatch_count",
+                    "type": "integer",
+                    "not_null": true,
+                    "default": "0",
+                    "identity": "",
+                    "generated": "",
+                    "collation": null
                 }
             ],
             "indexes": {
@@ -7483,6 +7492,13 @@
                 "v_webhook_deliveries_attempts_not_null": {
                     "type": "n",
                     "definition": "NOT NULL attempts",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "v_webhook_deliveries_dispatch_count_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL dispatch_count",
                     "deferrable": false,
                     "deferred": false,
                     "validated": true
@@ -7558,7 +7574,7 @@
                 },
                 {
                     "name": "url",
-                    "type": "character varying(255)",
+                    "type": "character varying(2048)",
                     "not_null": true,
                     "default": null,
                     "identity": "",

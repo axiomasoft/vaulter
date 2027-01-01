@@ -78,7 +78,7 @@ it('caps sweep and pending batches while skipped rows stay eligible', function (
     $collector = app(BlobGarbageCollector::class);
     $result = $status === BlobStatus::Pending ? $collector->sweepPending(graceHours: 24) : $collector->sweep();
 
-    expect($result)->toBe(['swept' => 1004, 'skipped' => 1])
+    expect($result)->toBe(['swept' => 1004, 'skipped' => 1, 'failed' => 0])
         ->and(r21MetricValues($this->metrics, 'vaulter_gc_batch_rows'))->toBe([1000, 5])
         ->and($blobs[999]->fresh()->status)->toBe($status)
         ->and($blobs[1004]->fresh()->status)->toBe(BlobStatus::Deleted);
@@ -156,7 +156,7 @@ it('rechecks status liveness and grace for a materialized deletion batch', funct
 
     $collector = app(BlobGarbageCollector::class);
     $result = $status === BlobStatus::Pending ? $collector->sweepPending(graceHours: 24) : $collector->sweep();
-    expect($result)->toBe(['swept' => 1, 'skipped' => 3]);
+    expect($result)->toBe(['swept' => 1, 'skipped' => 3, 'failed' => 0]);
 
     foreach ([$live, $changed, $recent] as $blob) {
         Storage::disk('local')->assertExists($blob->storage_key);

@@ -3,12 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Vaulter\Media\Attachments\SyncAttachmentItem;
 use Vaulter\Media\Configuration\MediaOptions;
 use Vaulter\Media\Contracts\Cas\BlobStore;
+use Vaulter\Media\Contracts\Conversions\ConversionDriver;
 use Vaulter\Media\Conversions\ConversionSpec;
+use Vaulter\Media\Conversions\GdConversionDriver;
 use Vaulter\Media\Conversions\GenerateAttachmentConversionsJob;
 use Vaulter\Media\Conversions\NullConversionDriver;
 use Vaulter\Media\Exceptions\Attachments\MediaConversionException;
@@ -147,6 +151,59 @@ it('auto-generates global preset conversions on attach and dispatches queued job
         static fn (GenerateAttachmentConversionsJob $job): bool => $job->attachmentId === $attQueued->id
             && $job->conversions === ['async_large'],
     );
+});
+
+it('keeps an oversized single-file attachment and still fails explicit conversion', function (): void {
+    Exceptions::fake();
+    config()->set('vaulter-media.conversions.auto_generate_on_attach', true);
+    config()->set('vaulter-media.conversions.max_source_pixels', 1000);
+    $entry = TestMediaEntry::query()->create(['title' => 'Oversized']);
+    $att = $entry->attachMedia(MediaInput::fromString(MediaTestImages::png(100, 100), 'large.png'))
+        ->toCollection('preview')
+        ->save();
+
+    expect($entry->firstMedia('preview')?->id)->toBe($att->id)
+        ->and($att->conversions)->toBe([])
+        ->and(Media::url($att->id, 'thumb'))->toBe($att->url());
+    Exceptions::assertReported(MediaConversionException::class);
+    expect(fn () => Media::generateConversions($att->id, ['thumb'], $entry))
+        ->toThrow(MediaConversionException::class);
+});
+
+it('syncs a corrupt raster and generates conversions for the next attachment', function (): void {
+    Exceptions::fake();
+    config()->set('vaulter-media.conversions.auto_generate_on_attach', true);
+    $entry = TestMediaEntry::query()->create(['title' => 'Corrupt']);
+    $png = MediaTestImages::png(100, 100);
+    $synced = $entry->syncMediaCollection('gallery', [
+        SyncAttachmentItem::fromInput(MediaInput::fromString(substr($png, 0, 33), 'truncated.png')),
+        SyncAttachmentItem::fromInput(MediaInput::fromString($png, 'valid.png')),
+    ]);
+
+    expect($synced)->toHaveCount(2)
+        ->and($synced[0]->conversions)->toBe([])
+        ->and($synced[1]->hasConversion('card'))->toBeTrue();
+    Exceptions::assertReportedCount(2);
+});
+
+it('reports a failed automatic spec and generates the next spec on the same attachment', function (): void {
+    Exceptions::fake();
+    config()->set('vaulter-media.conversions.auto_generate_on_attach', true);
+    $gd = app(GdConversionDriver::class);
+    $driver = Mockery::mock(ConversionDriver::class);
+    $driver->shouldReceive('supports')->andReturnTrue();
+    $driver->shouldReceive('convert')->once()->andThrow(MediaConversionException::failed('thumb', 'Test failure'));
+    $driver->shouldReceive('convert')->once()->andReturnUsing($gd->convert(...));
+    app()->instance(ConversionDriver::class, $driver);
+
+    $entry = TestMediaEntry::query()->create(['title' => 'Partial']);
+    $att = $entry->attachMedia(MediaInput::fromString(MediaTestImages::png(100, 100), 'partial.png'))
+        ->toCollection('gallery')
+        ->save();
+
+    expect($att->hasConversion('thumb'))->toBeFalse()
+        ->and($att->hasConversion('card'))->toBeTrue();
+    Exceptions::assertReported(MediaConversionException::class);
 });
 
 it('enforces pixel bounds against decompression bombs and skips conversions with NullConversionDriver', function (): void {

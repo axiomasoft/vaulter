@@ -492,6 +492,24 @@
         },
         {
             "action": "keep",
+            "file": "packages/webhooks/database/migrations/0001_01_01_000405_add_dispatch_count_to_v_webhook_deliveries_table.php",
+            "note": null,
+            "owner": "webhooks",
+            "package": "webhooks",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
+            "file": "packages/webhooks/database/migrations/0001_01_01_000406_add_long_url_support_to_v_webhook_endpoints_table.php",
+            "note": null,
+            "owner": "webhooks",
+            "package": "webhooks",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/webhooks/routes/webhooks.php",
             "note": null,
             "owner": "webhooks",
@@ -13971,6 +13989,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/core/src/Exceptions/Custody/RetentionLockedException.php",
+            "fqcn": "Vaulter\\Exceptions\\Custody\\RetentionLockedException",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Exceptions\\Custody\\RetentionLockedException",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Exceptions\\Custody\\RetentionLockedException"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/core/src/Exceptions/Database/ConcurrentUpdateException.php",
             "fqcn": "Vaulter\\Exceptions\\Database\\ConcurrentUpdateException",
             "kind": "final-class",
@@ -15367,6 +15399,20 @@
             "rule": "other-packages:prefix:Vaulter\\Media\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Media\\Cas\\BlobLock"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/media/src/Cas/BlobMaintenanceFailure.php",
+            "fqcn": "Vaulter\\Media\\Cas\\BlobMaintenanceFailure",
+            "kind": "final-class",
+            "note": null,
+            "owner": "media",
+            "package": "media",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Media\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Media\\Cas\\BlobMaintenanceFailure"
         },
         {
             "action": "keep",
@@ -19455,6 +19501,20 @@
             "rule": "other-packages:prefix:Vaulter\\Webhooks\\",
             "surface": "Api",
             "target_fqcn": "Vaulter\\Webhooks\\VaulterWebhooksServiceProvider"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/webhooks/src/WebhookEndpointUrl.php",
+            "fqcn": "Vaulter\\Webhooks\\WebhookEndpointUrl",
+            "kind": "final-class",
+            "note": null,
+            "owner": "webhooks",
+            "package": "webhooks",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Webhooks\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Webhooks\\WebhookEndpointUrl"
         },
         {
             "action": "keep",

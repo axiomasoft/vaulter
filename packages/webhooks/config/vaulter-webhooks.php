@@ -8,6 +8,9 @@ use Vaulter\Webhooks\Models\WebhookEndpoint;
 
 /** Publish with the vaulter-webhooks-config tag. */
 return [
+    // Null leaves delivery jobs on the application's default queue and connection.
+    'queue' => env('VAULTER_WEBHOOKS_QUEUE', null),
+    'connection' => env('VAULTER_WEBHOOKS_CONNECTION', null),
     'timeout' => 15,
     // Seconds to wait after the n-th failed attempt; attempts = entries + 1 (about three
     // days in total). Jitter is the +/- fraction applied to each delay.
@@ -18,6 +21,7 @@ return [
     // Seconds the previous secret keeps signing after a rotation (max 604800).
     'secret_rotation_overlap' => 86400,
     'retention_days' => 30,
+    // Initial wait for a queued job. Unclaimed re-dispatches double it up to 32 times this value.
     'retry_claim_seconds' => 60,
     // The webhooks.fanout outbox consumer materializes deliveries fanout_chunk endpoints at a
     // time (1..1000), each chunk in its own transaction under the outbox delivery lease.

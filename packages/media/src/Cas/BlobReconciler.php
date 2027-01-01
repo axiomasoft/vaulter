@@ -6,6 +6,7 @@ namespace Vaulter\Media\Cas;
 
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
+use Throwable;
 use Vaulter\Contracts\Observability\MetricsRecorder;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Media\Configuration\MediaOptions;
@@ -77,26 +78,39 @@ final readonly class BlobReconciler
      * Rebuild ref_count for every blob from its pins and collect the dangling
      * rows. Returns a report tally.
      *
-     * @return array{reconciled: int, changed: int, dangling: list<string>}
+     * @return array{reconciled: int, changed: int, dangling: list<string>, unverified: list<string>}
      */
     public function reconcile(): array
     {
         $reconciled = 0;
         $changed = 0;
         $dangling = [];
+        $unverified = [];
 
         $this->metrics->timing(
             name: 'vaulter_reconcile_duration_seconds',
-            operation: function () use (&$reconciled, &$changed, &$dangling): void {
+            operation: function () use (&$reconciled, &$changed, &$dangling, &$unverified): void {
                 foreach ($this->batches() as $ids) {
                     foreach ($this->recount($ids) as $blob) {
                         $reconciled++;
                         $changed += (int) $blob['changed'];
 
-                        // A committed blob must have its bytes on disk; a missing object is a
-                        // dangling row the operator should investigate (re-upload or purge).
-                        if ($blob['blob']->status === BlobStatus::Committed && !$this->content->exists($blob['blob']->storage_key, $blob['blob']->disk)) {
-                            $dangling[] = Identity::stringify($blob['blob']->getKey());
+                        $row = $blob['blob'];
+                        if ($row->status !== BlobStatus::Committed) {
+                            continue;
+                        }
+
+                        try {
+                            $exists = $this->content->exists($row->storage_key, $row->disk);
+                        } catch (Throwable $error) {
+                            BlobMaintenanceFailure::report($error, $this->database, $this->metrics, 'reconcile');
+                            $unverified[] = Identity::stringify($row->getKey());
+
+                            continue;
+                        }
+
+                        if (!$exists) {
+                            $dangling[] = Identity::stringify($row->getKey());
                         }
                     }
                 }
@@ -111,6 +125,7 @@ final readonly class BlobReconciler
             'reconciled' => $reconciled,
             'changed' => $changed,
             'dangling' => $dangling,
+            'unverified' => $unverified,
         ];
     }
 

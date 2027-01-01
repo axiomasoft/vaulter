@@ -28,6 +28,7 @@ use Vaulter\Webhooks\Models\WebhookDelivery;
 use Vaulter\Webhooks\Models\WebhookEndpoint;
 use Vaulter\Webhooks\Testing\WebhookTestHelpers;
 use Vaulter\Webhooks\WebhookFanoutConsumer;
+use Vaulter\Webhooks\WebhookRetryDispatcher;
 use Vaulter\Webhooks\WebhookSigner;
 
 /**
@@ -137,6 +138,31 @@ it('sends the same occurrence id on the original delivery and a retry', function
     foreach (Http::recorded() as [$request]) {
         expect($request->data()['id'])->toBe($event->eventId);
     }
+});
+
+it('routes fan-out and recovery to the configured queue and keeps the first job usable', function (): void {
+    Bus::fake([DeliverWebhook::class]);
+    Http::fake(['*' => Http::response('', 200)]);
+    config()->set('vaulter-webhooks.connection', 'webhook-redis');
+    config()->set('vaulter-webhooks.queue', 'outbound');
+    WebhookTestHelpers::endpoint();
+    WebhookTestHelpers::outbox();
+    WebhookTestHelpers::relay();
+    $original = Bus::dispatched(DeliverWebhook::class)->sole();
+
+    $this->travel(61)->seconds();
+    expect(app(WebhookRetryDispatcher::class)->redispatchDue())->toBe(1);
+    $jobs = Bus::dispatched(DeliverWebhook::class);
+    expect($jobs)->toHaveCount(2);
+    foreach ($jobs as $job) {
+        expect($job->connection)->toBe('webhook-redis')
+            ->and($job->queue)->toBe('outbound');
+    }
+
+    app()->call([$original, 'handle']);
+    expect(WebhookDelivery::query()->sole()->status)->toBe('delivered');
+    app()->call([$jobs->last(), 'handle']);
+    Http::assertSentCount(1);
 });
 
 it('fans an event out to every eligible endpoint and finishes its delivery row', function (): void {

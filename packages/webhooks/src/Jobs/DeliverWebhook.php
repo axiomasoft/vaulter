@@ -24,6 +24,7 @@ use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Operations\AggregateVersion;
 use Vaulter\Observability\TracingAttributes;
 use Vaulter\Observability\TracingSpanNames;
+use Vaulter\Support\Identity;
 use Vaulter\Webhooks\Configuration\WebhooksOptions;
 use Vaulter\Webhooks\Contracts\OutboundUrlGuard;
 use Vaulter\Webhooks\Events\WebhookEndpointDisabled;
@@ -76,6 +77,13 @@ final class DeliverWebhook implements ShouldQueue
         private readonly string $deliveryId,
         private readonly ?string $reservationToken = null,
     ) {}
+
+    public static function forDelivery(WebhookDelivery $delivery, WebhooksOptions $config): self
+    {
+        return new self(Identity::stringify($delivery->getKey()), $delivery->claim_token)
+            ->onConnection($config->connection())
+            ->onQueue($config->queue());
+    }
 
     public function handle(WebhookSigner $signer, OutboundUrlGuard $urlGuard, WebhooksOptions $webhooksConfig, VaulterDatabase $database): void
     {
@@ -476,9 +484,15 @@ final class DeliverWebhook implements ShouldQueue
 
     private function claim(WebhookDelivery $delivery): bool
     {
-        $token = bin2hex(random_bytes(16));
-        // Leave room for DNS/transport setup and settlement beyond the HTTP limit.
-        $until = now()->addSeconds(max($this->webhooksConfig->retryClaimSeconds(), $this->webhooksConfig->timeout() + 30));
+        $now = now();
+        $lease = [
+            'claim_token' => bin2hex(random_bytes(16)),
+            // Leave room for DNS/transport setup and settlement beyond the HTTP limit.
+            'claim_until' => $now->copy()->addSeconds(max($this->webhooksConfig->retryClaimSeconds(), $this->webhooksConfig->timeout() + 30)),
+            // Once claimed, only the lease should delay recovery of a lost worker.
+            'next_retry_at' => $now,
+            'dispatch_count' => 0,
+        ];
 
         // Jobs serialized before reservations were added carry only the delivery ID.
         $reservation = $this->reservationToken ?? null;
@@ -493,13 +507,14 @@ final class DeliverWebhook implements ShouldQueue
                     $query->orWhere('claim_token', $reservation);
                 }
             })
-            ->update(['claim_token' => $token, 'claim_until' => $until]);
+            ->update($lease);
 
         if ($claimed !== 1) {
             return false;
         }
 
-        $delivery->forceFill(['claim_token' => $token, 'claim_until' => $until]);
+        // Compare settlement against the persisted lease even if backoff restores the reservation deadline.
+        $delivery->forceFill($lease)->syncOriginalAttributes(array_keys($lease));
 
         return true;
     }

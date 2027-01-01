@@ -137,11 +137,15 @@ it('lets the retry sweep job claim its window only once even when the next backo
         'status' => 'failed', 'attempts' => 1, 'next_retry_at' => now(),
     ]);
     expect(app(WebhookRetryDispatcher::class)->redispatchDue())->toBe(1);
+    $deadline = $delivery->refresh()->next_retry_at;
+    expect($deadline?->getTimestamp())->toBe(now()->addMinute()->getTimestamp());
+
     $job = Bus::dispatched(DeliverWebhook::class)->sole();
     app()->call([$job, 'handle']);
     app()->call([$job, 'handle']);
 
-    expect($delivery->refresh()->attempts)->toBe(2);
+    expect($delivery->refresh()->attempts)->toBe(2)
+        ->and($delivery->next_retry_at)->toEqual($deadline);
     Http::assertSentCount(1);
 });
 
@@ -323,10 +327,14 @@ it('keeps an active attempt out of the retry sweep and recovers an expired worke
 
     $this->travel(61)->seconds();
     expect(app(WebhookRetryDispatcher::class)->redispatchDue())->toBe(1);
+    expect($delivery->refresh()->claim_token)->not->toBe(str_repeat('a', 32))
+        ->and($delivery->claim_until)->toBeNull()
+        ->and($delivery->dispatch_count)->toBe(1);
     app()->call([Bus::dispatched(DeliverWebhook::class)->sole(), 'handle']);
 
     expect($delivery->refresh()->status)->toBe('delivered')
         ->and($delivery->attempts)->toBe(1)
+        ->and($delivery->dispatch_count)->toBe(0)
         ->and($delivery->claim_token)->toBeNull()
         ->and($delivery->claim_until)->toBeNull();
     Http::assertSentCount(1);

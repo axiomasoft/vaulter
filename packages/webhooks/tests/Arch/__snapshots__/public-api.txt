@@ -4,11 +4,13 @@ Vaulter\Webhooks\Configuration\WebhooksOptions
   assertNoRemovedKeys(): void
   blockedIpRanges(): array
   connectTimeout(): int
+  connection(): ?string
   disableAfterDays(): int
   fromArray(array $config, string $path = 'vaulter-webhooks'): self
   manageAbility(): ?string
   maxResponseBytes(): int
   model(string $key): string
+  queue(): ?string
   relayFanoutChunk(): int
   retentionDays(): int
   retryClaimSeconds(): int

@@ -831,6 +831,7 @@
             "packages/media/tests/Cas/BlobGcBatchTest.php",
             "packages/media/tests/Cas/BlobGcCriteriaTest.php",
             "packages/media/tests/Cas/BlobGcPipelineTest.php",
+            "packages/media/tests/Cas/BlobMaintenanceFailureTest.php",
             "packages/media/tests/Cas/BlobOrphanPruneTest.php",
             "packages/media/tests/Cas/BlobOrphanSweepTest.php",
             "packages/media/tests/Cas/BlobPinGcTest.php",
@@ -1409,7 +1410,8 @@
           "files": [
             "packages/webhooks/tests/Concurrency/EndpointVersionRaceTest.php",
             "packages/webhooks/tests/Concurrency/WebhookAutoDisableRaceTest.php",
-            "packages/webhooks/tests/Events/WebhookAutoDisableCommitTest.php"
+            "packages/webhooks/tests/Events/WebhookAutoDisableCommitTest.php",
+            "packages/webhooks/tests/Migrations/EndpointUrlMigrationTest.php"
           ]
         },
         {

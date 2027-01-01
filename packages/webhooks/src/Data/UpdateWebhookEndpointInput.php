@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vaulter\Webhooks\Data;
 
 use Packman\Attributes\Internal;
+use Vaulter\Webhooks\WebhookEndpointUrl;
 
 /**
  * The command DTO for updating a webhook endpoint.
@@ -27,5 +28,9 @@ final readonly class UpdateWebhookEndpointInput
         public ?array $events = null,
         public ?bool $isActive = null,
         public ?string $driveId = null,
-    ) {}
+    ) {
+        if ($url !== null) {
+            WebhookEndpointUrl::assertLength($url);
+        }
+    }
 }

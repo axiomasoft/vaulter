@@ -7479,6 +7479,14 @@
                     "default": null,
                     "pk": 0,
                     "hidden": 0
+                },
+                {
+                    "name": "dispatch_count",
+                    "type": "INTEGER",
+                    "notnull": 1,
+                    "default": "'0'",
+                    "pk": 0,
+                    "hidden": 0
                 }
             ],
             "indexes": {
@@ -7596,7 +7604,7 @@
                     "match": "NONE"
                 }
             },
-            "create_sql": "CREATE TABLE \"v_webhook_deliveries\" (\"id\" varchar not null, \"endpoint_id\" varchar not null, \"event\" varchar not null, \"payload\" text not null, \"status\" varchar not null, \"attempts\" integer not null default '0', \"next_retry_at\" datetime, \"claim_token\" varchar, \"claim_until\" datetime, \"last_error\" text, \"created_at\" datetime, \"updated_at\" datetime, \"event_id\" varchar, foreign key(\"endpoint_id\") references \"v_webhook_endpoints\"(\"id\") on delete cascade, primary key (\"id\"))"
+            "create_sql": "CREATE TABLE \"v_webhook_deliveries\" (\"id\" varchar not null, \"endpoint_id\" varchar not null, \"event\" varchar not null, \"payload\" text not null, \"status\" varchar not null, \"attempts\" integer not null default '0', \"next_retry_at\" datetime, \"claim_token\" varchar, \"claim_until\" datetime, \"last_error\" text, \"created_at\" datetime, \"updated_at\" datetime, \"event_id\" varchar, \"dispatch_count\" integer not null default '0', foreign key(\"endpoint_id\") references \"v_webhook_endpoints\"(\"id\") on delete cascade, primary key (\"id\"))"
         },
         "v_webhook_endpoints": {
             "columns": [

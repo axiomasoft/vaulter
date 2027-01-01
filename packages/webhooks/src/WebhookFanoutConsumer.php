@@ -114,10 +114,10 @@ final readonly class WebhookFanoutConsumer implements OutboxConsumer
                 throw new LeaseLostException('the webhooks.fanout delivery of '.$envelope->eventId.' was taken over');
             }
 
-            $deliveryIds = $this->createDeliveries($envelope, array_values($endpoints->modelKeys()));
-            $this->database->afterCommit(static function () use ($deliveryIds): void {
-                foreach ($deliveryIds as $deliveryId) {
-                    Bus::dispatch(new DeliverWebhook(deliveryId: $deliveryId));
+            $jobs = $this->createDeliveries($envelope, array_values($endpoints->modelKeys()));
+            $this->database->afterCommit(static function () use ($jobs): void {
+                foreach ($jobs as $job) {
+                    Bus::dispatch($job);
                 }
             });
 
@@ -167,12 +167,12 @@ final readonly class WebhookFanoutConsumer implements OutboxConsumer
     }
 
     /**
-     * Insert the deliveries this occurrence does not have yet and return their keys. The fenced continuation write
+     * Insert the deliveries this occurrence does not have yet and return their jobs. The fenced continuation write
      * holds the outbox delivery row, so two workers of the same occurrence cannot interleave; the unique index stays
      * the last word.
      *
-     * @param  list<int|string> $endpointIds
-     * @return list<string>
+     * @param  list<int|string>     $endpointIds
+     * @return list<DeliverWebhook>
      */
     private function createDeliveries(OutboxEnvelope $envelope, array $endpointIds): array
     {
@@ -206,10 +206,11 @@ final readonly class WebhookFanoutConsumer implements OutboxConsumer
                 'status' => 'pending',
                 'attempts' => 0,
                 'next_retry_at' => now(),
+                'claim_token' => bin2hex(random_bytes(16)),
             ]);
             $delivery->save();
 
-            $created[] = Identity::stringify($delivery->getKey());
+            $created[] = DeliverWebhook::forDelivery($delivery, $this->webhooksConfig);
         }
 
         return $created;

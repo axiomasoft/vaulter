@@ -67,6 +67,7 @@ final class VaulterProblemDefinitions implements ProblemDefinitionProvider
             VaulterErrorCode::RateLimited => [429, 'Rate limit exceeded', true, ErrorCategory::RateLimit, []],
             VaulterErrorCode::RegistryFrozen => [500, 'Extension registry frozen', false, ErrorCategory::Internal, []],
             VaulterErrorCode::ReplayedProblem => [409, 'Replayed idempotent problem', false, ErrorCategory::Conflict, []],
+            VaulterErrorCode::RetentionLocked => [423, 'Retention lock', false, ErrorCategory::Validation, ['reason', 'profile', 'retain_until']],
             VaulterErrorCode::RouteNotFound => [404, 'Route not found', false, ErrorCategory::NotFound, []],
             VaulterErrorCode::StaleWrite => [412, 'Stale write precondition failed', false, ErrorCategory::Validation, ['aggregate', 'id']],
             VaulterErrorCode::StreamFlushFailed => [500, 'Stream flush or file write failed', false, ErrorCategory::Internal, []],

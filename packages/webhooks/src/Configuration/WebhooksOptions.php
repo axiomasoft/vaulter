@@ -85,7 +85,7 @@ final readonly class WebhooksOptions implements OptionsFactory
     {
         new self($config)->assertNoRemovedKeys();
         $validator = new ConfigurationValidator;
-        $validator->rejectUnknownKeys($config, ['timeout', 'retry_schedule', 'retry_jitter', 'disable_after_days', 'secret_rotation_overlap', 'retention_days', 'retry_claim_seconds', 'relay', 'manage_ability', 'delivery', 'schedule', 'models'], $path);
+        $validator->rejectUnknownKeys($config, ['queue', 'connection', 'timeout', 'retry_schedule', 'retry_jitter', 'disable_after_days', 'secret_rotation_overlap', 'retention_days', 'retry_claim_seconds', 'relay', 'manage_ability', 'delivery', 'schedule', 'models'], $path);
         $section = Arr::get($config, 'relay', []);
         if (!is_array($section)) {
             $validator->add($path.'.relay', 'must be an array');
@@ -164,6 +164,8 @@ final readonly class WebhooksOptions implements OptionsFactory
     public function validate(): void
     {
         $this->assertNoRemovedKeys();
+        $this->queue();
+        $this->connection();
         $this->urlGuard();
         $this->allowedIpRanges();
         $this->blockedIpRanges();
@@ -186,6 +188,27 @@ final readonly class WebhooksOptions implements OptionsFactory
                 );
             }
         }
+    }
+
+    public function queue(): ?string
+    {
+        return $this->queueSetting('vaulter-webhooks.queue');
+    }
+
+    public function connection(): ?string
+    {
+        return $this->queueSetting('vaulter-webhooks.connection');
+    }
+
+    private function queueSetting(string $key): ?string
+    {
+        $value = $this->value($key);
+
+        if ($value !== null && (!is_string($value) || trim($value) === '')) {
+            throw InvalidConfiguration::forMessage('[Vaulter] '.$key.' must be a non-empty string or null.');
+        }
+
+        return $value;
     }
 
     public function timeout(): int

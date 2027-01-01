@@ -111,6 +111,12 @@
         },
         {
             "match": "exact",
+            "value": "problem:retention_locked",
+            "owner": "core",
+            "why": "The core custody guard enforces legal holds and retention periods."
+        },
+        {
+            "match": "exact",
             "value": "problem:route_not_found",
             "owner": "core",
             "why": "kernel concern: Actor, transaction, registry, HTTP frame (architecture#kernel)"

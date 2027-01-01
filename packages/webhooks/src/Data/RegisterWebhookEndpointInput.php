@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vaulter\Webhooks\Data;
 
 use Packman\Attributes\Internal;
+use Vaulter\Webhooks\WebhookEndpointUrl;
 
 /**
  * The command DTO for registering a webhook endpoint.
@@ -28,5 +29,7 @@ final readonly class RegisterWebhookEndpointInput
         public array $events,
         public bool $isActive = true,
         public ?string $driveId = null,
-    ) {}
+    ) {
+        WebhookEndpointUrl::assertLength($url);
+    }
 }

@@ -91,7 +91,7 @@ it('keeps the pins and blobs of a disabled or absent owner module (P6)', functio
 
     $result = app(BlobGarbageCollector::class)->collect(graceHours: 1);
 
-    expect($result)->toBe(['tombstoned' => 0, 'swept' => 0, 'skipped' => 2])
+    expect($result)->toBe(['tombstoned' => 0, 'swept' => 0, 'skipped' => 2, 'failed' => 0])
         ->and($marked->fresh()->status)->toBe(BlobStatus::Committed)
         ->and($swept->fresh()->status)->toBe(BlobStatus::Tombstoned)
         ->and(app(BlobPins::class)->countByOwner())->toBe(['drive.revision_blob' => 2]);
@@ -119,7 +119,7 @@ it('never lets a pin outlive the bytes: a pin after the sweep is refused and a r
     expect($blob->fresh()->status)->toBe(BlobStatus::Committed)
         ->and(CasTestHelpers::pins($blob))->toBe(1);
     Storage::disk('local')->assertExists($blob->storage_key);
-    expect($gc->collect(graceHours: 1))->toBe(['tombstoned' => 0, 'swept' => 0, 'skipped' => 1]);
+    expect($gc->collect(graceHours: 1))->toBe(['tombstoned' => 0, 'swept' => 0, 'skipped' => 1, 'failed' => 0]);
 });
 
 it('refuses a pin to the tombstone a rolled-back sweep left without bytes, and the re-commit heals it', function (): void {
@@ -130,7 +130,7 @@ it('refuses a pin to the tombstone a rolled-back sweep left without bytes, and t
     $content = app(ContentStore::class);
     app()->instance(ContentStore::class, new FailingDeleteContentStore($content));
 
-    expect(fn () => app(BlobGarbageCollector::class)->sweep())->toThrow(RuntimeException::class, 'after the delete');
+    expect(app(BlobGarbageCollector::class)->sweep()['failed'])->toBe(1);
     app()->instance(ContentStore::class, $content);
 
     expect($blob->fresh()->status)->toBe(BlobStatus::Tombstoned)
@@ -153,7 +153,7 @@ it('re-reads the pins under the lock in the sweep of a pending row', function ()
     // Seeded: through the protocol a pin of a pending row is refused.
     CasTestHelpers::seedPin($pending, 'owner');
 
-    expect(app(BlobGarbageCollector::class)->sweepPending(graceHours: 1))->toBe(['swept' => 0, 'skipped' => 1])
+    expect(app(BlobGarbageCollector::class)->sweepPending(graceHours: 1))->toBe(['swept' => 0, 'skipped' => 1, 'failed' => 0])
         ->and($pending->fresh()->status)->toBe(BlobStatus::Pending);
     Storage::disk('local')->assertExists($pending->storage_key);
 });

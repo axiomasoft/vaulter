@@ -12,7 +12,8 @@ uses(TestCase::class, RefreshDatabase::class)->in('Webhooks', 'Http', 'Feature',
 
 // Committed rows: the forked races and the commit-time tests need a connection of their own to see the fixtures,
 // and RefreshDatabase's wrapping transaction would hide them. DatabaseMigrations migrates fresh and commits.
-uses(TestCase::class, DatabaseMigrations::class)->in('Events', 'Concurrency');
+// Migration tests also need committed state because MySQL implicitly commits DDL.
+uses(TestCase::class, DatabaseMigrations::class)->in('Events', 'Concurrency', 'Migrations');
 
 uses(TestCase::class)->in('Observability');
 

@@ -8,15 +8,15 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
+use Vaulter\Exceptions\Custody\RetentionLockedException;
 
 /**
  * Deterministic custody guard enforcing statutory 402-FZ / 125-FZ retention holds.
  *
  * Rejects DELETE/purge, overwriting sealed archive revisions with a new version,
  * superseding a held revision, and restoring an older revision with HTTP 423 Locked
- * (`ERR_LEGAL_HOLD` / `vaulter.custody.retention_locked`) whenever:
+ * (`ERR_LEGAL_HOLD` / `retention_locked`) whenever:
  * - `litigation_hold === true`,
  * - a calendar profile has no computable retention horizon,
  * - an open-ended event-driven profile is active (`retention_until === null` with no release event), or
@@ -32,7 +32,7 @@ final readonly class NodeDeletionGuard
 
     public const string ERROR_CODE = 'ERR_LEGAL_HOLD';
 
-    public const string PROBLEM_CODE = 'vaulter.custody.retention_locked';
+    public const string PROBLEM_CODE = 'retention_locked';
 
     public const string OPERATION_DELETE = 'delete';
 
@@ -133,7 +133,7 @@ final readonly class NodeDeletionGuard
      *     anchor_at?: DateTimeImmutable|string|null
      * } $custodyState
      *
-     * @throws HttpException with HTTP 423 Locked when a legal hold or retention horizon is active.
+     * @throws RetentionLockedException when a legal hold or retention horizon is active.
      */
     public function assertDeletable(
         array $custodyState,
@@ -159,7 +159,7 @@ final readonly class NodeDeletionGuard
      *     anchor_at?: DateTimeImmutable|string|null
      * } $custodyState
      *
-     * @throws HttpException with HTTP 423 Locked when mutation is blocked by an active hold.
+     * @throws RetentionLockedException when mutation is blocked by an active hold.
      */
     public function assertRevisionCommitAllowed(
         array $custodyState,
@@ -193,7 +193,7 @@ final readonly class NodeDeletionGuard
      *     anchor_at?: DateTimeImmutable|string|null
      * } $custodyState
      *
-     * @throws HttpException with HTTP 423 Locked when restore is blocked by an active hold.
+     * @throws RetentionLockedException when restore is blocked by an active hold.
      */
     public function assertRevisionRestoreAllowed(array $custodyState, ?DateTimeImmutable $nowUtc = null): void
     {
@@ -222,7 +222,7 @@ final readonly class NodeDeletionGuard
      *     anchor_at?: DateTimeImmutable|string|null
      * } $proposedState
      *
-     * @throws HttpException            with HTTP 423 Locked when a transition weakens or removes an active hold/retention.
+     * @throws RetentionLockedException when a transition weakens or removes an active hold/retention.
      * @throws InvalidArgumentException when proposed custody fields contain unknown profiles or invalid dates.
      */
     public function assertCustodyTransitionAllowed(
@@ -482,25 +482,21 @@ final readonly class NodeDeletionGuard
         ?string $profileCode,
         ?DateTimeImmutable $retainUntil,
     ): never {
-        $profile = $profileCode ?? 'unspecified';
-        $until = $retainUntil?->format(DateTimeImmutable::ATOM) ?? 'open-ended';
+        $until = $retainUntil?->format(DateTimeImmutable::ATOM);
 
-        throw new HttpException(
-            statusCode: self::HTTP_STATUS_LOCKED,
+        throw new RetentionLockedException(
             message: sprintf(
-                '%s (%s): operation [%s] blocked by active statutory retention hold [profile=%s, retain_until=%s, reason=%s].',
+                '%s (vaulter.custody.%s): operation [%s] blocked by active statutory retention hold [profile=%s, retain_until=%s, reason=%s].',
                 self::ERROR_CODE,
                 self::PROBLEM_CODE,
                 $operation,
-                $profile,
-                $until,
+                $profileCode ?? 'unspecified',
+                $until ?? 'open-ended',
                 $reason,
             ),
-            headers: [
-                'X-Vaulter-Error-Code' => self::ERROR_CODE,
-                'X-Vaulter-Problem-Code' => self::PROBLEM_CODE,
-            ],
-            code: self::HTTP_STATUS_LOCKED,
+            reason: $reason,
+            profile: $profileCode,
+            retainUntil: $until,
         );
     }
 

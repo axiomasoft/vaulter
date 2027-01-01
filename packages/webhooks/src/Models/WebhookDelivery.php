@@ -33,6 +33,7 @@ use Vaulter\Webhooks\Configuration\WebhooksOptions;
  * @property array<string, mixed> $payload
  * @property string               $status
  * @property int                  $attempts
+ * @property int                  $dispatch_count
  * @property Carbon|null          $next_retry_at
  * @property string|null          $claim_token
  * @property Carbon|null          $claim_until
@@ -77,11 +78,9 @@ class WebhookDelivery extends Model
 
     /**
      * The deliveries the retry sweep re-queues: 'failed' rows whose backoff has
-     * elapsed, and 'pending' rows whose job was apparently lost — still unattempted
-     * $pendingGraceSeconds after they became due. The sweep passes the relay claim
-     * window, so it does not race the job the relay dispatched right after inserting
-     * the row. Rows a live worker holds and terminal rows (delivered|dead) are
-     * excluded.
+     * elapsed, and 'pending' rows whose job was apparently lost. Only the initial
+     * pending dispatch needs a grace period. After the first sweep, next_retry_at
+     * already includes the full wait for a worker.
      *
      * @param  Builder<$this> $query
      * @return Builder<$this>
@@ -92,14 +91,12 @@ class WebhookDelivery extends Model
         $lostBefore = $now->copy()->subSeconds(max($pendingGraceSeconds, 0));
 
         return $query
-            ->whereNotNull('next_retry_at')
+            ->whereIn('status', ['pending', 'failed'])
+            ->where('next_retry_at', '<=', $now)
             ->where(static fn (Builder $due): Builder => $due
-                ->where(static fn (Builder $failed): Builder => $failed
-                    ->where('status', 'failed')
-                    ->where('next_retry_at', '<=', $now))
-                ->orWhere(static fn (Builder $pending): Builder => $pending
-                    ->where('status', 'pending')
-                    ->where('next_retry_at', '<=', $lostBefore)))
+                ->where('status', 'failed')
+                ->orWhere('dispatch_count', '>', 0)
+                ->orWhere('next_retry_at', '<=', $lostBefore))
             ->where(static fn (Builder $claim): Builder => $claim
                 ->whereNull('claim_until')
                 ->orWhere('claim_until', '<=', $now));
@@ -114,6 +111,7 @@ class WebhookDelivery extends Model
         return [
             'payload' => 'array',
             'attempts' => 'integer',
+            'dispatch_count' => 'integer',
             'next_retry_at' => 'datetime',
             'claim_until' => 'datetime',
         ];

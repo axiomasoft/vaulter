@@ -255,6 +255,22 @@
         },
         {
             "match": "file",
+            "value": "packages/webhooks/database/migrations/0001_01_01_000405_add_dispatch_count_to_v_webhook_deliveries_table.php",
+            "owner": "webhooks",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#persistence: the webhooks migration adds dispatch_count to v_webhook_deliveries"
+        },
+        {
+            "match": "file",
+            "value": "packages/webhooks/database/migrations/0001_01_01_000406_add_long_url_support_to_v_webhook_endpoints_table.php",
+            "owner": "webhooks",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#persistence: the webhooks migration widens v_webhook_endpoints.url to 2048 characters"
+        },
+        {
+            "match": "file",
             "value": "packages/drive/config/vaulter-drive.php",
             "owner": "drive",
             "action": "keep",

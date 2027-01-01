@@ -124,6 +124,22 @@
                         "@return list<string>"
                     ]
                 },
+                "method:connection": {
+                    "kind": "method",
+                    "name": "connection",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "null|string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
+                },
                 "method:connecttimeout": {
                     "kind": "method",
                     "name": "connectTimeout",
@@ -232,6 +248,22 @@
                     "name": "model",
                     "visibility": "public",
                     "internal": true
+                },
+                "method:queue": {
+                    "kind": "method",
+                    "name": "queue",
+                    "visibility": "public",
+                    "internal": false,
+                    "static": false,
+                    "abstract": false,
+                    "final": false,
+                    "by_ref": false,
+                    "params": [],
+                    "return": "null|string",
+                    "attributes": [],
+                    "deprecated": false,
+                    "doc_internal": false,
+                    "doc": []
                 },
                 "method:relayfanoutchunk": {
                     "kind": "method",

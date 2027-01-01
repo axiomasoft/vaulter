@@ -10,6 +10,7 @@ it('locks existing calendar profiles without a retention horizon', function (str
     expect($decision)->toMatchArray([
         'locked' => true,
         'http_status' => 423,
+        'problem_code' => 'retention_locked',
         'reason' => 'retention_anchor_missing',
         'profile_code' => $profile,
         'retention_until' => null,

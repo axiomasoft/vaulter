@@ -133,9 +133,11 @@ it('(a) pins a new revision with the bytes a sweep paused between the unlink and
     ]);
 
     expect($outcomes[1]->ok)->toBeTrue($outcomes[1]->message ?? '')
-        ->and($sweepCommits ? $outcomes[0]->ok : $outcomes[0]->failedWith(RuntimeException::class))->toBeTrue($outcomes[0]->message ?? '');
+        ->and($outcomes[0]->ok)->toBeTrue($outcomes[0]->message ?? '');
     if ($sweepCommits) {
-        expect($outcomes[0]->value)->toBe(['swept' => 1, 'skipped' => 0]);
+        expect($outcomes[0]->value)->toBe(['swept' => 1, 'skipped' => 0, 'failed' => 0]);
+    } else {
+        expect($outcomes[0]->value)->toBe(['swept' => 0, 'skipped' => 0, 'failed' => 1]);
     }
 
     // The same row serves the revision: resurrected from deleted, or from the tombstone the rollback restored.

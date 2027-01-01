@@ -5019,6 +5019,13 @@
             "id": "column:v_blobs.storage_key",
             "kind": "schema",
             "reason": "The unique physical key uses the same exact comparison as its dedup scope, so one tenant cannot collide with another through SQL collation."
+        },
+        {
+            "change": "added",
+            "decision": "D25",
+            "id": "problem:retention_locked",
+            "kind": "protocol",
+            "reason": "A legal hold or retention policy returns 423 with custody details. The hold can expire, so the refusal is never stored as a receipt."
         }
     ],
     "note": "Hand-written ledger of identity changes since the P2 base (knowledge/p3-design#base): {kind, id, change: added|removed|renamed|redefined, from?, reason, decision}. inventory.php copies the records of each kind into the changes of identities/<kind>.json.",

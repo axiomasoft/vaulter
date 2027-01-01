@@ -1442,6 +1442,13 @@
             "id": "format:change-projection",
             "kind": "protocol",
             "reason": "P5.9 U2: minimal keyed remove versus current node upsert; exact operation/sync_key remove union synchronized with OpenAPI/generated TypeScript and PHP NodeChange."
+        },
+        {
+            "change": "added",
+            "decision": "D25",
+            "id": "problem:retention_locked",
+            "kind": "protocol",
+            "reason": "A legal hold or retention policy returns 423 with custody details. The hold can expire, so the refusal is never stored as a receipt."
         }
     ],
     "items": [
@@ -3502,6 +3509,18 @@
                 "symbol": "Vaulter\\Drive\\Http\\Problems\\DriveSliceProblemCodes::codes"
             },
             "status": 409
+        },
+        {
+            "exception": "Vaulter\\Exceptions\\Custody\\RetentionLockedException",
+            "id": "problem:retention_locked",
+            "owner": "core",
+            "receipt": "never",
+            "retryable": "never",
+            "source": {
+                "file": "packages/core/src/Http/Problems/CoreProblemCodes.php",
+                "symbol": "Vaulter\\Http\\Problems\\CoreProblemCodes::codes"
+            },
+            "status": 423
         },
         {
             "exception": null,

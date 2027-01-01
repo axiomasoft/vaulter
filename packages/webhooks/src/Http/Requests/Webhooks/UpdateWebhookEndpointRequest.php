@@ -9,6 +9,7 @@ use Packman\Attributes\Internal;
 use Vaulter\Events\EventCatalog;
 use Vaulter\Http\Requests\VaulterFormRequest;
 use Vaulter\Webhooks\Data\UpdateWebhookEndpointInput;
+use Vaulter\Webhooks\WebhookEndpointUrl;
 
 /**
  * Validates an update-webhook-endpoint request and
@@ -25,7 +26,7 @@ final class UpdateWebhookEndpointRequest extends VaulterFormRequest
     public function rules(EventCatalog $catalog): array
     {
         return [
-            'url' => ['sometimes', 'url', 'max:2048'],
+            'url' => ['sometimes', 'url', 'max:'.WebhookEndpointUrl::MAX_LENGTH],
             'events' => ['sometimes', 'array', 'min:1'],
             'events.*' => ['string', Rule::in($catalog->externalValues())],
             'is_active' => ['sometimes', 'boolean'],

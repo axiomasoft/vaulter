@@ -15,6 +15,7 @@ use Vaulter\Media\Data\Snapshots\BlobSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaConversionSnapshot;
 use Vaulter\Media\Data\Snapshots\MediaUrlContext;
 use Vaulter\Media\Enums\Cas\BlobStatus;
+use Vaulter\Media\Exceptions\Attachments\MediaConversionException;
 use Vaulter\Media\Exceptions\Cas\BlobUnavailableException;
 use Vaulter\Media\Models\Attachments\MediaAttachment;
 use Vaulter\Media\Models\Attachments\MediaConversion;
@@ -48,7 +49,7 @@ final readonly class MediaConversionGenerator
      * @param  list<ConversionSpec>                   $specs
      * @return array<string, MediaConversionSnapshot>
      */
-    public function generate(MediaAttachment $attachment, Blob $sourceBlob, array $specs): array
+    public function generate(MediaAttachment $attachment, Blob $sourceBlob, array $specs, bool $tolerant = false): array
     {
         if ($sourceBlob->isQuarantined()) {
             throw BlobUnavailableException::quarantined($sourceBlob->id);
@@ -67,7 +68,18 @@ final readonly class MediaConversionGenerator
                 continue;
             }
 
-            $snapshot = $this->generateOne($attachment, $sourceBlob, $spec, $focalPoint);
+            try {
+                $snapshot = $this->generateOne($attachment, $sourceBlob, $spec, $focalPoint);
+            } catch (MediaConversionException $exception) {
+                if (!$tolerant) {
+                    throw $exception;
+                }
+
+                report($exception);
+
+                continue;
+            }
+
             if ($snapshot !== null) {
                 $results[$snapshot->conversion] = $snapshot;
             }
