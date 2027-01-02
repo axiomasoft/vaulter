@@ -388,7 +388,7 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
     let running: Promise<Node> | undefined
 
     async function cancelTus(uploadId: string): Promise<void> {
-      const { abortTus } = await import('./uploads/transfer')
+      const { abortTus } = await import('./uploads/tus')
       await abortTus(transport, uploadId)
     }
 
@@ -406,9 +406,15 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
         for (const part of session.parts ?? []) parts.set(part.part_no, part.size)
       }
 
-      const { transferUpload } = await import('./uploads/transfer')
+      const [{ createUploadRun }, upload] = await Promise.all([
+        import('./uploads/shared'),
+        session.protocol === 's3-multipart'
+          ? import('./uploads/s3').then(m => m.runS3)
+          : import('./uploads/tus').then(m => m.runTus),
+      ])
       signal.throwIfAborted()
-      return transferUpload(transport, session, file, opts, signal, parts, retryDelay)
+      const run = createUploadRun(session, file, opts, signal, retryDelay)
+      return upload(transport, session.upload_id, file, run, parts)
     }
 
     function start(): Promise<Node> {

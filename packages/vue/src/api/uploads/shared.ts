@@ -1,6 +1,6 @@
 import { VaulterApiError } from '../errors'
 import type { retryDelay } from '../transport'
-import type { Node } from '../types'
+import type { Node, UploadSession } from '../types'
 
 export const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024
 
@@ -43,4 +43,19 @@ export async function retryChunk(error: unknown, attempt: number, { signal, retr
   const requested = error instanceof VaulterApiError ? (error.retryAfterSeconds ?? 0) * 1000 : 0
   if (requested > 2_147_483_647) throw error
   await retryDelay(Math.max(backoff, requested), signal)
+}
+
+export function createUploadRun(
+  session: UploadSession,
+  file: Blob,
+  opts: ResumableUploadOptions,
+  signal: AbortSignal,
+  retryDelay: UploadRun['retryDelay'],
+): UploadRun {
+  if (session.protocol === 'direct' || (session.total_size_bytes != null && session.total_size_bytes !== file.size)) {
+    throw new Error('[Vaulter] Incompatible upload session or file size.')
+  }
+  const chunkSize = opts.chunkSize ?? (session.chunk_size > 0 ? session.chunk_size : DEFAULT_CHUNK_SIZE)
+  if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('[Vaulter] Invalid chunk size.')
+  return { signal, retryDelay, total: file.size, chunkSize, onProgress: opts.onProgress }
 }
