@@ -3587,6 +3587,27 @@
                 "v_media_slots_pkey": "CREATE UNIQUE INDEX v_media_slots_pkey ON public.v_media_slots USING btree (model_type, model_id, collection)"
             },
             "constraints": {
+                "v_media_slots_collection_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL collection",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "v_media_slots_model_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL model_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "v_media_slots_model_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL model_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
                 "v_media_slots_pkey": {
                     "type": "p",
                     "definition": "PRIMARY KEY (model_type, model_id, collection)",

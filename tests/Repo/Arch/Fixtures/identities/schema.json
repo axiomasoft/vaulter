@@ -24017,6 +24017,51 @@
         {
             "engines": {
                 "pgsql": {
+                    "definition": "NOT NULL collection",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_collection_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL model_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_model_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL model_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_model_type_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
                     "definition": "PRIMARY KEY (model_type, model_id, collection)",
                     "kind": "primary key"
                 }
