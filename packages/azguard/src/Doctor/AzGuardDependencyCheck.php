@@ -32,7 +32,8 @@ final readonly class AzGuardDependencyCheck implements DoctorCheck
 
     public function run(DoctorContext $context): array
     {
-        $selected = $this->config->get('vaulter-drive.access.permission_driver') === 'azguard';
+        $driver = $this->config->get('vaulter-drive.access.permission_driver');
+        $selected = in_array($driver, ['azguard', 'azguard_enumerating'], true);
         $evidence = ['driver_selected' => $selected];
 
         if (!class_exists(AssignmentScopeRef::class)) {

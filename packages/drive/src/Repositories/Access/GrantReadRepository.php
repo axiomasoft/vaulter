@@ -91,54 +91,16 @@ final class GrantReadRepository
      * inheritance boundary may cut a subtree anchor off — this never decides
      * visibility on its own.
      *
-     * @param  list<Subject>              $subjects
-     * @return Collection<int, NodeGrant>
+     * @param  list<Subject>      $subjects
+     * @return Builder<NodeGrant>
      */
-    public function allowAnchorsFor(array $subjects, Carbon $now): Collection
+    public function liveForSubjects(array $subjects, Carbon $now): Builder
     {
-        if ($subjects === []) {
-            /** @var Collection<int, NodeGrant> $empty */
-            $empty = new Collection;
-
-            return $empty;
-        }
-
         $model = $this->vaulterConfig->model('grant');
 
-        /** @var Collection<int, NodeGrant> $grants */
-        $grants = $this->boundary->constrain($model::query(), 'node.storage')
+        return $this->boundary->constrain($model::query(), 'node.storage')
             ->forSubjects($subjects)
-            ->notExpired($now)
-            ->get();
-
-        return $grants;
-    }
-
-    /**
-     * The distinct node ids a subject-set has ANY grant on — the "shared with me"
-     * fast pass (subject index). The caller re-resolves each node through the
-     * AccessResolver (an inheritance boundary or a host override may still hide it).
-     *
-     * @param  list<Subject>    $subjects
-     * @return list<int|string>
-     */
-    public function nodeIdsSharedWith(array $subjects, Carbon $now): array
-    {
-        if ($subjects === []) {
-            return [];
-        }
-
-        $model = $this->vaulterConfig->model('grant');
-
-        /** @var list<int|string> $ids */
-        $ids = $this->boundary->constrain($model::query(), 'node.storage')
-            ->forSubjects($subjects)
-            ->notExpired($now)
-            ->distinct()
-            ->pluck('node_id')
-            ->all();
-
-        return $ids;
+            ->notExpired($now);
     }
 
     /**

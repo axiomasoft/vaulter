@@ -69,13 +69,13 @@ class DocumentRevision extends Model
      */
     protected $fillable = [];
 
-    /** @return HasOne<DocumentRevisionPayload, $this> */
+    /** @return HasOne<DocumentRevisionPayload, $this, DocumentRevisionPayload|null> */
     public function payload(): HasOne
     {
         return $this->hasOne(DocumentRevisionPayload::class, 'revision_id');
     }
 
-    /** @return HasOne<DocumentRevisionSyncState, $this> */
+    /** @return HasOne<DocumentRevisionSyncState, $this, DocumentRevisionSyncState|null> */
     public function syncState(): HasOne
     {
         return $this->hasOne(DocumentRevisionSyncState::class, 'revision_id');

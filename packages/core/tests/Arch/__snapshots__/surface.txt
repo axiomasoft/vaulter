@@ -769,6 +769,14 @@ Vaulter\Modules\SlotKind api since 1.0 enum: string
 Vaulter\Modules\WithModuleRuntime spi:implement since 1.0 interface
   public function moduleRuntime(): Vaulter\Modules\PluginModuleSpec
 
+Vaulter\Observability\Traceparent api since 1.0 final class
+  public static function format(string $traceId, string $spanId, bool $sampled = true): string
+  public static function parse(?string $traceparent): ?array
+
+Vaulter\Observability\TraceparentProvider spi:implement since 1.0 interface
+  public function currentTraceparent(): ?string
+  public function withTraceparent(?string $traceparent, callable $operation): mixed
+
 Vaulter\Operations\ConcurrencyPolicy api since 1.0 enum: string
   case Append = 'append'
   case Generation = 'generation'

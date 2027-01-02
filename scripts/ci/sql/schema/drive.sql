@@ -388,7 +388,6 @@ CREATE TABLE v_upload_sessions (
 );
 
 CREATE INDEX v_activity_actor_idx ON v_activity USING btree (actor_type, actor_id, created_at);
-CREATE INDEX v_activity_context_gin ON v_activity USING gin (context jsonb_path_ops);
 CREATE INDEX v_activity_created_idx ON v_activity USING btree (created_at);
 CREATE INDEX v_activity_drive_id_index ON v_activity USING btree (drive_id);
 CREATE INDEX v_activity_drive_idx ON v_activity USING btree (drive_id, created_at);

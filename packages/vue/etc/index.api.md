@@ -987,6 +987,9 @@ export interface CreateShareInput {
 }
 
 // @public (undocumented)
+export function createTransport(options?: VaulterClientOptions): Transport;
+
+// @public (undocumented)
 export function createVaulterClient(options?: VaulterClientOptions): VaulterClient;
 
 // @public (undocumented)
@@ -5588,6 +5591,27 @@ export type PublicNode = Schemas['PublicNode'] & {
 };
 
 // @public (undocumented)
+export interface RequestInitLike extends RequestOptions {
+    // (undocumented)
+    accept?: string;
+    body?: BodyInit | null;
+    etag?: string;
+    // (undocumented)
+    headers?: Record<string, string>;
+    json?: unknown;
+    // (undocumented)
+    query?: object;
+    redirect?: RequestRedirect;
+}
+
+// @public (undocumented)
+export interface RequestOptions {
+    idempotencyKey?: string;
+    // (undocumented)
+    signal?: AbortSignal;
+}
+
+// @public (undocumented)
 export interface RestrictInheritanceOptions extends IfMatch {
     // (undocumented)
     mode?: 'empty' | 'copy_current';
@@ -5597,6 +5621,7 @@ export interface RestrictInheritanceOptions extends IfMatch {
 export interface ResumableUpload {
     abort(): Promise<void>;
     start(): Promise<Node_2>;
+    readonly uploadId: string | null;
 }
 
 // @public (undocumented)
@@ -5684,6 +5709,17 @@ export interface StartUploadOptions extends ResumableUploadOptions {
     } & IfMatch;
 }
 
+// @public
+export interface Transport {
+    json<T>(method: string, path: string, init?: RequestInitLike): Promise<T>;
+    jsonWithHeaders<T>(method: string, path: string, init?: RequestInitLike): Promise<{
+        body: T;
+        headers: Headers;
+    }>;
+    raw(method: string, path: string, init?: RequestInitLike): Promise<Response>;
+    url(path: string): string;
+}
+
 // @public (undocumented)
 export interface UpdateShareInput {
     // (undocumented)
@@ -5703,7 +5739,9 @@ export type UploadPart = Schemas['UploadPart'];
 export type UploadProtocol = 'tus' | 's3';
 
 // @public (undocumented)
-export type UploadSession = Schemas['UploadSession'];
+export type UploadSession = Schemas['UploadSession'] & {
+    parts?: UploadPart[];
+};
 
 // @public
 export function useActivity(scope: {
@@ -6004,12 +6042,14 @@ export interface UseUploadReturn {
     // (undocumented)
     error: Ref<unknown>;
     progress: ComputedRef<number>;
+    resumeUpload: (id: string, file: Blob, options?: ResumableUploadOptions) => Promise<Node_2>;
     sent: Ref<number>;
     total: Ref<number>;
     upload: (file: Blob, options?: {
         parentId?: NodeId | null;
         name?: string;
     }) => Promise<Node_2>;
+    uploadId: Ref<string | null>;
     // (undocumented)
     uploading: Ref<boolean>;
     uploadResumable: (file: Blob, options?: StartUploadOptions) => Promise<Node_2>;
@@ -6091,146 +6131,147 @@ export const VaulterBreadcrumb: __VLS_WithSlots_3<typeof __VLS_component_3, __VL
 export interface VaulterClient {
     // (undocumented)
     access: {
-        restrictInheritance(nodeId: NodeId, options: RestrictInheritanceOptions): Promise<Node_2>;
-        restoreInheritance(nodeId: NodeId, options: IfMatch): Promise<Node_2>;
+        restrictInheritance(nodeId: NodeId, options: RestrictInheritanceOptions, request?: RequestOptions): Promise<Node_2>;
+        restoreInheritance(nodeId: NodeId, options: IfMatch, request?: RequestOptions): Promise<Node_2>;
     };
     // (undocumented)
     activity: {
-        forDrive(driveId: DriveId, query?: CursorQuery): Promise<CursorPage<Activity>>;
-        forNode(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Activity>>;
+        forDrive(driveId: DriveId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Activity>>;
+        forNode(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Activity>>;
     };
     // (undocumented)
     changes: {
-        start(driveId: DriveId): Promise<string>;
+        start(driveId: DriveId, request?: RequestOptions): Promise<string>;
         list(driveId: DriveId, query: {
             cursor: string;
             limit?: number;
-        }): Promise<ChangePage>;
+        }, request?: RequestOptions): Promise<ChangePage>;
     };
     // (undocumented)
     comments: {
-        list(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Comment_2>>;
-        add(nodeId: NodeId, input: CreateCommentInput): Promise<Comment_2>;
-        resolve(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment_2>;
-        remove(nodeId: NodeId, commentId: string, options: IfMatch): Promise<Comment_2 | void>;
+        list(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Comment_2>>;
+        add(nodeId: NodeId, input: CreateCommentInput, request?: RequestOptions): Promise<Comment_2>;
+        resolve(nodeId: NodeId, commentId: string, options: IfMatch, request?: RequestOptions): Promise<Comment_2>;
+        remove(nodeId: NodeId, commentId: string, options: IfMatch, request?: RequestOptions): Promise<Comment_2 | void>;
     };
     // (undocumented)
     documents: {
-        create(driveId: DriveId, input: CreateDocumentInput): Promise<Node_2>;
-        content(nodeId: NodeId): Promise<DocumentContent>;
-        update(nodeId: NodeId, content: DocumentBody, options: IfMatch): Promise<DocumentContent>;
+        create(driveId: DriveId, input: CreateDocumentInput, request?: RequestOptions): Promise<Node_2>;
+        content(nodeId: NodeId, request?: RequestOptions): Promise<DocumentContent>;
+        update(nodeId: NodeId, content: DocumentBody, options: IfMatch, request?: RequestOptions): Promise<DocumentContent>;
         export(nodeId: NodeId, format: string, options?: {
             revision?: string;
-        }): Promise<DocumentExport>;
-        revisions(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<DocumentRevision>>;
-        revision(nodeId: NodeId, revisionId: string): Promise<DocumentRevisionWithContent>;
+        }, request?: RequestOptions): Promise<DocumentExport>;
+        revisions(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<DocumentRevision>>;
+        revision(nodeId: NodeId, revisionId: string, request?: RequestOptions): Promise<DocumentRevisionWithContent>;
         snapshot(nodeId: NodeId, options?: {
             label?: string | null;
             keepForever?: boolean;
-        }): Promise<DocumentRevision>;
+        }, request?: RequestOptions): Promise<DocumentRevision>;
         copyRevision(nodeId: NodeId, revisionId: string, options?: {
             destinationId?: NodeId | null;
             name?: string | null;
             onConflict?: 'fail' | 'rename';
-        }): Promise<Node_2>;
-        setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean): Promise<DocumentRevision>;
-        restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch): Promise<DocumentContent>;
+        }, request?: RequestOptions): Promise<Node_2>;
+        setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean, request?: RequestOptions): Promise<DocumentRevision>;
+        restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch, request?: RequestOptions): Promise<DocumentContent>;
         collaborationSession(nodeId: NodeId, options?: {
             schemaVersion?: number;
-        }): Promise<CollaborationSession>;
+        }, request?: RequestOptions): Promise<CollaborationSession>;
     };
     // (undocumented)
     drives: {
-        get(driveId: DriveId): Promise<Drive>;
-        archive(driveId: DriveId, options: IfMatch): Promise<Drive>;
-        unarchive(driveId: DriveId, options: IfMatch): Promise<Drive>;
-        delete(driveId: DriveId, options: IfMatch): Promise<Drive>;
+        get(driveId: DriveId, request?: RequestOptions): Promise<Drive>;
+        archive(driveId: DriveId, options: IfMatch, request?: RequestOptions): Promise<Drive>;
+        unarchive(driveId: DriveId, options: IfMatch, request?: RequestOptions): Promise<Drive>;
+        delete(driveId: DriveId, options: IfMatch, request?: RequestOptions): Promise<Drive>;
     };
     // (undocumented)
     files: {
         upload(driveId: DriveId, file: Blob, options?: {
             parentId?: NodeId | null;
             name?: string;
-        }): Promise<Node_2>;
+        }, request?: RequestOptions): Promise<Node_2>;
         downloadUrl(nodeId: NodeId): string;
-        download(nodeId: NodeId): Promise<Blob>;
-        revisions(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<FileRevision>>;
-        addRevision(nodeId: NodeId, file: Blob, options: IfMatch): Promise<FileRevision>;
+        download(nodeId: NodeId, request?: RequestOptions): Promise<Blob>;
+        revisions(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<FileRevision>>;
+        addRevision(nodeId: NodeId, file: Blob, options: IfMatch, request?: RequestOptions): Promise<FileRevision>;
         revisionDownloadUrl(nodeId: NodeId, revisionId: string): string;
-        downloadRevision(nodeId: NodeId, revisionId: string): Promise<Blob>;
-        restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch): Promise<FileRevision>;
-        setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean): Promise<FileRevision>;
-        deleteRevision(nodeId: NodeId, revisionId: string): Promise<void>;
+        downloadRevision(nodeId: NodeId, revisionId: string, request?: RequestOptions): Promise<Blob>;
+        restoreRevision(nodeId: NodeId, revisionId: string, options: IfMatch, request?: RequestOptions): Promise<FileRevision>;
+        setRevisionRetention(nodeId: NodeId, revisionId: string, keepForever: boolean, request?: RequestOptions): Promise<FileRevision>;
+        deleteRevision(nodeId: NodeId, revisionId: string, request?: RequestOptions): Promise<void>;
     };
     // (undocumented)
     folders: {
         create(driveId: DriveId, input: {
             name: string;
             parentId?: NodeId | null;
-        }): Promise<Node_2>;
+        }, request?: RequestOptions): Promise<Node_2>;
     };
     // (undocumented)
     grants: {
-        page(nodeId: NodeId, query?: CursorQuery): Promise<GrantPage>;
-        list(nodeId: NodeId): Promise<Grant[]>;
-        listTagged(nodeId: NodeId): Promise<GrantList>;
-        create(nodeId: NodeId, input: CreateGrantInput): Promise<Grant>;
-        revoke(nodeId: NodeId, grantId: string, options: IfMatch): Promise<void>;
+        page(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<GrantPage>;
+        list(nodeId: NodeId, request?: RequestOptions): Promise<Grant[]>;
+        listTagged(nodeId: NodeId, request?: RequestOptions): Promise<GrantList>;
+        create(nodeId: NodeId, input: CreateGrantInput, request?: RequestOptions): Promise<Grant>;
+        revoke(nodeId: NodeId, grantId: string, options: IfMatch, request?: RequestOptions): Promise<void>;
     };
     // (undocumented)
     nodes: {
-        children(driveId: DriveId, query?: ListNodesQuery): Promise<CursorPage<Node_2>>;
-        search(driveId: DriveId, q: string, query?: CursorQuery): Promise<CursorPage<Node_2>>;
-        starred(driveId: DriveId, query?: CursorQuery): Promise<CursorPage<Node_2>>;
-        shared(query?: CursorQuery): Promise<CursorPage<Node_2>>;
-        get(nodeId: NodeId): Promise<Node_2>;
-        getWithIncludes(nodeId: NodeId, include: Array<'breadcrumb' | 'children'>): Promise<NodeWithIncludes>;
+        children(driveId: DriveId, query?: ListNodesQuery, request?: RequestOptions): Promise<CursorPage<Node_2>>;
+        search(driveId: DriveId, q: string, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node_2>>;
+        starred(driveId: DriveId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node_2>>;
+        shared(query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node_2>>;
+        get(nodeId: NodeId, request?: RequestOptions): Promise<Node_2>;
+        getWithIncludes(nodeId: NodeId, include: Array<'breadcrumb' | 'children'>, request?: RequestOptions): Promise<NodeWithIncludes>;
         update(nodeId: NodeId, patch: {
             name: string;
-        }, options: IfMatch): Promise<Node_2>;
+        }, options: IfMatch, request?: RequestOptions): Promise<Node_2>;
         setProperties(nodeId: NodeId, patch: {
             namespace: string;
             set?: Record<string, unknown>;
             unset?: string[];
-        }, options: IfMatch): Promise<Node_2>;
-        move(nodeId: NodeId, destinationId: NodeId | null, options: NodeMoveOptions): Promise<Node_2>;
+        }, options: IfMatch, request?: RequestOptions): Promise<Node_2>;
+        move(nodeId: NodeId, destinationId: NodeId | null, options: NodeMoveOptions, request?: RequestOptions): Promise<Node_2>;
         copy(nodeId: NodeId, destinationId?: NodeId | null, options?: {
             name?: string;
-        }): Promise<Node_2>;
-        trash(nodeId: NodeId, options: IfMatch): Promise<Node_2>;
-        restore(nodeId: NodeId, options: NodeRestoreOptions): Promise<Node_2>;
-        purge(nodeId: NodeId, options: IfMatch): Promise<void>;
-        star(nodeId: NodeId): Promise<Node_2>;
-        unstar(nodeId: NodeId): Promise<Node_2>;
+        }, request?: RequestOptions): Promise<Node_2>;
+        trash(nodeId: NodeId, options: IfMatch, request?: RequestOptions): Promise<Node_2>;
+        restore(nodeId: NodeId, options: NodeRestoreOptions, request?: RequestOptions): Promise<Node_2>;
+        purge(nodeId: NodeId, options: IfMatch, request?: RequestOptions): Promise<void>;
+        star(nodeId: NodeId, request?: RequestOptions): Promise<Node_2>;
+        unstar(nodeId: NodeId, request?: RequestOptions): Promise<Node_2>;
         abilities(nodeId: NodeId, options?: {
             explain?: string;
-        }): Promise<AbilitiesExplained>;
+        }, request?: RequestOptions): Promise<AbilitiesExplained>;
     };
     // (undocumented)
     publicShares: {
-        get(token: string, access?: ShareAccess): Promise<PublicNode>;
-        nodes(token: string, query?: CursorQuery, access?: ShareAccess): Promise<CursorPage<PublicNode>>;
+        get(token: string, access?: ShareAccess, request?: RequestOptions): Promise<PublicNode>;
+        nodes(token: string, query?: CursorQuery, access?: ShareAccess, request?: RequestOptions): Promise<CursorPage<PublicNode>>;
         downloadUrl(token: string, nodeId?: NodeId): string;
-        unlock(token: string, password: string, nodeId?: NodeId): Promise<ShareUnlock>;
+        unlock(token: string, password: string, nodeId?: NodeId, request?: RequestOptions): Promise<ShareUnlock>;
     };
     // (undocumented)
     shares: {
-        page(nodeId: NodeId, query?: CursorQuery): Promise<CursorPage<Share>>;
-        list(nodeId: NodeId): Promise<Share[]>;
-        create(nodeId: NodeId, input?: CreateShareInput): Promise<MintedShare>;
-        update(nodeId: NodeId, shareId: string, input: UpdateShareInput, options: IfMatch): Promise<Share>;
-        rotate(nodeId: NodeId, shareId: string, options: IfMatch): Promise<MintedShare>;
-        revoke(nodeId: NodeId, shareId: string, options: IfMatch): Promise<void>;
+        page(nodeId: NodeId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Share>>;
+        list(nodeId: NodeId, request?: RequestOptions): Promise<Share[]>;
+        create(nodeId: NodeId, input?: CreateShareInput, request?: RequestOptions): Promise<MintedShare>;
+        update(nodeId: NodeId, shareId: string, input: UpdateShareInput, options: IfMatch, request?: RequestOptions): Promise<Share>;
+        rotate(nodeId: NodeId, shareId: string, options: IfMatch, request?: RequestOptions): Promise<MintedShare>;
+        revoke(nodeId: NodeId, shareId: string, options: IfMatch, request?: RequestOptions): Promise<void>;
     };
     // (undocumented)
     trash: {
-        list(driveId: DriveId, query?: CursorQuery): Promise<CursorPage<Node_2>>;
-        empty(driveId: DriveId): Promise<number>;
+        list(driveId: DriveId, query?: CursorQuery, request?: RequestOptions): Promise<CursorPage<Node_2>>;
+        empty(driveId: DriveId, request?: RequestOptions): Promise<number>;
     };
     // (undocumented)
     uploads: {
-        start(driveId: DriveId, file: Blob, options?: StartUploadOptions): ResumableUpload;
-        show(uploadId: string): Promise<UploadSession>;
+        start(driveId: DriveId, file: Blob, options?: StartUploadOptions, request?: RequestOptions): ResumableUpload;
+        resume(uploadId: string, file: Blob, options?: ResumableUploadOptions, request?: RequestOptions): ResumableUpload;
+        show(uploadId: string, request?: RequestOptions): Promise<UploadSession>;
     };
 }
 
@@ -6240,6 +6281,7 @@ export interface VaulterClientOptions {
     csrfToken?: string;
     fetch?: typeof fetch;
     headers?: Record<string, string> | (() => Record<string, string>);
+    timeoutMs?: number;
 }
 
 // @public

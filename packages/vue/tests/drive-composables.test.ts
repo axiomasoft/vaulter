@@ -249,6 +249,25 @@ describe('useUpload', () => {
     expect(vm.total.value).toBe(10)
   })
 
+  it('retains the session id after a failed transfer and resumes through the client', async () => {
+    const file = new Blob(['abc'])
+    const start = vi.fn(() => ({ uploadId: 'u1', start: vi.fn().mockRejectedValue(new Error('offline')) }))
+    const resume = vi.fn().mockImplementation((id, _file, options) => ({
+      uploadId: id,
+      start: async () => {
+        options.onProgress(3, 3)
+        return makeFile({ id: '50' })
+      },
+    }))
+    const { vm } = mountWith({ uploads: { start, resume } }, () => useUpload('7'))
+    await expect(vm.uploadResumable(file)).rejects.toThrow('offline')
+    expect(vm.uploadId.value).toBe('u1')
+    await vm.resumeUpload('u1', file)
+    expect(resume).toHaveBeenCalledWith('u1', file, expect.any(Object))
+    expect(vm.progress.value).toBe(1)
+    expect(vm.error.value).toBeNull()
+  })
+
   it('captures the error and resets the uploading flag on failure', async () => {
     const upload = vi.fn().mockRejectedValue(new Error('boom'))
     const { vm } = mountWith({ files: { upload } }, () => useUpload('7'))
@@ -383,7 +402,7 @@ describe('useDocument', () => {
     await nextTick()
 
     expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledWith('20', { type: 'doc', content: [1, 2, 3] }, { etag: '"20.1.5"' })
+    expect(update).toHaveBeenCalledWith('20', { type: 'doc', content: [1, 2, 3] }, { etag: '"20.1.5"' }, { signal: expect.any(AbortSignal) })
     // The next save is based on the ETag the server just answered.
     expect(vm.head.value?.etag).toBe('"20.1.6"')
   })
@@ -493,8 +512,8 @@ describe('useDocument — overlapping saves', () => {
     first.resolve(content({ v: 'C2' }, '"20.1.2"'))
     await Promise.all([a, b])
 
-    expect(update).toHaveBeenNthCalledWith(1, '20', { v: 'C2' }, { etag: '"20.1.1"' })
-    expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' })
+    expect(update).toHaveBeenNthCalledWith(1, '20', { v: 'C2' }, { etag: '"20.1.1"' }, { signal: expect.any(AbortSignal) })
+    expect(update).toHaveBeenNthCalledWith(2, '20', { v: 'C3' }, { etag: '"20.1.2"' }, { signal: expect.any(AbortSignal) })
     expect(vm.conflict.value).toBeNull()
     expect(vm.head.value?.etag).toBe('"20.1.3"')
   })
@@ -643,7 +662,7 @@ describe('useDocument — overlapping saves', () => {
     expect(update).toHaveBeenCalledTimes(1)
 
     await vm.load()
-    expect(contentFn).toHaveBeenLastCalledWith('21')
+    expect(contentFn).toHaveBeenLastCalledWith('21', { signal: expect.any(AbortSignal) })
     vm.setContent({ v: 'unsaved-21' })
     unmount()
     vi.advanceTimersByTime(150)

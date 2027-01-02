@@ -5,7 +5,8 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Vaulter\Drive\Configuration\DriveOptions;
-use Vaulter\Drive\Repositories\Uploads\UploadSessionStoreRepository;
+use Vaulter\Drive\Repositories\Uploads\UploadSessionReadRepository;
+use Vaulter\Drive\Uploads\UploadSessionManager;
 
 /*
  * The upload-session critical section promises ONE thing on every engine: "could not take the lock" is
@@ -22,9 +23,10 @@ use Vaulter\Drive\Repositories\Uploads\UploadSessionStoreRepository;
  * be checked without a server: the SQL the repository emits with the mysql grammar. pretend()
  * logs the query without executing it.
  */
-it('acquireForPatch on MySQL takes a NON-blocking lock (FOR UPDATE NOWAIT)', function (string $driver): void {
+it('uses NOWAIT for PATCH and a locking read only for drive quota on InnoDB', function (string $driver): void {
     $default = (string) config('database.default');
-    $pdo = DB::connection($default)->getPdo();
+    // withSession opens a transaction, so keep its PDO separate from RefreshDatabase.
+    $pdo = new PDO('sqlite::memory:');
 
     config()->set("database.connections.{$driver}", [
         'driver' => $driver,
@@ -39,12 +41,15 @@ it('acquireForPatch on MySQL takes a NON-blocking lock (FOR UPDATE NOWAIT)', fun
 
     $model = app(DriveOptions::class)->model('upload_session');
     $session = new $model;
-    $session->forceFill(['id' => 1, 'upload_id' => 'upload-1']);
+    $session->forceFill(['id' => 1, 'drive_id' => 1, 'upload_id' => 'upload-1']);
 
     try {
         $queries = $connection->pretend(function () use ($session): void {
+            $reads = app(UploadSessionReadRepository::class);
+            $reads->countActiveForActor(7, 'user');
+            $reads->openBytesForDrive(1);
             try {
-                app(UploadSessionStoreRepository::class)->acquireForPatch($session);
+                app(UploadSessionManager::class)->withSession($session, static fn (): null => null);
             } catch (ModelNotFoundException) {
                 // pretend() does not execute the SELECT, so there is no row; only the SQL matters.
             }
@@ -55,9 +60,11 @@ it('acquireForPatch on MySQL takes a NON-blocking lock (FOR UPDATE NOWAIT)', fun
         config()->set('database.default', $default);
     }
 
-    expect($queries)->not->toBeEmpty();
+    expect(strtolower($queries[0]['query']))->toContain('count(', 'created_by')->not->toContain('lock in share mode', 'for update')
+        ->and(strtolower($queries[1]['query']))->toContain('sum(', 'drive_id', 'lock in share mode');
 
     // Before the fix: "... for update", a blocking lock. The sweeper got no conflict and instead
     // QUEUED behind the row lock of the running PATCH.
-    expect(strtolower((string) $queries[0]['query']))->toContain('for update nowait');
+    expect(strtolower($queries[2]['query']))->toContain('drives', 'for update')
+        ->and(strtolower($queries[3]['query']))->toContain('upload_sessions', 'for update nowait');
 })->with(['mysql', 'mariadb']);

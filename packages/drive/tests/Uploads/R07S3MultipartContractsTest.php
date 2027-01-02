@@ -8,6 +8,7 @@ use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Data\Snapshots\UploadSessionSnapshot;
 use Vaulter\Drive\Data\Uploads\InitiateUploadInput;
 use Vaulter\Drive\Enums\Uploads\UploadProtocol;
+use Vaulter\Drive\Exceptions\Quota\QuotaExceededException;
 use Vaulter\Drive\Facades\Vaulter;
 use Vaulter\Drive\Models\Uploads\UploadPart;
 use Vaulter\Drive\Models\Uploads\UploadSession;
@@ -73,6 +74,33 @@ it('putPart records exact byte_offset, size, etag md5 wrapper and part_sha256', 
         ->and($row->etag)->toBe($expectedEtag)
         ->and($row->part_sha256)->toBe(hash('sha256', $bytes))
         ->and($session->refresh()->received_bytes)->toBe(strlen($bytes));
+});
+
+it('charges only deferred multipart growth and rejects excess bytes before writing storage', function (): void {
+    $drive = UploadTestHelpers::storage(quotaBytes: 8);
+    $declared = UploadTestHelpers::session($drive, UploadProtocol::S3Multipart, totalSizeBytes: 3);
+    $session = UploadTestHelpers::session($drive, UploadProtocol::S3Multipart);
+    $handler = app(S3MultipartHandler::class);
+    $put = fn (string $bytes) => $handler->putPart($session, 1, 0, UploadTestHelpers::streamFor($bytes));
+
+    $put('abc');
+    $put('abcde');
+    $handler->putPart($declared, 1, 0, UploadTestHelpers::streamFor('xyz'));
+    $put('12345');
+
+    expect(fn () => $put('abcdef'))->toThrow(QuotaExceededException::class);
+    expect(fn () => $handler->putPart($session, 2, 5, UploadTestHelpers::streamFor('f')))
+        ->toThrow(QuotaExceededException::class);
+
+    $prefix = "tmp/uploads/{$session->upload_id}.parts";
+    expect(Storage::disk('local')->get("$prefix/1"))->toBe('12345')
+        ->and(Storage::disk('local')->exists("$prefix/2"))->toBeFalse()
+        ->and($session->refresh()->received_bytes)->toBe(5)
+        ->and($session->parts()->sole()->size_bytes)->toBe(5);
+
+    $put('abcd');
+    $handler->putPart($session, 2, 4, UploadTestHelpers::streamFor('e'));
+    expect($session->refresh()->received_bytes)->toBe(5);
 });
 
 it('sums recorded part sizes into received_bytes across multiple parts', function (): void {

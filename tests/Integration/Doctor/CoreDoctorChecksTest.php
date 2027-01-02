@@ -83,6 +83,16 @@ it('finds every table and migration of a migrated schema', function (): void {
     expect(coreCodes('core.schema.tables'))->toBe(['core.schema.tables_present', 'core.schema.migrations_applied']);
 });
 
+it('reports the pending activity index cleanup even when every table exists', function (): void {
+    DB::table('migrations')->where('migration', 'like', '%_drop_v_activity_context_gin')->delete();
+
+    $findings = coreFindings('core.schema.tables');
+
+    expect($findings[0]->code)->toBe('core.schema.tables_present')
+        ->and($findings[1]->code)->toBe('core.schema.migrations_pending')
+        ->and($findings[1]->evidence['first'])->toEndWith('_drop_v_activity_context_gin');
+});
+
 it('reports a missing table and a pending migration as errors', function (): void {
     // MySQL commits DDL implicitly: the drop would outlive the test transaction and break the next test.
     if (DB::connection()->getDriverName() === 'mysql') {

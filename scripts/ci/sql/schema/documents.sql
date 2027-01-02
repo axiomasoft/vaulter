@@ -140,7 +140,6 @@ CREATE INDEX v_node_comments_parent_id_index ON v_node_comments USING btree (par
 CREATE INDEX v_node_comments_parent_idx ON v_node_comments USING btree (parent_id);
 CREATE INDEX v_node_comments_tenant_id_index ON v_node_comments USING btree (tenant_id);
 CREATE INDEX v_document_sync_states_pending_idx ON v_document_sync_states (pending_generation, document_id) WHERE pending_generation IS NOT NULL;
-CREATE INDEX v_document_revision_payloads_content_gin ON v_document_revision_payloads USING gin (content jsonb_path_ops);
 ALTER TABLE v_document_revisions ADD CONSTRAINT v_document_revisions_document_id_foreign FOREIGN KEY (document_id) REFERENCES v_documents(id) ON DELETE CASCADE;
 ALTER TABLE v_document_revisions ADD CONSTRAINT v_document_revisions_restored_fk FOREIGN KEY (restored_from_revision_id) REFERENCES v_document_revisions(id) ON DELETE SET NULL;
 ALTER TABLE v_documents ADD CONSTRAINT v_documents_head_fk FOREIGN KEY (current_revision_id, id) REFERENCES v_document_revisions(id, document_id) ON DELETE RESTRICT;

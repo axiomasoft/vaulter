@@ -131,7 +131,6 @@
             ],
             "indexes": {
                 "v_activity_actor_idx": "CREATE INDEX v_activity_actor_idx ON public.v_activity USING btree (actor_type, actor_id, created_at)",
-                "v_activity_context_gin": "CREATE INDEX v_activity_context_gin ON public.v_activity USING gin (context jsonb_path_ops)",
                 "v_activity_created_idx": "CREATE INDEX v_activity_created_idx ON public.v_activity USING btree (created_at)",
                 "v_activity_drive_id_index": "CREATE INDEX v_activity_drive_id_index ON public.v_activity USING btree (drive_id)",
                 "v_activity_drive_idx": "CREATE INDEX v_activity_drive_idx ON public.v_activity USING btree (drive_id, created_at)",
@@ -748,7 +747,6 @@
                 }
             ],
             "indexes": {
-                "v_document_revision_payloads_content_gin": "CREATE INDEX v_document_revision_payloads_content_gin ON public.v_document_revision_payloads USING gin (content jsonb_path_ops)",
                 "v_document_revision_payloads_pkey": "CREATE UNIQUE INDEX v_document_revision_payloads_pkey ON public.v_document_revision_payloads USING btree (revision_id)",
                 "v_document_revision_payloads_revision_id_index": "CREATE INDEX v_document_revision_payloads_revision_id_index ON public.v_document_revision_payloads USING btree (revision_id)"
             },
@@ -2999,6 +2997,7 @@
             "indexes": {
                 "v_idempotency_keys_expires_idx": "CREATE INDEX v_idempotency_keys_expires_idx ON public.v_idempotency_keys USING btree (expires_at)",
                 "v_idempotency_keys_pkey": "CREATE UNIQUE INDEX v_idempotency_keys_pkey ON public.v_idempotency_keys USING btree (id)",
+                "v_idempotency_keys_request_hash_v2_idx": "CREATE INDEX v_idempotency_keys_request_hash_v2_idx ON public.v_idempotency_keys USING btree (request_hash_v2)",
                 "v_idempotency_keys_scope_unique": "CREATE UNIQUE INDEX v_idempotency_keys_scope_unique ON public.v_idempotency_keys USING btree (scope_digest)"
             },
             "constraints": {

@@ -12,6 +12,7 @@ use Vaulter\Custody\NodeDeletionGuard;
 use Vaulter\Custody\RetentionProfileRegistry;
 use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Access\AccessResolver;
+use Vaulter\Drive\Access\DriveCandidates;
 use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
 use Vaulter\Drive\Access\OperationGuard;
 use Vaulter\Drive\Access\PermissionDriverCatalog;
@@ -94,13 +95,13 @@ it('registers all statutory calendar and event-driven retention profiles and enf
     expect($extended?->format('Y-m-d'))->toBe('2076-01-01');
 
     // Downgrading HR_50Y -> STD_5Y MUST fail deterministically.
-    expect(fn () => RetentionProfileRegistry::enforceMonotonicProfileTransition('HR_50Y', $hr50, 'STD_5Y', $anchor))
+    expect(fn (): ?DateTimeImmutable => RetentionProfileRegistry::enforceMonotonicProfileTransition('HR_50Y', $hr50, 'STD_5Y', $anchor))
         ->toThrow(InvalidArgumentException::class, 'Monotonic retention violation');
 
     // Clearing retention_until or downgrading open-ended hold MUST fail deterministically.
-    expect(fn () => RetentionProfileRegistry::enforceMonotonicExtension($hr50, null))
+    expect(fn (): ?DateTimeImmutable => RetentionProfileRegistry::enforceMonotonicExtension($hr50, null))
         ->toThrow(InvalidArgumentException::class);
-    expect(fn () => RetentionProfileRegistry::enforceMonotonicExtension(null, $std5, currentOpenEnded: true, proposedOpenEnded: false))
+    expect(fn (): ?DateTimeImmutable => RetentionProfileRegistry::enforceMonotonicExtension(null, $std5, currentOpenEnded: true, proposedOpenEnded: false))
         ->toThrow(InvalidArgumentException::class);
 });
 
@@ -352,12 +353,12 @@ it('loads persisted node custody state in FileRevisionStoreRepository (ignoring 
     // Repository MUST ignore spoofed caller custodyState and stale in-memory relations,
     // and MUST block `.sig.vN` revision appends onto an already-held file node.
     $blockedRepositoryCalls = [
-        'create_spoofed_expired' => fn () => $repository->create(['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd.xml'], $spoofedExpiredState, $now),
-        'create_spoofed_empty' => fn () => $repository->create(['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd.xml'], [], $now),
-        'create_sig_vN_on_held_file' => fn () => $repository->create(['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd-503.xml.sig.v2'], null, $now, appendOnlyEvidence: true),
-        'commitNewVersion_spoofed' => fn () => $repository->commitNewVersion($staleFile, ['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd.xml'], $spoofedExpiredState, $now),
-        'commitNewVersion_sig_vN' => fn () => $repository->commitNewVersion($staleFile, ['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd-503.xml.sig.v2'], null, $now, appendOnlyEvidence: true),
-        'markSuperseded_spoofed' => fn () => $repository->markSuperseded($staleRevision, $spoofedExpiredState, $now),
+        'create_spoofed_expired' => fn (): FileRevision => $repository->create(['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd.xml'], $spoofedExpiredState, $now),
+        'create_spoofed_empty' => fn (): FileRevision => $repository->create(['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd.xml'], [], $now),
+        'create_sig_vN_on_held_file' => fn (): FileRevision => $repository->create(['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd-503.xml.sig.v2'], null, $now, appendOnlyEvidence: true),
+        'commitNewVersion_spoofed' => fn (): FileRevision => $repository->commitNewVersion($staleFile, ['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd.xml'], $spoofedExpiredState, $now),
+        'commitNewVersion_sig_vN' => fn (): FileRevision => $repository->commitNewVersion($staleFile, ['file_id' => $staleFile->id, 'number' => 3, 'original_name' => 'upd-503.xml.sig.v2'], null, $now, appendOnlyEvidence: true),
+        'markSuperseded_spoofed' => fn (): FileRevision => $repository->markSuperseded($staleRevision, $spoofedExpiredState, $now),
         'delete_spoofed' => fn () => $repository->delete($staleRevision, $spoofedExpiredState, $now),
     ];
 
@@ -438,15 +439,15 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     $subject = Subject::ofModel($actor);
 
     // 1. Default invocation with NO grant context MUST fail CLOSED (no hasActiveGrant = true default!).
-    expect(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id))
+    expect(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
-        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id))
+        ->and(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     // 2. Actor without a grant MUST fail CLOSED with 403 ERR_CLAIM_CHECK_GRANT_REVOKED.
-    expect(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
+    expect(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     // 2b. M1 (R2): AccessResolver allowing View ONLY via override(Allow), driver Decision, or BreakGlassPolicy
@@ -477,6 +478,7 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
             tenancy: app(TenancyOptions::class),
             boundary: app(TenancyBoundary::class),
             profilePolicy: app(ProfilePolicy::class),
+            candidates: app(DriveCandidates::class),
             breakGlass: $breakGlass,
         );
     };
@@ -505,7 +507,7 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     };
     $overrideResolver = $makeResolver($overrideAllowDriver);
     expect($overrideResolver->can($actor, Ability::View, $node))->toBeTrue()
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $overrideResolver))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $overrideResolver))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     $driverDecisionDriver = new class implements PermissionDriver
@@ -532,7 +534,7 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     };
     $driverDecisionResolver = $makeResolver($driverDecisionDriver);
     expect($driverDecisionResolver->can($actor, Ability::View, $node))->toBeTrue()
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $driverDecisionResolver))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $driverDecisionResolver))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     $breakGlassDriver = new class implements PermissionDriver
@@ -570,7 +572,7 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     };
     $breakGlassResolver = $makeResolver($breakGlassDriver, $breakGlassPolicy);
     expect($breakGlassResolver->can($actor, Ability::View, $node))->toBeTrue()
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $breakGlassResolver))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $breakGlassResolver))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     // 3. Grant real access via GrantNodeAccessAction: Claim-Check resolution succeeds for actor & subject.
@@ -590,11 +592,11 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
         ->and(FileRevision::query()->forClaimCheck($revision->id, 1002, $driveModel->id)->first())->toBeNull();
 
     // 4. Cross-tenant, cross-drive, and empty drive_id dereferences fail closed with 403 even with an active grant.
-    expect(fn () => FileRevision::findForClaimCheck($revision->id, 1002, $driveModel->id, $actor))
+    expect(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, 1002, $driveModel->id, $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_TENANT_MISMATCH')
-        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, '999999', $actor))
+        ->and(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, $tenantId, '999999', $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_DRIVE_MISMATCH')
-        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, '', $actor))
+        ->and(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, $tenantId, '', $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_DRIVE_MISMATCH');
 
     // 5. Revoke the real grant via RevokeNodeAccessAction: Claim-Check resolution MUST immediately fail with 403,
@@ -604,11 +606,11 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
         input: new RevokeGrantInput(node: $node, grant: NodeGrant::query()->findOrFail($grant->id)),
     );
     expect($revokedCount)->toBe(1)
-        ->and(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
+        ->and(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $actor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $driverDecisionResolver))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $actor, $driverDecisionResolver))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $subject))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 
     // 6. Expired grant MUST also fail closed with 403 ERR_CLAIM_CHECK_GRANT_REVOKED.
@@ -628,9 +630,9 @@ it('enforces mandatory drive_id and live fail-closed grant lookup with revocatio
     );
     DB::table($expiredGrant->getTable())->where('id', $expiredGrant->id)->update(['tenant_id' => $tenantId]);
 
-    expect(fn () => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $expiredActor))
+    expect(fn (): FileRevision => FileRevision::findForClaimCheck($revision->id, $tenantId, $driveModel->id, $expiredActor))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED')
-        ->and(fn () => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $expiredSubject))
+        ->and(fn (): FileRevision => FileRevision::resolveClaimCheck($revision, $tenantId, $driveModel->id, $expiredSubject))
         ->toThrow(HttpException::class, 'ERR_CLAIM_CHECK_GRANT_REVOKED');
 });
 

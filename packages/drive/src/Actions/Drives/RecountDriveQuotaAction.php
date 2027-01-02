@@ -11,10 +11,10 @@ use Vaulter\Drive\Quota\QuotaCalculator;
 use Vaulter\Drive\Repositories\DriveStoreRepository;
 
 /**
- * Recount one drive's eager used_bytes from its retained revisions. The
+ * Recount one drive's eager used_bytes from its retained content. The
  * count is read under the exclusive tree lock, where no upload, purge or revision
  * delete of the drive can commit in between, so the stored value is replaced by what
- * the revisions sum to at that moment, never by a number read before a concurrent
+ * the retained bytes sum to at that moment, never by a number read before a concurrent
  * change. Running it again changes nothing.
  */
 #[Internal]

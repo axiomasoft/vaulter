@@ -413,6 +413,12 @@
             "doc_internal": false,
             "doc": [],
             "members": {
+                "constant:SUBJECT_ENUMERATOR": {
+                    "kind": "constant",
+                    "name": "SUBJECT_ENUMERATOR",
+                    "visibility": "public",
+                    "internal": true
+                },
                 "method:createpermission": {
                     "kind": "method",
                     "name": "createPermission",
@@ -467,6 +473,12 @@
                     "doc": [
                         "@param array<array-key, mixed> $config"
                     ]
+                },
+                "method:fromrepository": {
+                    "kind": "method",
+                    "name": "fromRepository",
+                    "visibility": "public",
+                    "internal": true
                 },
                 "method:guard": {
                     "kind": "method",

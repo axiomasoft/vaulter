@@ -131,7 +131,6 @@
             ],
             "indexes": {
                 "custom_activity_actor_idx": "CREATE INDEX custom_activity_actor_idx ON public.custom_activity USING btree (actor_type, actor_id, created_at)",
-                "custom_activity_context_gin": "CREATE INDEX custom_activity_context_gin ON public.custom_activity USING gin (context jsonb_path_ops)",
                 "custom_activity_created_idx": "CREATE INDEX custom_activity_created_idx ON public.custom_activity USING btree (created_at)",
                 "custom_activity_drive_id_index": "CREATE INDEX custom_activity_drive_id_index ON public.custom_activity USING btree (drive_id)",
                 "custom_activity_drive_idx": "CREATE INDEX custom_activity_drive_idx ON public.custom_activity USING btree (drive_id, created_at)",
@@ -748,7 +747,6 @@
                 }
             ],
             "indexes": {
-                "custom_document_revision_payloads_content_gin": "CREATE INDEX custom_document_revision_payloads_content_gin ON public.custom_document_revision_payloads USING gin (content jsonb_path_ops)",
                 "custom_document_revision_payloads_pkey": "CREATE UNIQUE INDEX custom_document_revision_payloads_pkey ON public.custom_document_revision_payloads USING btree (revision_id)",
                 "custom_document_revision_payloads_revision_id_index": "CREATE INDEX custom_document_revision_payloads_revision_id_index ON public.custom_document_revision_payloads USING btree (revision_id)"
             },
@@ -2999,6 +2997,7 @@
             "indexes": {
                 "custom_idempotency_keys_expires_idx": "CREATE INDEX custom_idempotency_keys_expires_idx ON public.custom_idempotency_keys USING btree (expires_at)",
                 "custom_idempotency_keys_pkey": "CREATE UNIQUE INDEX custom_idempotency_keys_pkey ON public.custom_idempotency_keys USING btree (id)",
+                "custom_idempotency_keys_request_hash_v2_idx": "CREATE INDEX custom_idempotency_keys_request_hash_v2_idx ON public.custom_idempotency_keys USING btree (request_hash_v2)",
                 "custom_idempotency_keys_scope_unique": "CREATE UNIQUE INDEX custom_idempotency_keys_scope_unique ON public.custom_idempotency_keys USING btree (scope_digest)"
             },
             "constraints": {

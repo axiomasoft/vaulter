@@ -78,6 +78,15 @@
         },
         {
             "action": "keep",
+            "file": "packages/core/database/migrations/0001_01_01_000007_index_request_hash_v2_on_v_idempotency_keys_table.php",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/documents/config/vaulter-documents.php",
             "note": null,
             "owner": "documents",
@@ -160,6 +169,24 @@
         {
             "action": "keep",
             "file": "packages/documents/database/migrations/0001_01_01_000309_add_deleted_at_to_v_node_comments_table.php",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
+            "file": "packages/documents/database/migrations/0001_01_01_000310_backfill_document_sizes_and_quota.php",
+            "note": null,
+            "owner": "documents",
+            "package": "documents",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
+            "file": "packages/documents/database/migrations/0001_01_01_000311_drop_v_document_revision_payloads_content_gin.php",
             "note": null,
             "owner": "documents",
             "package": "documents",
@@ -367,6 +394,15 @@
         {
             "action": "keep",
             "file": "packages/drive/database/migrations/0001_01_01_000221_add_live_children_index_to_v_nodes_table.php",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
+            "file": "packages/drive/database/migrations/0001_01_01_000222_drop_v_activity_context_gin.php",
             "note": null,
             "owner": "drive",
             "package": "drive",
@@ -4495,7 +4531,7 @@
             "package": "documents",
             "phase": "stay",
             "rule": "other-packages:prefix:Vaulter\\Documents\\",
-            "surface": "Internal",
+            "surface": "Api",
             "target_fqcn": "Vaulter\\Documents\\Rules\\CommentAnchorBounds"
         },
         {
@@ -4851,6 +4887,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Access/DriveCandidates.php",
+            "fqcn": "Vaulter\\Drive\\Access\\DriveCandidates",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Access\\DriveCandidates"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Access/Drivers/DatabasePermissionDriver.php",
             "fqcn": "Vaulter\\Drive\\Access\\Drivers\\DatabasePermissionDriver",
             "kind": "class",
@@ -4903,6 +4953,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Drive\\Access\\Drivers\\NullBreakGlassPolicy"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Access/Drivers/SpatieMembershipCache.php",
+            "fqcn": "Vaulter\\Drive\\Access\\Drivers\\SpatieMembershipCache",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Access\\Drivers\\SpatieMembershipCache"
         },
         {
             "action": "keep",
@@ -5323,6 +5387,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Drive\\Actions\\Drives\\PurgeDriveStepAction"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Actions/Drives/RecomputeNameKeysAction.php",
+            "fqcn": "Vaulter\\Drive\\Actions\\Drives\\RecomputeNameKeysAction",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Actions\\Drives\\RecomputeNameKeysAction"
         },
         {
             "action": "keep",
@@ -6153,6 +6231,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Console/RecomputeNameKeysCommand.php",
+            "fqcn": "Vaulter\\Drive\\Console\\RecomputeNameKeysCommand",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Console\\RecomputeNameKeysCommand"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Console/ReconcileScanWorkCommand.php",
             "fqcn": "Vaulter\\Drive\\Console\\ReconcileScanWorkCommand",
             "kind": "final-class",
@@ -6569,6 +6661,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
             "surface": "Spi:Implement",
             "target_fqcn": "Vaulter\\Drive\\Contracts\\Access\\BreakGlassPolicy"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Contracts/Access/EnumeratesCandidateDrives.php",
+            "fqcn": "Vaulter\\Drive\\Contracts\\Access\\EnumeratesCandidateDrives",
+            "kind": "interface",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Contracts\\",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Drive\\Contracts\\Access\\EnumeratesCandidateDrives"
         },
         {
             "action": "keep",
@@ -11557,6 +11663,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/drive/src/Operations/DriveListings.php",
+            "fqcn": "Vaulter\\Drive\\Operations\\DriveListings",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\Operations\\",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Drive\\Operations\\DriveListings"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/drive/src/Operations/DriveOperationPolicies.php",
             "fqcn": "Vaulter\\Drive\\Operations\\DriveOperationPolicies",
             "kind": "final-class",
@@ -11945,6 +12065,20 @@
             "rule": "other-packages:prefix:Vaulter\\Drive\\",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Drive\\Providers\\SchedulingRegistrar"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/drive/src/Queries/AccessPageQuery.php",
+            "fqcn": "Vaulter\\Drive\\Queries\\AccessPageQuery",
+            "kind": "final-class",
+            "note": null,
+            "owner": "drive",
+            "package": "drive",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Drive\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Drive\\Queries\\AccessPageQuery"
         },
         {
             "action": "keep",
@@ -14637,6 +14771,20 @@
         {
             "action": "keep",
             "eloquent": false,
+            "file": "packages/filament/src/Support/PanelListing.php",
+            "fqcn": "Vaulter\\Filament\\Support\\PanelListing",
+            "kind": "final-class",
+            "note": null,
+            "owner": "filament",
+            "package": "filament",
+            "phase": "stay",
+            "rule": "other-packages:prefix:Vaulter\\Filament\\",
+            "surface": "Internal",
+            "target_fqcn": "Vaulter\\Filament\\Support\\PanelListing"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
             "file": "packages/filament/src/Support/PanelNodes.php",
             "fqcn": "Vaulter\\Filament\\Support\\PanelNodes",
             "kind": "final-class",
@@ -17307,6 +17455,34 @@
             "rule": "core-kernel:fqcn:Vaulter\\Observability\\TelemetryMiddleware",
             "surface": "Internal",
             "target_fqcn": "Vaulter\\Observability\\TelemetryMiddleware"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Observability/Traceparent.php",
+            "fqcn": "Vaulter\\Observability\\Traceparent",
+            "kind": "final-class",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Observability\\Traceparent",
+            "surface": "Api",
+            "target_fqcn": "Vaulter\\Observability\\Traceparent"
+        },
+        {
+            "action": "keep",
+            "eloquent": false,
+            "file": "packages/core/src/Observability/TraceparentProvider.php",
+            "fqcn": "Vaulter\\Observability\\TraceparentProvider",
+            "kind": "interface",
+            "note": null,
+            "owner": "core",
+            "package": "core",
+            "phase": "stay",
+            "rule": "core-kernel:fqcn:Vaulter\\Observability\\TraceparentProvider",
+            "surface": "Spi:Implement",
+            "target_fqcn": "Vaulter\\Observability\\TraceparentProvider"
         },
         {
             "action": "keep",

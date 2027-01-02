@@ -12,6 +12,9 @@ Vaulter\Drive\Contracts\Access\BreakGlassAuditSink
 Vaulter\Drive\Contracts\Access\BreakGlassPolicy
   resolve(\Illuminate\Contracts\Auth\Access\Authorizable $actor, \Vaulter\Drive\Access\ValueObjects\AccessScope $scope, ?\Vaulter\Drive\Data\Snapshots\NodeSnapshot $node = null): ?\Vaulter\Drive\Access\ValueObjects\Decision
 
+Vaulter\Drive\Contracts\Access\EnumeratesCandidateDrives
+  candidateDriveIds(\Illuminate\Contracts\Auth\Access\Authorizable $actor): array
+
 Vaulter\Drive\Contracts\Access\EnumeratesRoleSubjects
 
 
@@ -52,6 +55,7 @@ Vaulter\Drive\Contracts\DriveHandle
   extension(string $operations): object
   files(): \Vaulter\Drive\Contracts\FileOperations
   folders(): \Vaulter\Drive\Contracts\FolderOperations
+  listings(): \Vaulter\Drive\Operations\DriveListings
   nodes(): \Vaulter\Drive\Contracts\NodeOperations
   profile(): \Vaulter\Drive\Profiles\Profile
   quota(): \Vaulter\Drive\Data\Snapshots\QuotaSnapshot

@@ -120,3 +120,19 @@ it('carries the handle abilities on each row so actions follow them', function (
     expect($row['abilities']['edit'])->toBeTrue()
         ->and($row['abilities']['delete'])->toBeFalse();
 });
+
+it('keeps a directly visible descendant behind a hidden folder out of move destinations', function (): void {
+    $actor = DriveBuilder::user();
+    $this->actingAs($actor);
+    $drive = DriveBuilder::storage();
+    DriveBuilder::grant($drive->rootNode()->firstOrFail(), $actor);
+    $parent = DriveBuilder::folder($drive, 'Moving');
+    $folders = Vaulter::drive($drive)->asSystem('fixture')->folders();
+    $hidden = $folders->create('Hidden', parent: $parent->id);
+    $child = $folders->create('Child', parent: $hidden->id);
+    Node::query()->findOrFail($hidden->id)->forceFill(['inherit_grants' => false])->save();
+    DriveBuilder::grant(Node::query()->findOrFail($child->id), $actor);
+
+    expect(panelNodeIds())->toContain($child->id)->not->toContain($hidden->id)
+        ->and(PanelNodes::destinations((string) $drive->id, (string) $parent->id))->not->toHaveKey($child->id);
+});

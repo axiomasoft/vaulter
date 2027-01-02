@@ -3154,6 +3154,19 @@
                     ],
                     "sql": "CREATE INDEX \"v_idempotency_keys_expires_idx\" on \"v_idempotency_keys\" (\"expires_at\")"
                 },
+                "v_idempotency_keys_request_hash_v2_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "request_hash_v2",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"v_idempotency_keys_request_hash_v2_idx\" on \"v_idempotency_keys\" (\"request_hash_v2\")"
+                },
                 "v_idempotency_keys_scope_unique": {
                     "unique": 1,
                     "origin": "c",

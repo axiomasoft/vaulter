@@ -25,6 +25,7 @@ use Vaulter\Drive\Data\Snapshots\NodeSnapshot;
 use Vaulter\Drive\Data\Snapshots\QuotaSnapshot;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Operations\ChangeOperations;
+use Vaulter\Drive\Operations\DriveListings;
 use Vaulter\Drive\Profiles\Profile;
 use Vaulter\ValueObjects\Access\Actor;
 
@@ -101,6 +102,11 @@ final class SpyDriveHandle implements DriveHandle
     public function root(): NodeSnapshot
     {
         return $this->inner->root();
+    }
+
+    public function listings(): DriveListings
+    {
+        return $this->inner->listings();
     }
 
     public function nodes(): NodeOperations

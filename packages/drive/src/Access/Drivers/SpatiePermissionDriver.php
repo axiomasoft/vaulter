@@ -54,6 +54,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
         private readonly AccessOptions $accessOptions,
         private readonly RoleRegistry $roles,
         private readonly Container $container,
+        private readonly SpatieMembershipCache $memberships,
     ) {}
 
     public function resolve(Subject $subject, Authorizable $actor, AccessScope $scope): ?Decision
@@ -70,7 +71,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
         }
 
         /** @var list<Role> $granted */
-        $granted = $this->withTeam($scope, function () use ($actor): array {
+        $granted = $this->withTeam($actor, $scope, function () use ($actor): array {
             $roles = [];
             foreach ($this->accessOptions->spatiePermissions as $role => $permission) {
                 if ($this->actorHasPermission($actor, $permission)) {
@@ -91,6 +92,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
         }
 
         $isSuper = $this->withTeam(
+            $actor,
             $scope,
             fn (): bool => $this->actorHasPermission($actor, $this->accessOptions->spatieSuperPermission),
         );
@@ -110,12 +112,17 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
             return [];
         }
 
-        $subjects = [Subject::ofModel($actor)];
-
         if (!$this->isAvailable()) {
-            return $subjects;
+            return [Subject::ofModel($actor)];
         }
 
+        return $this->withTeam($actor, null, fn (): array => $this->teamSubjects($actor));
+    }
+
+    /** @return list<Subject> */
+    private function teamSubjects(Model $actor): array
+    {
+        $subjects = [Subject::ofModel($actor)];
         foreach ($this->roleKeysOf($actor) as $roleKey) {
             $subjects[] = new Subject(type: $this->accessOptions->spatieRoleSubjectType, id: $roleKey);
         }
@@ -140,15 +147,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
             return $this->subjectsFor($actor);
         }
 
-        return $this->withTeam($scope, function () use ($actor): array {
-            $roles = $actor->getRelations();
-            $actor->unsetRelation('roles')->unsetRelation('permissions');
-            try {
-                return $this->subjectsFor($actor);
-            } finally {
-                $actor->setRelations($roles);
-            }
-        });
+        return $this->withTeam($actor, $scope, fn (): array => $this->teamSubjects($actor));
     }
 
     /**
@@ -170,6 +169,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
 
         /** @var PermissionRegistrar $registrar */
         $registrar = app(PermissionRegistrar::class);
+        app(SpatieMembershipCache::class)->clear();
         $registrar->forgetCachedPermissions();
     }
 
@@ -180,50 +180,44 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
         }
 
         return $this->withTeam(
+            $actor,
             $scope,
             fn (): bool => $this->actorHasPermission($actor, $this->accessOptions->spatieCreatePermission),
         );
     }
 
     /**
-     * Run $callback inside the spatie team context of the scope's workspace, then
-     * restore the previous team id and reset the actor's loaded role/permission
-     * relations — THE v8 TEAM-SWITCH DANCE, fully contained here. When teams are
-     * disabled the callback runs unchanged (no global state touched).
-     *
-     * The restore runs in a finally so a throwing check can never leave a leaked
-     * team id behind for the next panel/workspace.
+     * Cache only the two team-dependent relations. Put the host's exact relations
+     * back even when a permission lookup throws or checks are nested.
      *
      * @template TReturn
      *
      * @param  callable(): TReturn $callback
      * @return TReturn
      */
-    private function withTeam(AccessScope $scope, callable $callback): mixed
+    private function withTeam(Model $actor, ?AccessScope $scope, callable $callback): mixed
     {
-        if (!$this->teamsEnabled()) {
-            return $callback();
-        }
-
-        $registrar = $this->registrar();
-        $previous = $registrar->getPermissionsTeamId();
-
-        $registrar->setPermissionsTeamId($scope->driveOwner->id);
-
+        $registrar = $this->teamsEnabled() ? $this->registrar() : null;
+        $previous = $registrar?->getPermissionsTeamId();
+        $teamId = $scope?->driveOwner->id ?? $previous;
+        $team = $registrar === null ? 'global' : 'team:'.$teamId;
+        $original = $actor->getRelations();
+        $keys = ['roles' => true, 'permissions' => true];
+        $cache = $this->memberships->relations;
+        $registrar?->setPermissionsTeamId($teamId);
         try {
-            return $callback();
+            $actor->setRelations(array_diff_key($original, $keys) + ($cache[$actor][$team] ?? []));
+            $result = $callback();
+            $cache[$actor] ??= [];
+            $cache[$actor][$team] = array_intersect_key($actor->getRelations(), $keys);
+
+            return $result;
         } finally {
-            $registrar->setPermissionsTeamId($previous);
+            $actor->setRelations($original);
+            $registrar?->setPermissionsTeamId($previous);
         }
     }
 
-    /**
-     * Check a single spatie permission for the actor, fresh: the actor's loaded
-     * roles/permissions are unset first so a permission cached under a DIFFERENT
-     * team id (from a previous scoped check) cannot leak across teams. Returns false
-     * for an unknown permission name (spatie throws PermissionDoesNotExist — a host
-     * that has not defined the mapped name simply has no such grant).
-     */
     private function actorHasPermission(Model $actor, string $permission): bool
     {
         // The actor must use spatie's HasRoles/HasPermissions trait — guard the
@@ -233,20 +227,12 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
             return false;
         }
 
-        // hasPermissionTo() reloads these under the team withTeam() just selected.
-        // Put the caller's relations back, the same way subjectsForIn does, so a
-        // later host gate in this request does not keep the drive team's roles.
-        $relations = $actor->getRelations();
-        $actor->unsetRelation('roles')->unsetRelation('permissions');
-
         try {
             return (bool) $actor->hasPermissionTo($permission);
         } catch (Throwable) {
             // An undefined permission name (PermissionDoesNotExist) or any spatie
             // lookup failure is "no grant", never a fatal into the resolver.
             return false;
-        } finally {
-            $actor->setRelations($relations);
         }
     }
 
@@ -291,10 +277,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
 
     private function registrar(): PermissionRegistrar
     {
-        /** @var PermissionRegistrar $registrar */
-        $registrar = app(PermissionRegistrar::class);
-
-        return $registrar;
+        return $this->container->make(PermissionRegistrar::class);
     }
 
     /**
@@ -302,7 +285,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
      * is gated by this so vaulter-core carries no hard dependency (the package is
      * require-dev only, for this suite's own tests).
      */
-    private function teamsEnabled(): bool
+    public function teamsEnabled(): bool
     {
         if ($this->accessOptions->spatieTeams) {
             return true;

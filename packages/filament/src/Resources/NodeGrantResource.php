@@ -18,7 +18,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Pagination\Paginator;
 use InvalidArgumentException;
 use Override;
 use Packman\Attributes\Internal;
@@ -39,9 +38,9 @@ use Vaulter\Filament\Resources\NodeGrantResource\Pages\ListNodeGrants;
 use Vaulter\Filament\Support\PanelDrives;
 use Vaulter\Filament\Support\PanelExpiry;
 use Vaulter\Filament\Support\PanelGrants;
+use Vaulter\Filament\Support\PanelListing;
 use Vaulter\Filament\Support\PanelNodes;
 use Vaulter\Filament\Support\PanelRecord;
-use Vaulter\Filament\Support\PanelRecords;
 use Vaulter\Support\Identity;
 
 /**
@@ -83,8 +82,11 @@ final class NodeGrantResource extends Resource
     #[Override]
     public static function table(Table $table): Table
     {
+        $listing = new PanelListing;
+
         return $table
-            ->records(self::records(...))
+            ->records($listing->records(PanelGrants::rows(...)))
+            ->description($listing->description(...))
             ->paginationMode(PaginationMode::Simple)
             ->columns([
                 TextColumn::make('node_id')
@@ -118,6 +120,7 @@ final class NodeGrantResource extends Resource
                     ->toggleable(),
             ])
             ->filters([
+                $listing->filter(),
                 SelectFilter::make('role_key')
                     ->label('Role')
                     ->options(self::roleOptions()),
@@ -254,22 +257,6 @@ final class NodeGrantResource extends Resource
     {
         $handle = PanelDrives::handle(self::field($record, 'drive_id')) ?? throw NodeNotFoundException::forId('missing');
         $handle->access()->revoke(node: self::field($record, 'node_id'), grant: self::field($record, 'id'));
-    }
-
-    /**
-     * @param  array<string, mixed>                    $filters
-     * @return Paginator<string, array<string, mixed>>
-     */
-    private static function records(?string $search, array $filters, ?string $sortColumn, ?string $sortDirection, int $page, int|string $recordsPerPage): Paginator
-    {
-        $role = PanelRecords::filterValue($filters, 'role_key');
-        $rows = array_values(array_filter(
-            PanelGrants::rows(),
-            static fn (array $row): bool => ($role === null || $row['role_key'] === $role)
-                && PanelRecords::contains($row['subject_type'].' '.$row['subject_id'], $search),
-        ));
-
-        return PanelRecords::paginate($rows, $sortColumn, $sortDirection, $page, $recordsPerPage, 'created_at');
     }
 
     /**

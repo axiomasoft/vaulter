@@ -16,7 +16,6 @@ use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Pagination\Paginator;
 use Override;
 use Packman\Attributes\Internal;
 use Packman\Filament\Concerns\Authorization\AuthorizesResource;
@@ -25,8 +24,8 @@ use Vaulter\Events\EventCatalog;
 use Vaulter\Filament\Resources\ActivityResource\Pages\ListActivities;
 use Vaulter\Filament\Resources\Concerns\ConfiguresNavigationGroup;
 use Vaulter\Filament\Support\PanelActivity;
+use Vaulter\Filament\Support\PanelListing;
 use Vaulter\Filament\Support\PanelRecord;
-use Vaulter\Filament\Support\PanelRecords;
 
 /**
  * The audit-feed admin surface: a READ-ONLY view of the append-only activity log — verb,
@@ -59,8 +58,11 @@ final class ActivityResource extends Resource
     #[Override]
     public static function table(Table $table): Table
     {
+        $listing = new PanelListing;
+
         return $table
-            ->records(self::records(...))
+            ->records($listing->records(PanelActivity::rows(...)))
+            ->description($listing->description(...))
             ->paginationMode(PaginationMode::Simple)
             ->columns([
                 TextColumn::make('verb_label')
@@ -90,11 +92,9 @@ final class ActivityResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                $listing->filter(),
                 SelectFilter::make('verb')
                     ->options(self::verbOptions()),
-                SelectFilter::make('drive_id')
-                    ->label('Storage')
-                    ->options(self::driveOptions()),
             ])
             ->recordActions([self::viewAction()])
             ->defaultSort('created_at', 'desc');
@@ -127,23 +127,6 @@ final class ActivityResource extends Resource
     public static function canDelete(Model $record): bool
     {
         return false;
-    }
-
-    /**
-     * @param  array<string, mixed>                    $filters
-     * @return Paginator<string, array<string, mixed>>
-     */
-    private static function records(?string $search, array $filters, ?string $sortColumn, ?string $sortDirection, int $page, int|string $recordsPerPage): Paginator
-    {
-        $verb = PanelRecords::filterValue($filters, 'verb');
-        $driveId = PanelRecords::filterValue($filters, 'drive_id');
-        $rows = array_values(array_filter(
-            PanelActivity::rows(),
-            static fn (array $row): bool => ($verb === null || $row['verb'] === $verb)
-                && ($driveId === null || (string) $row['drive_id'] === $driveId),
-        ));
-
-        return PanelRecords::paginate($rows, $sortColumn === 'verb' ? 'verb_label' : $sortColumn, $sortDirection, $page, $recordsPerPage, 'created_at');
     }
 
     /** The entry's details, read-only: a modal over the row, since the row is a snapshot with no model to open. */
@@ -209,23 +192,6 @@ final class ActivityResource extends Resource
         }
 
         return $pairs;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function driveOptions(): array
-    {
-        $options = [];
-
-        foreach (PanelActivity::rows() as $row) {
-            $driveId = $row['drive_id'] ?? '';
-            if ($driveId !== '') {
-                $options[$driveId] = $driveId;
-            }
-        }
-
-        return $options;
     }
 
     /**

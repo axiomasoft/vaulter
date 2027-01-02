@@ -11,11 +11,19 @@ export interface VaulterClientOptions {
   headers?: Record<string, string> | (() => Record<string, string>)
   /** CSRF token sent as `X-CSRF-TOKEN`. */
   csrfToken?: string
+  /** Optional total deadline in milliseconds, including retries. Excludes uploads and downloads. */
+  timeoutMs?: number
   /** Custom fetch implementation (defaults to the global `fetch`). */
   fetch?: typeof fetch
 }
 
-export interface RequestInitLike {
+export interface RequestOptions {
+  signal?: AbortSignal
+  /** Reuse the original key when repeating the same mutation after a lost response. */
+  idempotencyKey?: string
+}
+
+export interface RequestInitLike extends RequestOptions {
   /** A JSON body, serialised by the transport. */
   json?: unknown
   /** A raw body sent as-is (FormData, a Blob chunk): no JSON, no Content-Type default. */
@@ -38,6 +46,8 @@ export interface Transport {
   raw(method: string, path: string, init?: RequestInitLike): Promise<Response>
   /** A JSON request; `undefined` for an empty (204) body. */
   json<T>(method: string, path: string, init?: RequestInitLike): Promise<T>
+  /** Read the JSON body inside the retry loop and keep response headers such as ETag. */
+  jsonWithHeaders<T>(method: string, path: string, init?: RequestInitLike): Promise<{ body: T, headers: Headers }>
   /** The base-prefixed URL of a path — for `<a href>` / `<img src>`. */
   url(path: string): string
 }
@@ -64,6 +74,49 @@ export function toQueryString(query?: object): string {
   const serialized = params.toString()
 
   return serialized ? `?${serialized}` : ''
+}
+
+// Operations with an IdempotencyKey parameter in vaulter-v1.yaml.
+const receiptRoutes: Record<string, RegExp[]> = {
+  POST: [
+    /^\/nodes\/[^/]+\/(grants|shares|comments|move|copy|trash|restore|inheritance\/(restrict|restore))$/,
+    /^\/nodes\/[^/]+\/(shares\/[^/]+\/rotate|comments\/[^/]+\/resolve)$/,
+    /^\/drives\/[^/]+\/(archive|unarchive|folders|uploads|documents)$/,
+    /^\/documents\/[^/]+\/revisions(\/[^/]+\/(copy|restore))?$/,
+    /^\/files\/[^/]+\/revisions\/[^/]+\/restore$/,
+    /^\/webhook-endpoints(\/[^/]+\/(deactivate|rotate-secret|deliveries\/[^/]+\/redeliver))?$/,
+  ],
+  PATCH: [
+    /^\/nodes\/[^/]+(\/properties|\/shares\/[^/]+)?$/,
+    /^\/webhook-endpoints\/[^/]+$/,
+  ],
+  DELETE: [
+    /^\/nodes\/[^/]+(\/(grants|shares|comments)\/[^/]+)?$/,
+    /^\/drives\/[^/]+(\/trash)?$/,
+    /^\/files\/[^/]+\/revisions\/[^/]+$/,
+    /^\/webhook-endpoints\/[^/]+$/,
+  ],
+}
+
+function newKey(): string {
+  // randomUUID is unavailable on non-secure origins.
+  if (crypto.randomUUID) return crypto.randomUUID()
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function retryDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    function abort() {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+  })
 }
 
 export function createTransport(options: VaulterClientOptions = {}): Transport {
@@ -103,7 +156,12 @@ export function createTransport(options: VaulterClientOptions = {}): Transport {
     }
   }
 
-  async function raw(method: string, path: string, init: RequestInitLike = {}): Promise<Response> {
+  async function request<T>(
+    method: string,
+    path: string,
+    init: RequestInitLike,
+    read: (response: Response) => Promise<T>,
+  ): Promise<T> {
     if (versionMismatch !== null) {
       throw VaulterApiError.apiVersionMismatch(versionMismatch)
     }
@@ -111,44 +169,90 @@ export function createTransport(options: VaulterClientOptions = {}): Transport {
       throw new TypeError('If-Match requires a strong ETag in quotes.')
     }
 
+    method = method.toUpperCase()
+    const route = path.split('?')[0]
+    const receipt = receiptRoutes[method]?.some(pattern => pattern.test(route)) ?? false
+    const transfer = /(^|\/)uploads(\/|$)|\/download$|\/export\//.test(route)
+      || init.body instanceof FormData || init.body instanceof Blob
     const hasJson = init.json !== undefined
-    const response = await fetchImpl(`${baseUrl}${path}${toQueryString(init.query)}`, {
+    const headers: Record<string, string> = {
+      Accept: init.accept ?? 'application/json',
+      ...(hasJson ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.etag !== undefined ? { 'If-Match': init.etag } : {}),
+      ...defaultHeaders(),
+      ...init.headers,
+    }
+    const keyHeader = Object.keys(headers).find(name => name.toLowerCase() === 'idempotency-key')
+    const key = init.idempotencyKey ?? (keyHeader ? headers[keyHeader] : undefined)
+      ?? (receipt ? newKey() : undefined)
+    if (key !== undefined) headers[keyHeader ?? 'Idempotency-Key'] = key
+
+    let signal = init.signal
+    if (!transfer && options.timeoutMs !== undefined) {
+      const timeout = AbortSignal.timeout(options.timeoutMs)
+      if (key) {
+        // A timeout can also lose a committed result, including while waiting for a retry.
+        timeout.addEventListener('abort', () => Object.assign(timeout.reason, { idempotencyKey: key }), { once: true })
+      }
+      signal = signal ? AbortSignal.any([signal, timeout]) : timeout
+    }
+
+    const url = `${baseUrl}${path}${toQueryString(init.query)}`
+    const config: RequestInit = {
       method,
       credentials: 'same-origin',
-      headers: {
-        Accept: init.accept ?? 'application/json',
-        ...(hasJson ? { 'Content-Type': 'application/json' } : {}),
-        ...(init.etag !== undefined ? { 'If-Match': init.etag } : {}),
-        ...defaultHeaders(),
-        ...init.headers,
-      },
+      headers,
       body: hasJson ? JSON.stringify(init.json) : init.body ?? undefined,
-      ...(init.redirect !== undefined ? { redirect: init.redirect } : {}),
-    })
-
-    checkVersion(response)
-
-    // The caller asked to see the redirect. Following it here would hide a direct_signed 302.
-    if (init.redirect === 'manual' && isUntakenRedirect(response)) {
-      return response
+      signal,
+      redirect: init.redirect,
     }
 
-    if (!response.ok) {
-      throw await VaulterApiError.fromResponse(response)
+    // Only replay safe reads or mutations protected by a server receipt.
+    const replayable = method === 'GET' || method === 'HEAD' || (receipt && !!key?.trim())
+    for (let attempt = 0; ; attempt++) {
+      try {
+        signal?.throwIfAborted()
+        const response = await fetchImpl(url, config)
+        checkVersion(response)
+        if (!response.ok && !(init.redirect === 'manual' && isUntakenRedirect(response))) {
+          throw await VaulterApiError.fromResponse(response)
+        }
+        return await read(response)
+      } catch (error) {
+        signal?.throwIfAborted()
+        const problem = error instanceof VaulterApiError
+        const retry = problem ? error.retryable === 'with_backoff' : error instanceof TypeError
+        const seconds = problem ? error.retryAfterSeconds : null
+        const delay = seconds === null ? 250 * 2 ** attempt : seconds * 1000
+        if (!replayable || !retry || attempt >= 2 || delay > 2_147_483_647) {
+          if (key && error instanceof TypeError) {
+            // A custom fetch can reuse or freeze its rejection. Keep the key local to this call.
+            throw Object.assign(new TypeError(error.message, { cause: error }), { idempotencyKey: key })
+          }
+          if (key && problem) {
+            Object.assign(error, { idempotencyKey: key })
+          }
+          throw error
+        }
+        await retryDelay(delay, signal)
+      }
     }
-
-    return response
   }
 
-  async function json<T>(method: string, path: string, init: RequestInitLike = {}): Promise<T> {
-    const response = await raw(method, path, init)
-
-    if (response.status === 204) {
-      return undefined as T
-    }
-
-    return (await response.json()) as T
+  function raw(method: string, path: string, init: RequestInitLike = {}): Promise<Response> {
+    return request(method, path, init, async response => response)
   }
 
-  return { raw, json, url: (path) => `${baseUrl}${path}` }
+  function jsonWithHeaders<T>(method: string, path: string, init: RequestInitLike = {}) {
+    return request(method, path, init, async response => ({
+      body: response.status === 204 ? undefined as T : await response.json() as T,
+      headers: response.headers,
+    }))
+  }
+
+  async function json<T>(method: string, path: string, init?: RequestInitLike): Promise<T> {
+    return (await jsonWithHeaders<T>(method, path, init)).body
+  }
+
+  return { raw, json, jsonWithHeaders, url: (path) => `${baseUrl}${path}` }
 }

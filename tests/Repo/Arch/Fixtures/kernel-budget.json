@@ -26,11 +26,11 @@
   ],
   "forbidden_dev_packages_prefix": "axiomasoft/vaulter",
   "src": {
-    "php_files": 278,
-    "loc": 23833,
+    "php_files": 307,
+    "loc": 26199,
     "max_growth_percent": 10
   },
-  "api_types": 138,
+  "api_types": 150,
   "history": [
     {
       "date": "2026-10-27",
@@ -45,6 +45,13 @@
       "loc": 23833,
       "api_types": 138,
       "reason": "Native Packman extensions, immutable Options, coded errors and consumer registration SPI; ADR-0039. Domain sibling dependencies remain forbidden."
+    },
+    {
+      "date": "2027-01-02",
+      "php_files": 307,
+      "loc": 26199,
+      "api_types": 150,
+      "reason": "Shared W3C trace context parsing and the optional recorder SPI bring the kernel to 307 files. ADR-0033 retains the 10% limit and existing dependency rules."
     }
   ]
 }

@@ -607,6 +607,17 @@
             "removed_in": "never"
         },
         {
+            "category": "host-lifecycle",
+            "count": 2,
+            "file": "packages/drive/src/Providers/AccessRegistrar.php",
+            "kind": "probe",
+            "reason": "Invalidate the scoped membership cache on rollback and pivot writes only when this request has already resolved it.",
+            "removed_in": "never",
+            "symbol": "Vaulter\\Drive\\Providers\\AccessRegistrar::boot",
+            "target": "\\Vaulter\\Drive\\Access\\Drivers\\SpatieMembershipCache::class",
+            "view": "current"
+        },
+        {
             "count": 1,
             "file": "packages/drive/src/Providers/BindingsRegistrar.php",
             "kind": "probe",
@@ -725,17 +736,6 @@
             "removed_in": "never",
             "symbol": "Vaulter\\Drive\\Security\\PermissionDriverInvariant::violation",
             "target": "\\Vaulter\\Drive\\Profiles\\ProfileRegistry::class",
-            "view": "current"
-        },
-        {
-            "category": "host-lifecycle",
-            "count": 1,
-            "file": "packages/drive/src/Support/NodeName.php",
-            "kind": "probe",
-            "reason": "наличие ext-intl Normalizer — окружение рантайма, а не выбор модуля",
-            "removed_in": "never",
-            "symbol": "Vaulter\\Drive\\Support\\NodeName::nfc",
-            "target": "\\Normalizer::class",
             "view": "current"
         },
         {

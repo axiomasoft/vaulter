@@ -315,6 +315,9 @@ Vaulter\Drive\Contracts\Access\BreakGlassAuditSink spi:implement since 1.0 inter
 Vaulter\Drive\Contracts\Access\BreakGlassPolicy spi:implement since 1.0 interface
   public function resolve(Illuminate\Contracts\Auth\Access\Authorizable $actor, Vaulter\Drive\Access\ValueObjects\AccessScope $scope, ?Vaulter\Drive\Data\Snapshots\NodeSnapshot $node = null): ?Vaulter\Drive\Access\ValueObjects\Decision
 
+Vaulter\Drive\Contracts\Access\EnumeratesCandidateDrives spi:implement since 1.0 interface
+  public function candidateDriveIds(Illuminate\Contracts\Auth\Access\Authorizable $actor): array
+
 Vaulter\Drive\Contracts\Access\EnumeratesRoleSubjects spi:implement since 1.0 interface
 
 Vaulter\Drive\Contracts\Access\GrantAuthoritativeDriver spi:implement since 1.0 interface
@@ -357,6 +360,7 @@ Vaulter\Drive\Contracts\DriveHandle api since 1.0 interface
   public function extension(string $operations): object
   public function files(): Vaulter\Drive\Contracts\FileOperations
   public function folders(): Vaulter\Drive\Contracts\FolderOperations
+  public function listings(): Vaulter\Drive\Operations\DriveListings
   public function nodes(): Vaulter\Drive\Contracts\NodeOperations
   public function profile(): Vaulter\Drive\Profiles\Profile
   public function quota(): Vaulter\Drive\Data\Snapshots\QuotaSnapshot
@@ -803,6 +807,7 @@ Vaulter\Drive\DriveHandle api since 1.0 final readonly class implements Vaulter\
   public function extension(string $operations): object
   public function files(): Vaulter\Drive\Contracts\FileOperations
   public function folders(): Vaulter\Drive\Contracts\FolderOperations
+  public function listings(): Vaulter\Drive\Operations\DriveListings
   public function nodes(): Vaulter\Drive\Contracts\NodeOperations
   public function profile(): Vaulter\Drive\Profiles\Profile
   public function quota(): Vaulter\Drive\Data\Snapshots\QuotaSnapshot
@@ -1727,6 +1732,11 @@ Vaulter\Drive\Operations\DriveContext api since 1.0 final readonly class
   public string $correlationId
   public ?string $idempotencyKey
   public Vaulter\Operations\OperationContext $operation
+
+Vaulter\Drive\Operations\DriveListings api since 1.0 final readonly class
+  public function grants(?Vaulter\Drive\Data\ListOptions $options = null, ?string $role = null): Vaulter\Data\Page
+  public function nodes(?Vaulter\Drive\Data\ListOptions $options = null, bool $trashed = false, ?string $search = null): Vaulter\Data\Page
+  public function shares(?Vaulter\Drive\Data\ListOptions $options = null, ?bool $revoked = null): Vaulter\Data\Page
 
 Vaulter\Drive\Operations\FileOperations api since 1.0 final readonly class implements Vaulter\Drive\Contracts\FileOperations
   public function addRevision(Vaulter\Drive\Data\Snapshots\NodeSnapshot|int|string $file, Vaulter\Drive\Data\UploadSource $source, ?Vaulter\Drive\Data\RevisionOptions $options = null): Vaulter\Drive\Data\Snapshots\FileRevisionSnapshot

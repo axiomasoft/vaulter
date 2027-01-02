@@ -2421,6 +2421,16 @@
         {
             "call": "getMorphClass",
             "calls": 1,
+            "id": "morph:Vaulter\\Drive\\Access\\DriveCandidates::narrow#getMorphClass",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/src/Access/DriveCandidates.php",
+                "symbol": "Vaulter\\Drive\\Access\\DriveCandidates::narrow"
+            }
+        },
+        {
+            "call": "getMorphClass",
+            "calls": 1,
             "id": "morph:Vaulter\\Drive\\Access\\ExactListing::page#getMorphClass",
             "owner": "drive",
             "source": {

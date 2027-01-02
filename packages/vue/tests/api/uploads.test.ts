@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createVaulterClient } from '../../src/api/client'
 import { VaulterApiError } from '../../src/api/errors'
 import { API_VERSION, call, emptyResponse, fetchSequence, jsonResponse } from '../support/http'
@@ -131,16 +131,22 @@ describe('resumable uploads — tus', () => {
   })
 
   it('aborts the session on the server and stops the loop', async () => {
+    let patchSignal: AbortSignal | null | undefined
     let release!: () => void
     const gate = new Promise<void>((resolve) => { release = resolve })
     const fetchMock = vi.fn<typeof fetch>()
       .mockImplementationOnce(() => Promise.resolve(jsonResponse(session(), 201)))
       .mockImplementationOnce(() => Promise.resolve(emptyResponse(200, { 'Upload-Offset': '0' })))
-      .mockImplementationOnce(async () => {
+      .mockImplementationOnce(async (_, init) => {
+        patchSignal = init?.signal
         await gate
         return emptyResponse(204, { 'Upload-Offset': '4' })
       })
-      .mockImplementationOnce(() => Promise.resolve(emptyResponse(204)))
+      .mockImplementationOnce(async (_, init) => {
+        expect(patchSignal?.aborted).toBe(true)
+        expect(init?.signal?.aborted).toBeFalsy()
+        return emptyResponse(204)
+      })
     const client = createVaulterClient({ fetch: fetchMock })
     const upload = client.uploads.start('7', new Blob(['0123456789']))
 
@@ -213,5 +219,111 @@ describe('resumable uploads — abort during the create request', () => {
 
     await expect(client.uploads.start('7', new Blob([]), { protocol: 's3' }).start()).rejects.toThrow(/empty file/)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('resumable upload recovery', () => {
+  const file = new Blob(['0123456789'])
+  const head = (offset: number) => () => emptyResponse(200, { 'Upload-Offset': String(offset) })
+  const created = () => jsonResponse(createdNode, 201)
+
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([0, 429, 502])('backs off and probes the server after a failed PATCH (%i)', async (status) => {
+    vi.useFakeTimers()
+    const fetchMock = fetchSequence(
+      () => jsonResponse(session(), 201), head(4),
+      () => {
+        if (!status) throw new TypeError('connection lost')
+        return emptyResponse(status)
+      },
+      head(8), created,
+    )
+    const upload = createVaulterClient({ fetch: fetchMock }).uploads.start('7', file)
+    const result = upload.start()
+    await vi.advanceTimersByTimeAsync(249)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(1)
+    expect((await result).id).toBe('99')
+    expect(call(fetchMock, 3).method).toBe('HEAD')
+    expect(call(fetchMock, 4).headers['Upload-Offset']).toBe('8')
+  })
+
+  it('bounds stalls, then reuses the same session on restart', async () => {
+    vi.useFakeTimers()
+    const fetchMock = fetchSequence(
+      () => jsonResponse(session(), 201),
+      ...Array.from({ length: 5 }, () => [head(4), () => emptyResponse(503)]).flat(),
+      head(8), created,
+    )
+    const upload = createVaulterClient({ fetch: fetchMock }).uploads.start('7', file)
+    expect(upload.uploadId).toBeNull()
+    const result = upload.start()
+    expect(upload.start()).toBe(result)
+    const failure = expect(result).rejects.toMatchObject({ status: 503 })
+    await vi.runAllTimersAsync()
+    await failure
+    expect(upload.uploadId).toBe('u1')
+    expect((await upload.start()).id).toBe('99')
+    expect(call(fetchMock, 11).method).toBe('HEAD')
+    expect(call(fetchMock, 12).headers['Upload-Offset']).toBe('8')
+  })
+
+  it('resumes by id using HEAD even when the session reports a different byte count', async () => {
+    const fetchMock = fetchSequence(() => jsonResponse(session()), head(8), created)
+    const upload = createVaulterClient({ fetch: fetchMock }).uploads.resume('u1', file)
+    expect(upload.uploadId).toBe('u1')
+    await upload.start()
+    expect(call(fetchMock)).toMatchObject({ method: 'GET', url: '/api/vaulter/v1/uploads/u1' })
+    expect(call(fetchMock, 2).headers['Upload-Offset']).toBe('8')
+  })
+
+  it('retries the same missing S3 part and skips confirmed parts on either side', async () => {
+    vi.useFakeTimers()
+    const fetchMock = fetchSequence(
+      () => jsonResponse(session({
+        protocol: 's3-multipart', received_bytes: 6,
+        parts: [{ part_no: 1, size: 4, etag: 'a' }, { part_no: 3, size: 2, etag: 'c' }],
+      })),
+      () => emptyResponse(502),
+      () => jsonResponse({ part_no: 2, size: 4, etag: 'b' }, 201),
+      created,
+    )
+    const result = createVaulterClient({ fetch: fetchMock }).uploads.resume('u1', file).start()
+    await vi.runAllTimersAsync()
+    expect((await result).id).toBe('99')
+    expect(call(fetchMock, 1).url).toMatch(/parts\?part_no=2$/)
+    expect(call(fetchMock, 2)).toMatchObject({ url: call(fetchMock, 1).url })
+    expect(call(fetchMock, 2).body).toBe(call(fetchMock, 1).body)
+    expect(call(fetchMock, 3).url).toMatch(/\/complete$/)
+  })
+
+  it('keeps acknowledged S3 parts across starts when the server omits the part list', async () => {
+    const fetchMock = fetchSequence(
+      () => jsonResponse(session({ protocol: 's3-multipart' }), 201),
+      () => jsonResponse({ part_no: 1, size: 4, etag: 'a' }, 201),
+      () => emptyResponse(403),
+      () => jsonResponse({ part_no: 2, size: 4, etag: 'b' }, 201),
+      () => jsonResponse({ part_no: 3, size: 2, etag: 'c' }, 201),
+      created,
+    )
+    const upload = createVaulterClient({ fetch: fetchMock }).uploads.start('7', file, { protocol: 's3' })
+    await expect(upload.start()).rejects.toMatchObject({ status: 403 })
+    expect((await upload.start()).id).toBe('99')
+    expect(call(fetchMock, 3).url).toMatch(/parts\?part_no=2$/)
+  })
+
+  it('cancels a pending retry before deleting the session', async () => {
+    vi.useFakeTimers()
+    const fetchMock = fetchSequence(
+      () => jsonResponse(session(), 201), head(0), () => emptyResponse(429), () => emptyResponse(),
+    )
+    const upload = createVaulterClient({ fetch: fetchMock }).uploads.start('7', file)
+    const result = upload.start()
+    await vi.advanceTimersByTimeAsync(0)
+    await upload.abort()
+    await expect(result).rejects.toThrow(/aborted/)
+    expect(call(fetchMock, 3).method).toBe('DELETE')
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

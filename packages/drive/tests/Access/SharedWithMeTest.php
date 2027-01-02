@@ -138,3 +138,29 @@ it('resolves a page in one ancestor walk and keeps the reference order across bo
         ->and($walks)->toBe(1)
         ->and($reads)->toBe(1);
 });
+
+it('starts shared and candidate lookups at the grant index without hydrating unrelated drives', function (): void {
+    $actor = AccessTestHelpers::user();
+    $drive = AccessTestHelpers::storage();
+    $node = AccessTestHelpers::folder($drive, null, 'Granted');
+    AccessTestHelpers::grant($node, RoleRegistry::READER, scope: GrantScope::Item);
+    foreach (range(1, 5) as $_) {
+        AccessTestHelpers::storage();
+    }
+
+    $hydrated = [];
+    $drive::retrieved(static function ($row) use (&$hydrated): void {
+        $hydrated[] = $row->id;
+    });
+    foreach ([app(AccessResolver::class)->sharedNodeIds(...), app(NodeReadRepository::class)->candidateNodeIds(...)] as $lookup) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $ids = $lookup($actor);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        expect($ids)->toBe([$node->id])
+            ->and($queries[0]['query'])->toContain((new NodeGrant)->getTable(), 'subject_type', 'subject_id')
+            ->and(array_diff($hydrated, [$drive->id]))->toBe([]);
+    }
+});

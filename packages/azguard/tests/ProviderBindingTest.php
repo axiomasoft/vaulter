@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use Packman\Config\Exceptions\InvalidConfiguration;
 use Vaulter\AzGuard\AzGuardPermissionDriver;
@@ -17,6 +18,7 @@ use Vaulter\Drive\Access\Drivers\DatabasePermissionDriver;
 use Vaulter\Drive\Access\PermissionDriverCatalog;
 use Vaulter\Drive\Access\PermissionDriverManager;
 use Vaulter\Drive\Contracts\Access\PermissionDriver;
+use Vaulter\Exceptions\Configuration\InvalidConfigurationException;
 use Vaulter\Kernel;
 use Vaulter\Modules\MissingExtensionException;
 use Vaulter\Testing\Concerns\FreshApplication;
@@ -72,13 +74,7 @@ it('keeps its actor-only driver non-enumerating through the core manager', funct
 
 it('preserves host AzGuardGuard and SubjectEnumerator bindings across provider boot', function (): void {
     $hostGuard = FakeAzGuardGuard::grantingWorkspace('project', 1, 'documents.view');
-    $hostEnumerator = new class implements SubjectEnumerator
-    {
-        public function subjectsFor(Authorizable $actor): array
-        {
-            return [];
-        }
-    };
+    $hostEnumerator = new HostSubjectEnumerator;
 
     $hostProvider = new class(app()) extends ServiceProvider
     {
@@ -108,3 +104,38 @@ it('preserves host AzGuardGuard and SubjectEnumerator bindings across provider b
     expect($app->make(AzGuardGuard::class))->toBe($hostGuard)
         ->and($app->make(SubjectEnumerator::class))->toBe($hostEnumerator);
 });
+
+it('uses the same subject enumerator for options, capabilities and injection', function (array $config, ?string $configured): void {
+    $app = FreshApplication::boot(config: $config);
+    $capabilities = $app->make(Kernel::class)->capabilities();
+
+    $expected = $configured ?? NullSubjectEnumerator::class;
+    expect($app->make(AzGuardOptions::class)->subjectEnumerator())->toBe($configured)
+        ->and($capabilities->all(SubjectEnumerator::class)[0])->toBeInstanceOf($expected)
+        ->and($capabilities->require(SubjectEnumerator::class))->toBeInstanceOf($expected)
+        ->and($app->make(SubjectEnumerator::class))->toBe($capabilities->require(SubjectEnumerator::class));
+})->with([
+    'unconfigured' => [[], null],
+    'alias only' => [['vaulter-azguard.subject_enumerator' => HostSubjectEnumerator::class], HostSubjectEnumerator::class],
+    'drive wins' => [[
+        'vaulter-drive.access.subject_enumerator' => HostSubjectEnumerator::class,
+        'vaulter-azguard.subject_enumerator' => NullSubjectEnumerator::class,
+    ], HostSubjectEnumerator::class],
+]);
+
+it('rejects invalid subject enumerators during boot', function (string $key, string $class): void {
+    expect(fn (): Application => FreshApplication::boot(config: [$key => $class]))
+        ->toThrow(InvalidConfigurationException::class, $key);
+})->with([
+    ['vaulter-drive.access.subject_enumerator', stdClass::class],
+    ['vaulter-drive.access.subject_enumerator', 'MissingEnumerator'],
+    ['vaulter-azguard.subject_enumerator', stdClass::class],
+]);
+
+final class HostSubjectEnumerator implements SubjectEnumerator
+{
+    public function subjectsFor(Authorizable $actor): array
+    {
+        return [];
+    }
+}

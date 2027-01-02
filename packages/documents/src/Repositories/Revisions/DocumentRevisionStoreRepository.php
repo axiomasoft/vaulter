@@ -67,7 +67,7 @@ final class DocumentRevisionStoreRepository
     /**
      * Prune a document's history down to the $max most recent checkpoints,
      * excluding the head, keep_forever checkpoints and protected references. Returns the number of
-     * pruned rows. $max <= 0 means unlimited. revision_count is not lowered, so a
+     * payload bytes released. $max <= 0 means unlimited. revision_count is not lowered, so a
      * number is never handed out twice.
      */
     public function prune(Document $document, int $max, int|string|null $headId): int
@@ -90,7 +90,7 @@ final class DocumentRevisionStoreRepository
                 $headId !== null,
                 static fn (Builder $query): Builder => $query->whereKeyNot($headId),
             )
-            ->orderByDesc('number')
+            ->sharedLock()->orderByDesc('number')
             ->pluck((new $model)->getKeyName());
 
         /** @var list<int|string> $excess */
@@ -104,9 +104,13 @@ final class DocumentRevisionStoreRepository
             return 0;
         }
 
+        $bytes = 0;
+        foreach (DocumentRevisionPayload::query()->whereKey($excess)->sharedLock()->get(['content_size']) as $payload) {
+            $bytes += $payload->content_size ?? 0;
+        }
         $this->purge($excess);
 
-        return count($excess);
+        return $bytes;
     }
 
     /** @param array<int|string> $ids */

@@ -15,22 +15,27 @@ final class ZipCentralDirectoryGuard
 {
     private const int MAX_ENTRIES = 2000;
 
+    private const int MAX_DIRECTORY_BYTES = 8 * 1024 * 1024;
+
     private const int MAX_ENTRY_BYTES = 50 * 1024 * 1024;
 
     private const int MAX_TOTAL_BYTES = 150 * 1024 * 1024;
 
     private const int MAX_RATIO = 100;
 
-    public function check(ZipArchive $zip, string $path): void
+    /** @param list<string> $names */
+    public function check(ZipArchive $zip, array $names): bool
     {
-        if ($zip->numFiles > self::MAX_ENTRIES) {
+        if ($zip->numFiles !== count($names)) {
             throw self::invalid();
         }
-        $this->checkRawNames($path, $zip);
 
         $seen = [];
         $total = 0;
         for ($index = 0; $index < $zip->numFiles; $index++) {
+            if ($names[$index] !== $zip->getNameIndex($index, ZipArchive::FL_ENC_RAW)) {
+                throw self::invalid();
+            }
             $entry = $zip->statIndex($index);
             if ($entry === false || !$zip->getExternalAttributesIndex($index, $system, $attributes) || !is_int($attributes)) {
                 throw self::invalid();
@@ -50,16 +55,25 @@ final class ZipCentralDirectoryGuard
 
             $size = $entry['size'];
             $compressed = $entry['comp_size'];
-            $total += $size;
-            if ($size < 0 || $compressed < 0 || $size > self::MAX_ENTRY_BYTES || $total > self::MAX_TOTAL_BYTES
-                || ($size > 0 && ($compressed === 0 || $size / $compressed > self::MAX_RATIO))) {
+            if ($size < 0 || $compressed < 0 || ($size > 0 && $compressed === 0)) {
                 throw self::invalid();
             }
+            if ($size > self::MAX_ENTRY_BYTES || $size > self::MAX_TOTAL_BYTES - $total
+                || ($size > 0 && $size / $compressed > self::MAX_RATIO)) {
+                return false;
+            }
+            $total += $size;
         }
+
+        return true;
     }
 
-    /** libzip replaces NULs with spaces even when the raw-name flag is requested. */
-    private function checkRawNames(string $path, ZipArchive $zip): void
+    /**
+     * Bound libzip's work before opening the archive and preserve names before libzip replaces NULs.
+     *
+     * @return list<string>|null Null when the directory exceeds the document inspection budget.
+     */
+    public function rawNames(string $path): ?array
     {
         $stream = fopen($path, 'rb');
         if ($stream === false) {
@@ -73,8 +87,12 @@ final class ZipCentralDirectoryGuard
             $tailOffset = max(0, $stat['size'] - 65557);
             $tail = self::readAt($stream, $tailOffset, $stat['size'] - $tailOffset);
             $end = $this->endRecord($tail);
-            [$size, $offset] = self::numbers('V2', substr($tail, $end + 12, 8));
-            if ($offset === 0xFFFFFFFF || $size === 0xFFFFFFFF || substr($tail, $end + 10, 2) === "\xff\xff") {
+            [$count, $size, $offset] = self::numbers('vcount/Vsize/Voffset', substr($tail, $end + 10, 10));
+            // 65,535 may also be a literal classic ZIP count without a ZIP64 locator.
+            if ($count > self::MAX_ENTRIES) {
+                return null;
+            }
+            if ($offset === 0xFFFFFFFF || $size === 0xFFFFFFFF) {
                 $locator = self::readAt($stream, $tailOffset + $end - 20, 20);
                 if (!str_starts_with($locator, "PK\x06\x07")) {
                     throw self::invalid();
@@ -84,15 +102,19 @@ final class ZipCentralDirectoryGuard
                 if (!str_starts_with($record, "PK\x06\x06")) {
                     throw self::invalid();
                 }
-                [$size, $offset] = self::numbers('P2', substr($record, 40, 16));
+                [$count, $size, $offset] = self::numbers('P3', substr($record, 32, 24));
             }
 
             $boundary = $tailOffset + $end;
-            if ($offset < 0 || $offset > $boundary || $size < 0 || $size > $boundary - $offset) {
+            if ($count < 0 || $offset < 0 || $offset > $boundary || $size < 0 || $size > $boundary - $offset) {
                 throw self::invalid();
             }
+            if ($count > self::MAX_ENTRIES || $size > self::MAX_DIRECTORY_BYTES) {
+                return null;
+            }
+            $names = [];
             $limit = $offset + $size;
-            for ($index = 0; $index < $zip->numFiles; $index++) {
+            for ($index = 0; $index < $count; $index++) {
                 $header = self::readAt($stream, $offset, 46);
                 [$nameLength, $extraLength, $commentLength] = self::numbers('v3', substr($header, 28, 6));
                 $next = $offset + 46 + $nameLength + $extraLength + $commentLength;
@@ -100,11 +122,17 @@ final class ZipCentralDirectoryGuard
                     throw self::invalid();
                 }
                 $name = self::readAt($stream, $offset + 46, $nameLength);
-                if (str_contains($name, "\0") || $name !== $zip->getNameIndex($index, ZipArchive::FL_ENC_RAW)) {
+                if (str_contains($name, "\0")) {
                     throw self::invalid();
                 }
+                $names[] = $name;
                 $offset = $next;
             }
+            if ($offset !== $limit) {
+                throw self::invalid();
+            }
+
+            return $names;
         } finally {
             fclose($stream);
         }

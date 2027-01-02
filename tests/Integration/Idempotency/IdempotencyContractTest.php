@@ -474,3 +474,18 @@ it('bounds the SQLite wait of a claim to two seconds and puts the previous busy 
 
     expect($connection->selectOne('select timeout as v from pragma_busy_timeout')->v)->toBe($before);
 });
+
+it('indexes the typed request hash on fresh installs and upgrades', function (): void {
+    $migration = require dirname(__DIR__, 3).'/packages/core/database/migrations/0001_01_01_000007_index_request_hash_v2_on_v_idempotency_keys_table.php';
+    $schema = app(VaulterDatabase::class)->connection()->getSchemaBuilder();
+    $table = app(IdempotencyStore::class)->table();
+    $hasIndex = fn (): bool => $schema->hasIndex($table, ['request_hash_v2']);
+
+    expect($migration->withinTransaction)->toBeFalse()->and($hasIndex())->toBeTrue();
+    $migration->down();
+    $migration->down();
+    expect($hasIndex())->toBeFalse();
+    $migration->up();
+    $migration->up();
+    expect($hasIndex())->toBeTrue();
+});

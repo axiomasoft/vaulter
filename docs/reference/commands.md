@@ -21,6 +21,7 @@ themselves — see [Scheduling](#scheduling).
 | `vaulter:scan:reconcile` | Recover scan intents, backfill discovery and committed-upload cleanup (bounded) |
 | `vaulter:scan:rescan` | Queue a rescan of file revisions for a tenant, drive or revision set |
 | `vaulter:drives:purge` | Purge soft-deleted drives |
+| `vaulter:drives:recompute-name-keys` | Repair legacy name keys and report sibling collisions |
 | `vaulter:drives:recount` | Report (or correct) drive size and node-count drift |
 | `vaulter:make:profile` | Scaffold a storage-panel provider class |
 | `vaulter:blobs:gc` | Two-phase, race-safe blob garbage collection |
@@ -206,6 +207,11 @@ existing ones to avoid double runs). A host still has to run `schedule:run` ever
 | `vaulter-drive.schedule.drives_recount` | `vaulter:drives:recount --dry-run` | `null` (off) |
 | `vaulter-media.schedule.blobs_gc` | `vaulter:blobs:gc` | `dailyAt:04:00` |
 | `vaulter-media.schedule.blobs_reconcile` | `vaulter:blobs:reconcile` | `weeklyOn:0,04:30` |
+| `vaulter-media.schedule.blobs_orphans` | `vaulter:blobs:reconcile --orphans` | `null` (off) |
+
+The orphan walk reports objects older than the orphan grace period. Run
+`vaulter:blobs:reconcile --orphans --prune` to remove expired `.tmp-` and `.swap-`
+siblings. PostgreSQL and MySQL also support pruning canonical orphans.
 
 A value is `null` (task off), a frequency name without arguments (`everyMinute`,
 `everyFiveMinutes`, `hourly`, `daily`, `weekly`, …), `dailyAt:HH:MM`, `hourlyAt:M`,
@@ -310,6 +316,19 @@ vaulter:drives:purge
     {--dry-run}   Print the node count per drive and change nothing
     {--sync}      Purge in this process instead of queueing PurgeDriveJob
 ```
+
+## `vaulter:drives:recompute-name-keys`
+
+Drive requires `ext-intl` for Unicode normalization and `ext-zip` for upload inspection.
+If any host previously ran without `ext-intl`, preview the repair with
+`php artisan vaulter:drives:recompute-name-keys --dry-run`. Repeat `--drive=ID` to
+limit the scan. By default it checks all tenants and skips drives being deleted.
+
+Run without `--dry-run` to update only `name_key`, including for trashed nodes.
+Each drive is locked during its scan. If live siblings would share a key, the command
+reports the drive, parent and node IDs, leaves that drive unchanged, continues with
+other drives and exits with a failure status. Rename or move the conflicting nodes
+and rerun the command.
 
 ## `vaulter:drives:recount`
 
@@ -592,6 +611,7 @@ Schedule::command('vaulter:changes:prune')->daily();
 | `vaulter:config:reference` | Generate the config key table in the reference docs. | `[--check] [--path [PATH]]` |
 | `vaulter:doctor` | Diagnose the Vaulter setup of this host (read-only) | `[--production] [--json] [--check [CHECK]] [--sample [SAMPLE]] [--probe-storage]` |
 | `vaulter:drives:purge` | Purge drives with status deleting: nodes, revisions and blob references, then the drive row. | `[--drive [DRIVE]] [--dry-run] [--sync]` |
+| `vaulter:drives:recompute-name-keys` | Recompute node name keys and report live sibling collisions. | `[--drive [DRIVE]] [--dry-run]` |
 | `vaulter:drives:recount` | Recount the used bytes of drives from their retained file revisions. | `[--drive [DRIVE]] [--dry-run]` |
 | `vaulter:errors:reference` | Generate the problem-code reference in the docs. | `[--openapi] [--check] [--path [PATH]]` |
 | `vaulter:events:reference` | Generate the event catalogue table in the reference docs. | `[--check] [--path [PATH]]` |

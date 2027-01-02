@@ -29115,22 +29115,6 @@
         },
         {
             "engines": {
-                "pgsql": {
-                    "definition": "(context jsonb_path_ops)",
-                    "method": "gin",
-                    "unique": false
-                }
-            },
-            "id": "index:v_activity.v_activity_context_gin",
-            "owner": "drive",
-            "source": {
-                "file": "packages/drive/database/migrations/0001_01_01_000216_create_v_activity_table.php",
-                "symbol": "v_activity"
-            },
-            "table": "v_activity"
-        },
-        {
-            "engines": {
                 "mysql": {
                     "columns": [
                         "created_at"
@@ -29908,22 +29892,6 @@
                 }
             },
             "id": "index:v_document_revision_payloads.PRIMARY",
-            "owner": "documents",
-            "source": {
-                "file": "packages/documents/database/migrations/0001_01_01_000306_create_v_document_revision_payloads_table.php",
-                "symbol": "v_document_revision_payloads"
-            },
-            "table": "v_document_revision_payloads"
-        },
-        {
-            "engines": {
-                "pgsql": {
-                    "definition": "(content jsonb_path_ops)",
-                    "method": "gin",
-                    "unique": false
-                }
-            },
-            "id": "index:v_document_revision_payloads.v_document_revision_payloads_content_gin",
             "owner": "documents",
             "source": {
                 "file": "packages/documents/database/migrations/0001_01_01_000306_create_v_document_revision_payloads_table.php",
@@ -31884,6 +31852,36 @@
                 }
             },
             "id": "index:v_idempotency_keys.v_idempotency_keys_pkey",
+            "owner": "core",
+            "source": {
+                "file": "packages/core/database/migrations/0001_01_01_000004_create_v_idempotency_keys_table.php",
+                "symbol": "v_idempotency_keys"
+            },
+            "table": "v_idempotency_keys"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "request_hash_v2"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(request_hash_v2)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "request_hash_v2"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_idempotency_keys.v_idempotency_keys_request_hash_v2_idx",
             "owner": "core",
             "source": {
                 "file": "packages/core/database/migrations/0001_01_01_000004_create_v_idempotency_keys_table.php",
@@ -36130,6 +36128,17 @@
             ]
         },
         {
+            "id": "migration:0001_01_01_000007_index_request_hash_v2_on_v_idempotency_keys_table.php",
+            "owner": "core",
+            "source": {
+                "file": "packages/core/database/migrations/0001_01_01_000007_index_request_hash_v2_on_v_idempotency_keys_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_idempotency_keys"
+            ]
+        },
+        {
             "id": "migration:0001_01_01_000101_create_v_blobs_table.php",
             "owner": "media",
             "source": {
@@ -36438,6 +36447,17 @@
             ]
         },
         {
+            "id": "migration:0001_01_01_000222_drop_v_activity_context_gin.php",
+            "owner": "drive",
+            "source": {
+                "file": "packages/drive/database/migrations/0001_01_01_000222_drop_v_activity_context_gin.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_activity"
+            ]
+        },
+        {
             "id": "migration:0001_01_01_000301_create_v_node_comments_table.php",
             "owner": "documents",
             "source": {
@@ -36534,6 +36554,31 @@
             },
             "tables": [
                 "v_node_comments"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000310_backfill_document_sizes_and_quota.php",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000310_backfill_document_sizes_and_quota.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_documents",
+                "v_document_payloads",
+                "v_nodes",
+                "v_drives"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000311_drop_v_document_revision_payloads_content_gin.php",
+            "owner": "documents",
+            "source": {
+                "file": "packages/documents/database/migrations/0001_01_01_000311_drop_v_document_revision_payloads_content_gin.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_document_revision_payloads"
             ]
         },
         {

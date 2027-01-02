@@ -55,7 +55,7 @@ it('V33 copies a document into a new aggregate with one revision and its own wor
     $source = copyLifecycleSource($drive);
     $original = DocumentTestHelpers::document($source);
     expect($original->revision_count)->toBe(3);
-    $used = $drive->model()->used_bytes;
+    $used = $drive->model()->refresh()->used_bytes;
 
     $copyNode = DriveTestHelpers::model($drive->nodes()->copy($source->getKey(), options: new CopyOptions(name: 'Copy')));
     $copy = DocumentTestHelpers::document($copyNode);
@@ -79,7 +79,7 @@ it('V33 copies a document into a new aggregate with one revision and its own wor
         ->and($after->collab_epoch)->toBe(2)
         ->and($after->revision_count)->toBe(3)
         ->and(copyLifecycleRevisionCount($after))->toBe(3)
-        ->and($drive->model()->refresh()->used_bytes)->toBe($used);
+        ->and($drive->model()->refresh()->used_bytes)->toBe($used + 2 * $copyNode->size_bytes);
 });
 
 it('V33 copies a folder with a document inside', function (): void {

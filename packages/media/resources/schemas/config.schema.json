@@ -164,6 +164,13 @@
                             "type": "string",
                             "default": "dailyAt:04:00"
                         },
+                        "blobs_orphans": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
+                        },
                         "blobs_reconcile": {
                             "type": "string",
                             "default": "weeklyOn:0,04:30"

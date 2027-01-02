@@ -43,14 +43,19 @@ it('vaulter:blobs:reconcile --orphans with an orphan fails and lists the object'
     Storage::disk('local')->assertExists($orphanKey);
 });
 
-it('vaulter:blobs:reconcile --orphans --prune on sqlite refuses, keeps the bytes and fails', function (): void {
+it('vaulter:blobs:reconcile --orphans --prune on sqlite prunes only the temporary sibling and fails', function (): void {
     $orphanKey = CasTestHelpers::seedOrphan(bytes: 'cmd prune refused', scope: 't-1', ageHours: 48);
 
+    $temporary = $orphanKey.'.tmp-0123456789abcdef';
+    Storage::disk('local')->put($temporary, 'abandoned');
+    CasTestHelpers::ageObject($temporary, 48);
+
     $this->artisan('vaulter:blobs:reconcile', ['--orphans' => true, '--prune' => true])
+        ->expectsOutputToContain('temporary siblings pruned')
         ->expectsOutputToContain('Orphan pruning needs PostgreSQL/MySQL')
         ->assertExitCode(Command::FAILURE);
 
-    // The prune was refused on sqlite — the orphan bytes survive.
+    Storage::disk('local')->assertMissing($temporary);
     Storage::disk('local')->assertExists($orphanKey);
 })->skip(
     fn (): bool => DB::connection()->getDriverName() !== 'sqlite',
@@ -82,4 +87,16 @@ it('vaulter:blobs:reconcile --orphan-grace overrides the window (a fresh object 
     $this->artisan('vaulter:blobs:reconcile', ['--orphans' => true, '--orphan-grace' => 24])
         ->expectsOutputToContain('grace 24h')
         ->assertExitCode(Command::SUCCESS);
+});
+
+it('successfully prunes a stale swap after the canonical blob has gone', function (): void {
+    $key = CasTestHelpers::seedOrphan('gone', 't-1');
+    $swap = $key.'.swap-0123456789abcdef';
+    Storage::disk('local')->move($key, $swap);
+    CasTestHelpers::ageObject($swap, 48);
+
+    $this->artisan('vaulter:blobs:reconcile', ['--orphans' => true, '--prune' => true])
+        ->expectsOutputToContain('pruned 1')
+        ->assertExitCode(Command::SUCCESS);
+    Storage::disk('local')->assertMissing($swap);
 });

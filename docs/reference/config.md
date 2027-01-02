@@ -361,7 +361,7 @@ list and the value grammar are in [Commands → Scheduling](/reference/commands#
 | `vaulter-webhooks.schedule.webhooks_prune` | — | `'dailyAt:03:10'` | `vaulter:webhooks:prune`; `null` turns it off |
 | `vaulter-drive.schedule.changes_prune` | — | `'dailyAt:03:20'` | `vaulter:changes:prune`; `null` turns it off |
 | `vaulter-drive.schedule.*` | — | `uploads_sweep` `hourlyAt:15`, `trash_purge` `dailyAt:03:30`, `drives_purge` `hourlyAt:25`, `revisions_prune` `dailyAt:03:40`, `scan_reconcile` `everyFiveMinutes`, `drives_recount` `null` | Drive tasks; `scan_reconcile` runs only while the scan mode is not `off` and does not depend on `vaulter.modules.webhooks` |
-| `vaulter-media.schedule.*` | — | `blobs_gc` `dailyAt:04:00`, `blobs_reconcile` `weeklyOn:0,04:30` | Blob tasks |
+| `vaulter-media.schedule.*` | — | `blobs_gc` `dailyAt:04:00`, `blobs_reconcile` `weeklyOn:0,04:30`, `blobs_orphans` `null` | Blob tasks |
 
 An invalid value fails boot with `InvalidConfigurationException`; a key a host leaves out of its
 `schedule` array gets the package default — set it to `null` to turn the task off.
@@ -685,6 +685,7 @@ Comments default to true; set `vaulter-documents.comments.enabled = false` to tu
 | `vaulter-media.schedule` | — | — | Same value grammar and vaulter.schedule.enabled switch as the core schedule keys. |
 | `vaulter-media.schedule.blobs_gc` | — | `'dailyAt:04:00'` | — |
 | `vaulter-media.schedule.blobs_reconcile` | — | `'weeklyOn:0,04:30'` | — |
+| `vaulter-media.schedule.blobs_orphans` | — | `null` | Set a frequency to report orphaned blobs and expired temporary objects without deleting them. |
 | `vaulter-media.content_store` | — | `Sha256ContentStore::class` | — |
 | `vaulter-media.storage_driver` | — | `FlysystemStorageDriver::class` | — |
 | `vaulter-media.blob_store` | — | `BlobStore::class` | — |

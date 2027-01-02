@@ -1,11 +1,13 @@
 import {
   applyTextEdits,
   computeTextEdit,
+  editAfter,
   editsConflict,
   isValidUtf16Range,
   marksEqual,
   mergeMarks,
   rangeOverlapsEdit,
+  shiftMarks,
   shiftOffset,
   type AnchorTuple,
   type MarkTuple,
@@ -296,22 +298,6 @@ export function mergeDocuments(
     const lMarksChanged = !marksEqual(bMarks, lMarks)
     const rMarksChanged = !marksEqual(bMarks, rMarks)
 
-    // Check mark vs text overlap.
-    if (lMarksChanged && rDiff.edit) {
-      for (const m of lMarks) {
-        if (rangeOverlapsEdit(m[0], m[1], rDiff.edit)) {
-          return conflict('mark_text_overlap', id)
-        }
-      }
-    }
-    if (rMarksChanged && lDiff.edit) {
-      for (const m of rMarks) {
-        if (rangeOverlapsEdit(m[0], m[1], lDiff.edit)) {
-          return conflict('mark_text_overlap', id)
-        }
-      }
-    }
-
     let mergedText = bb.text
     const blockLocalEdits: TextEditRange[] = []
     const blockRemoteEdits: TextEditRange[] = []
@@ -337,12 +323,27 @@ export function mergeDocuments(
 
     const out: MergeBlock = { id, text: mergedText }
     if (lMarksChanged || rMarksChanged || bb.marks !== undefined) {
-      out.marks = mergeMarks(bMarks, lMarks, rMarks)
+      const remoteInLocal = editAfter(rDiff.edit, lDiff.edit)
+      const localInRemote = editAfter(lDiff.edit, rDiff.edit)
+      const localMarks = shiftMarks(lMarks, remoteInLocal, lMarksChanged)
+      const remoteMarks = shiftMarks(rMarks, localInRemote, rMarksChanged)
+      if (!localMarks || !remoteMarks) return conflict('mark_text_overlap', id)
+
+      const baseMarks = shiftMarks(bMarks, lDiff.edit)
+      out.marks = mergeMarks(shiftMarks(baseMarks, remoteInLocal), localMarks, remoteMarks)
     }
     if (bb.breaks !== undefined || lBlock.breaks !== undefined || rBlock.breaks !== undefined) {
       out.breaks = [...(lBlock.breaks ?? rBlock.breaks ?? bb.breaks ?? [])]
     }
     mergedMap.set(id, out)
+  }
+
+  for (const [id, block] of mergedMap) {
+    for (const [start, end] of block.marks ?? []) {
+      if (start >= end || !isValidUtf16Range(block.text, start, end)) {
+        return conflict('mark_text_overlap', id)
+      }
+    }
   }
 
   // 9. Reconcile suggestions (review overlap check).

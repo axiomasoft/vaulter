@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 use Vaulter\Contracts\Observability\MetricsRecorder;
 use Vaulter\Database\VaulterDatabase;
+use Vaulter\Documents\Contracts\DocumentContent;
+use Vaulter\Documents\Contracts\DocumentExporter;
 use Vaulter\Documents\Exceptions\DocumentRevisionNotFoundException;
 use Vaulter\Documents\Exceptions\UnknownExportFormatException;
+use Vaulter\Documents\Export\DocumentExporterRegistry;
 use Vaulter\Documents\Facades\Documents;
 use Vaulter\Documents\Models\Revisions\DocumentRevision;
 use Vaulter\Documents\Tests\Document\DocumentTestHelpers;
+use Vaulter\Documents\Tests\Fixtures\Types\ManagedNoteType;
+use Vaulter\Documents\Types\DocumentTypeRegistry;
 use Vaulter\Drive\Testing\Drive\DriveTestHelpers;
 
 it('exports the working state with its epoch and state version and no revision id', function (): void {
@@ -42,6 +47,32 @@ it('exports a chosen checkpoint with its own id and state version', function ():
         ->and($export->sourceRevisionId)->toBe($first->id)
         ->and($export->sourceStateVersion)->toBe($first->stateVersion)
         ->and($export->filename)->toBe('Source.md');
+});
+
+it('preserves empty objects and lists when exporting managed content', function (): void {
+    $types = new DocumentTypeRegistry(app());
+    $types->register(ManagedNoteType::class);
+    $types->freeze();
+    app()->instance(DocumentTypeRegistry::class, $types);
+
+    $exporter = $this->createStub(DocumentExporter::class);
+    $exporter->method('key')->willReturn('acme/json');
+    $exporter->method('format')->willReturn('json');
+    $exporter->method('extension')->willReturn('json');
+    $exporter->method('mimeType')->willReturn('application/json');
+    $exporter->method('documentTypes')->willReturn([ManagedNoteType::KEY]);
+    $exporter->method('export')->willReturnCallback(static fn (DocumentContent $content): string => json_encode($content->toArray(), JSON_THROW_ON_ERROR));
+    $exporters = new DocumentExporterRegistry(app());
+    $exporters->register($exporter);
+    $exporters->freeze();
+    app()->instance(DocumentExporterRegistry::class, $exporters);
+
+    $documents = Documents::in(DocumentTestHelpers::drive());
+    $node = $documents->create('Managed', ManagedNoteType::KEY, ['items' => [new stdClass, []]]);
+    $revision = $documents->revisions($node->id)->items[0];
+
+    expect($documents->export($node->id, 'json')->bytes)->toBe('{"items":[{},[]]}')
+        ->and($documents->export($node->id, 'json', $revision->id)->bytes)->toBe('{"items":[{},[]]}');
 });
 
 it('never creates a revision or moves the validators', function (): void {

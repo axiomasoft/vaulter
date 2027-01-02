@@ -174,6 +174,22 @@ it('active-session cap allows max minus one and rejects at the ceiling', functio
         ->toThrow(TooManyRequestsHttpException::class);
 });
 
+it('separates actor types sharing an id and applies the cap across drives', function (): void {
+    config()->set('vaulter-drive.uploads.resumable.max_active_sessions_per_actor', 1);
+    $drive = UploadTestHelpers::storage();
+    $other = UploadTestHelpers::storage();
+    $existing = UploadTestHelpers::session($drive, createdBy: 55);
+    $existing->forceFill(['metadata' => ['actor_type' => 'different']])->save();
+    $actor = Actor::user((new TestUser)->forceFill(['id' => 55]));
+    $manager = app(UploadSessionManager::class);
+    $manager->initiate(DriveContext::for($drive, $actor, 'first'),
+        new InitiateUploadInput(UploadProtocol::Tus, $drive->root_node_id, 'first.bin'));
+
+    expect(fn () => $manager->initiate(DriveContext::for($other, $actor, 'second'),
+        new InitiateUploadInput(UploadProtocol::Tus, $other->root_node_id, 'second.bin')))
+        ->toThrow(TooManyRequestsHttpException::class);
+});
+
 it('countActiveForActor counts only initiated and uploading rows', function (): void {
     $storage = UploadTestHelpers::storage();
     $read = app(UploadSessionReadRepository::class);
@@ -184,8 +200,8 @@ it('countActiveForActor counts only initiated and uploading rows', function (): 
     $aborted = UploadTestHelpers::session($storage, totalSizeBytes: 4, createdBy: 55);
     app(VaulterDatabase::class)->write(fn () => $aborted->forceFill(['status' => UploadStatus::Aborted])->save());
 
-    expect($read->countActiveForActor(55))->toBe(2)
-        ->and($read->countActiveForActor(null))->toBe(0);
+    expect($read->countActiveForActor(55, null))->toBe(2)
+        ->and($read->countActiveForActor(null, null))->toBe(0);
 });
 
 it('UploadPartStoreRepository replaces part fields on re-upload of the same part_no', function (): void {

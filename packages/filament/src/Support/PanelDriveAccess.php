@@ -64,6 +64,17 @@ final readonly class PanelDriveAccess
         return array_map(static fn (DriveSnapshot $snapshot): string => $snapshot->id, $this->snapshots());
     }
 
+    /** @return array<int|string, string> */
+    public function options(): array
+    {
+        $options = [];
+        foreach ($this->snapshots() as $drive) {
+            $options[$drive->id] = $drive->name.' #'.$drive->id;
+        }
+
+        return $options;
+    }
+
     /** @return list<DriveRow> */
     public function rows(): array
     {

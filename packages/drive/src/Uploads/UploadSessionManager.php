@@ -23,10 +23,12 @@ use Vaulter\Drive\Events\Uploads\UploadAborted;
 use Vaulter\Drive\Events\Uploads\UploadExpired;
 use Vaulter\Drive\Events\Uploads\UploadInitiated;
 use Vaulter\Drive\Exceptions\Nodes\NodeNotFoundException;
+use Vaulter\Drive\Exceptions\Quota\QuotaExceededException;
 use Vaulter\Drive\Exceptions\Uploads\UploadConflictException;
 use Vaulter\Drive\Models\Drive;
 use Vaulter\Drive\Models\Uploads\UploadSession;
 use Vaulter\Drive\Operations\DriveContext;
+use Vaulter\Drive\Repositories\DriveStoreRepository;
 use Vaulter\Drive\Repositories\Uploads\UploadSessionReadRepository;
 use Vaulter\Drive\Repositories\Uploads\UploadSessionStoreRepository;
 use Vaulter\Drive\Tenancy\TenancyBoundary;
@@ -58,11 +60,34 @@ final readonly class UploadSessionManager
         private Container $container,
         private UploadSessionStoreRepository $sessions,
         private UploadSessionReadRepository $sessionsRead,
+        private DriveStoreRepository $drives,
         private StagedUpload $staged,
         private VaulterDatabase $database,
         private DriveOptions $driveConfig,
         private EventRecorder $recorder,
     ) {}
+
+    /**
+     * The runner can establish an InnoDB snapshot during idempotency or authorization.
+     * Hold the reentrant named lock across the entire write, including retries.
+     * The inner acquisition in initiate() also protects direct calls and outer commits.
+     *
+     * @param callable(): UploadSession $write
+     */
+    public function withActorAdmission(ActorRef $actor, callable $write): UploadSession
+    {
+        if ($actor->id === null || $this->driveConfig->uploads->resumable->maxActiveSessionsPerActor === 0
+            || !in_array($this->database->driver(), ['mysql', 'mariadb'], true)) {
+            return $write();
+        }
+
+        $release = $this->sessions->acquireNamedActorLock($actor);
+        try {
+            return $write();
+        } finally {
+            $release();
+        }
+    }
 
     /**
      * Open a resumable session. Validates the declared total against the
@@ -74,10 +99,15 @@ final readonly class UploadSessionManager
     public function initiate(DriveContext $context, InitiateUploadInput $data): UploadSession
     {
         $this->assertWithinMaxBytes($data->totalSizeBytes);
-        $this->assertWithinActiveSessionCap($context->actor->ref()->id);
 
         // The session row and its audit row commit together.
         return $this->database->transaction(function () use ($context, $data): UploadSession {
+            $this->assertWithinActiveSessionCap($context->actor->ref());
+            $this->database->lockAggregate('drives', $context->driveId());
+            if ($data->totalSizeBytes !== null) {
+                $this->assertWithinStagingQuota($context->driveId(), $data->totalSizeBytes);
+            }
+
             $session = $this->sessions->create([
                 'tenant_id' => $context->drive->tenant_id,
                 'drive_id' => $context->driveId(),
@@ -156,7 +186,13 @@ final readonly class UploadSessionManager
     {
         $this->assertTenant($session);
 
-        return $this->database->retryingOutermost(fn (): mixed => $this->database->transaction(fn (): mixed => $operation($this->sessions->acquireForPatch($session)), attempts: 1), $attempts);
+        return $this->database->retryingOutermost(fn (): mixed => $this->database->transaction(function () use ($session, $operation): mixed {
+            // Quota admission reads other open sessions under a shared lock on InnoDB.
+            // Take the drive first, including when a protocol handler is nested here.
+            $this->database->lockAggregate('drives', $session->drive_id);
+
+            return $operation($this->sessions->acquireForPatch($session));
+        }, attempts: 1), $attempts);
     }
 
     /**
@@ -186,6 +222,7 @@ final readonly class UploadSessionManager
         $this->assertTenant($session);
 
         return $this->database->retryingOutermost(fn (): mixed => $this->database->transaction(function () use ($session, $commit): mixed {
+            $this->database->lockAggregate('drives', $session->drive_id);
             $locked = $this->sessions->acquireForPatch($session);
 
             if ($locked->status === UploadStatus::Committed) {
@@ -364,20 +401,38 @@ final readonly class UploadSessionManager
     }
 
     /**
+     * Serialize admission across actors on the same drive. Only commit reserves
+     * used_bytes. For deferred PATCHes the existing offset is already in the sum.
+     */
+    public function assertWithinStagingQuota(int|string $driveId, int $additionalBytes): void
+    {
+        $drive = $this->drives->lock($driveId);
+        if ($drive->quota_bytes === null) {
+            return;
+        }
+
+        $used = $drive->used_bytes + $this->sessionsRead->openBytesForDrive($driveId);
+        if ($additionalBytes > $drive->quota_bytes - $used) {
+            throw QuotaExceededException::forStorage($driveId, $drive->quota_bytes, $used, $additionalBytes);
+        }
+    }
+
+    /**
      * Refuse a new session past the configured cap on OPEN sessions per actor
      * — an actor may not open an unbounded number of
      * concurrent staging areas. 0 disables the cap; a null actor id (unattributed/
      * system-minted session) is never capped (there is no per-actor bucket).
      */
-    private function assertWithinActiveSessionCap(int|string|null $actorId): void
+    private function assertWithinActiveSessionCap(ActorRef $actor): void
     {
         $max = $this->driveConfig->uploads->resumable->maxActiveSessionsPerActor;
 
-        if ($max === 0 || $actorId === null) {
+        if ($max === 0 || $actor->id === null) {
             return;
         }
 
-        if ($this->sessionsRead->countActiveForActor($actorId) >= $max) {
+        $this->sessions->lockActor($actor);
+        if ($this->sessionsRead->countActiveForActor($actor->id, $actor->type) >= $max) {
             throw new TooManyRequestsHttpException(
                 message: "Too many active upload sessions ({$max} max) for this actor.",
             );

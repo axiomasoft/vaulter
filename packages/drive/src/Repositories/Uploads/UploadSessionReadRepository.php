@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Vaulter\Drive\Repositories\Uploads;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Packman\Attributes\Internal;
+use Vaulter\Database\VaulterDatabase;
 use Vaulter\Drive\Configuration\DriveOptions;
 use Vaulter\Drive\Enums\Uploads\UploadStatus;
 use Vaulter\Drive\Models\Uploads\UploadSession;
@@ -24,6 +26,7 @@ final class UploadSessionReadRepository
 {
     public function __construct(
         private readonly DriveOptions $driveConfig,
+        private readonly VaulterDatabase $database,
     ) {}
 
     public function find(int|string $id): ?UploadSession
@@ -66,16 +69,36 @@ final class UploadSessionReadRepository
      * (unattributed/system-minted session) counts as 0 — there is no per-actor
      * bucket to bound.
      */
-    public function countActiveForActor(int|string|null $actorId): int
+    public function countActiveForActor(int|string|null $actorId, ?string $actorType): int
     {
         if ($actorId === null) {
             return 0;
         }
 
-        return $this->query()
+        return $this->openSessions()
             ->where('created_by', $actorId)
-            ->whereIn('status', [UploadStatus::Initiated->value, UploadStatus::Uploading->value])
+            ->where('metadata->actor_type', $actorType)
             ->count();
+    }
+
+    /** Deferred uploads contribute their acknowledged offset until they declare a total. */
+    public function openBytesForDrive(int|string $driveId): int
+    {
+        $query = $this->openSessions();
+        // A consistent read can predate the drive lock under InnoDB REPEATABLE READ.
+        if (in_array($this->database->driver(), ['mysql', 'mariadb'], true)) {
+            $query->sharedLock();
+        }
+
+        return (int) $query
+            ->where('drive_id', $driveId)
+            ->sum(new Expression('coalesce(total_size_bytes, received_bytes)'));
+    }
+
+    /** @return Builder<UploadSession> */
+    private function openSessions(): Builder
+    {
+        return $this->query()->whereIn('status', [UploadStatus::Initiated->value, UploadStatus::Uploading->value]);
     }
 
     /**

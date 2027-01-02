@@ -9,6 +9,8 @@ export type {
   VaulterClient,
   VaulterClientOptions,
 } from './api/client'
+export { createTransport } from './api/transport'
+export type { RequestInitLike, RequestOptions, Transport } from './api/transport'
 export { VaulterApiError } from './api/errors'
 export type { VaulterApiErrorInit, VaulterErrorCode } from './api/errors'
 export type { ResumableUpload, ResumableUploadOptions } from './api/uploads/shared'

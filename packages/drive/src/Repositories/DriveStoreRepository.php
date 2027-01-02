@@ -15,8 +15,7 @@ use Vaulter\Drive\Models\Drive;
  * Write-side row work for v_drives. Bare create + the byte-accounting
  * mutations (used_bytes delta, root pointer). Opens NO transactions — the
  * StorageManager / Drive Actions wrap it. used_bytes is the EAGER quota cache
- * incremented within the upload transaction, decremented only on
- * forceDelete (trashed bytes still occupy storage).
+ * updated in the transaction changing retained content. Trashed bytes still count.
  */
 #[Internal]
 final class DriveStoreRepository
@@ -26,7 +25,7 @@ final class DriveStoreRepository
         private readonly VaulterDatabase $database,
     ) {}
 
-    /** Reserve head bytes atomically inside the caller's transaction. */
+    /** Reserve retained bytes atomically inside the caller's transaction. */
     public function reserveBytes(Drive $storage, int $delta): void
     {
         if ($delta <= 0) {

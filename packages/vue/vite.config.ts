@@ -29,6 +29,7 @@ export default defineConfig({
     },
   },
   build: {
+    target: 'es2020',
     lib: {
       entry: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
       name: 'VaulterVue',

@@ -5,7 +5,14 @@ declare(strict_types=1);
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Livewire\Mechanisms\DataStore;
+use Vaulter\Database\VaulterDatabase;
+use Vaulter\Drive\Access\Roles\RoleRegistry;
+use Vaulter\Drive\Data\Sharing\ShareLinkInput;
+use Vaulter\Drive\Facades\Vaulter;
+use Vaulter\Drive\Models\Node;
 use Vaulter\Filament\Resources\NodeResource\Pages\ListNodes;
+use Vaulter\Filament\Support\PanelGrants;
+use Vaulter\Filament\Support\PanelShares;
 use Vaulter\Filament\Tests\Fixtures\DriveBuilder;
 
 uses(RefreshDatabase::class);
@@ -55,4 +62,43 @@ it('hides drive B nodes from admin A', function (): void {
     Livewire::test(ListNodes::class)
         ->assertCanSeeTableRecords([(string) $nodeA->getKey()])
         ->assertCanNotSeeTableRecords([(string) $nodeB->getKey()]);
+});
+
+it('warns on a capped listing and searches past the cap without walking folders', function (): void {
+    app(DataStore::class)->register();
+    config()->set('vaulter-drive.features.share_links', true);
+    $actor = DriveBuilder::user();
+    $this->actingAs($actor);
+    $drive = DriveBuilder::storage();
+    DriveBuilder::grant($drive->rootNode()->firstOrFail(), $actor);
+    $db = app(VaulterDatabase::class);
+    $db->write(function () use ($drive): void {
+        foreach (array_chunk(range(1, 2000), 100) as $chunk) {
+            Node::query()->insert(array_map(static fn (int $i): array => [
+                'drive_id' => $drive->id,
+                'parent_id' => $drive->root_node_id,
+                'name' => 'folder-'.$i,
+                'name_key' => 'folder-'.$i,
+                'kind' => 'folder',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ], $chunk));
+        }
+    });
+    $last = DriveBuilder::folder($drive, 'Zulu');
+    $grant = DriveBuilder::grant($last, DriveBuilder::user(2), RoleRegistry::READER);
+    $link = Vaulter::drive($drive)->actingAs($actor)->shares()->create($last->id, new ShareLinkInput);
+
+    $db->connection()->enableQueryLog();
+    expect(array_column(PanelGrants::rows(), 'id'))->toContain((string) $grant->id)
+        ->and(array_column(PanelShares::rows(), 'id'))->toBe([$link->link->id]);
+    $queries = $db->connection()->getQueryLog();
+    $db->connection()->disableQueryLog();
+    expect(count($queries))->toBeLessThan(150);
+
+    Livewire::test(ListNodes::class)
+        ->assertSee('Results are limited')
+        ->searchTable('zulu')
+        ->assertDontSee('Results are limited')
+        ->assertCanSeeTableRecords([(string) $last->id]);
 });

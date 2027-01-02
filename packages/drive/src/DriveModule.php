@@ -40,6 +40,7 @@ use Vaulter\Drive\Console\PruneChangesCommand;
 use Vaulter\Drive\Console\PruneRevisionsCommand;
 use Vaulter\Drive\Console\PurgeDrivesCommand;
 use Vaulter\Drive\Console\PurgeTrashCommand;
+use Vaulter\Drive\Console\RecomputeNameKeysCommand;
 use Vaulter\Drive\Console\ReconcileScanWorkCommand;
 use Vaulter\Drive\Console\RecountDrivesCommand;
 use Vaulter\Drive\Console\RescanFileRevisionsCommand;
@@ -326,6 +327,7 @@ final class DriveModule implements ExtensionPlugin, WithCapabilities, WithConfig
             commands: [
                 PurgeTrashCommand::class,
                 PurgeDrivesCommand::class,
+                RecomputeNameKeysCommand::class,
                 RecountDrivesCommand::class,
                 PruneRevisionsCommand::class,
                 SweepUploadsCommand::class,

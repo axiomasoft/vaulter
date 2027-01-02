@@ -222,7 +222,7 @@
                     "accepts_value": false,
                     "array": false,
                     "default": false,
-                    "description": "DELETE the orphans found (PostgreSQL/MySQL only; refused on sqlite). Default: report only",
+                    "description": "Delete expired temporary siblings and, on PostgreSQL/MySQL, canonical orphans. Default: report only",
                     "name": "prune",
                     "shortcut": null,
                     "value_required": false
@@ -548,8 +548,45 @@
         },
         {
             "arguments": [],
+            "class": "Vaulter\\Drive\\Console\\RecomputeNameKeysCommand",
+            "description": "Recompute node name keys and report live sibling collisions.",
+            "exit_codes": [
+                "FAILURE",
+                "SUCCESS"
+            ],
+            "hidden": false,
+            "id": "command:vaulter:drives:recompute-name-keys",
+            "options": [
+                {
+                    "accepts_value": true,
+                    "array": true,
+                    "default": [],
+                    "description": "Only these drive ids",
+                    "name": "drive",
+                    "shortcut": null,
+                    "value_required": false
+                },
+                {
+                    "accepts_value": false,
+                    "array": false,
+                    "default": false,
+                    "description": "Report changes without writing",
+                    "name": "dry-run",
+                    "shortcut": null,
+                    "value_required": false
+                }
+            ],
+            "owner": "drive",
+            "parse": "signature",
+            "source": {
+                "file": "packages/drive/src/Console/RecomputeNameKeysCommand.php",
+                "symbol": "Vaulter\\Drive\\Console\\RecomputeNameKeysCommand"
+            }
+        },
+        {
+            "arguments": [],
             "class": "Vaulter\\Drive\\Console\\RecountDrivesCommand",
-            "description": "Recount the used bytes of drives from their retained file revisions.",
+            "description": "Recount the used bytes of drives from their file revisions and document payloads.",
             "exit_codes": [
                 "FAILURE",
                 "SUCCESS"

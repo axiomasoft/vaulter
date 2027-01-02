@@ -23,10 +23,8 @@ use Vaulter\Tenancy\Tenancy;
  *  - The disk-walk needs a CAS driver that can enumerate the disk; a non-listable
  *    driver (e.g. S3 / non-FilesystemAdapter) is reported "listing unsupported" and
  *    skipped, not failed.
- *  - --prune deletes bytes under a write-less critical section, which only serialises
- *    against a concurrent commit on PostgreSQL/MySQL. On SQLite pruning is REFUSED
- *    (orphans are still detected + reported); run report-only there, or prune on the
- *    production DB.
+ *  - SQLite can prune expired temporary siblings only. Canonical deletion
+ *    requires a lock that serializes against concurrent commits.
  *
  * EXIT: report-only (or prune-refused) that FINDS orphans exits FAILURE so cron/CI
  * sees the hazard; a prune that cleaned them, and a clean run, exit SUCCESS.
@@ -40,7 +38,7 @@ final class ReconcileBlobsCommand extends Command
         {--orphans : Also walk the disk for orphan objects (bytes with no blob row)}
         {--disk= : The disk to scan for orphans (defaults to the configured CAS disk)}
         {--orphan-grace= : Override the orphan grace window in hours (floored at 1h)}
-        {--prune : DELETE the orphans found (PostgreSQL/MySQL only; refused on sqlite). Default: report only}';
+        {--prune : Delete expired temporary siblings and, on PostgreSQL/MySQL, canonical orphans. Default: report only}';
 
     protected $description = 'Rebuild blob ref_count from the pins and report dangling rows; optionally disk-walk for orphan objects (H.3)';
 
@@ -104,13 +102,13 @@ final class ReconcileBlobsCommand extends Command
             return $exit;
         }
 
-        // --prune was asked for but this driver does not serialise the write-less
-        // prune against a concurrent commit (SQLite): we DETECTED orphans but
-        // refused to delete them. Tell the operator where pruning is safe.
-        $pruneRefused = $prune && !$result['pruneSupported'];
-        $effectivelyPruning = $prune && $result['pruneSupported'];
-
-        $mode = $effectivelyPruning ? 'pruned' : 'report-only';
+        $canonicalRefused = $prune && !$result['pruneSupported'] && $result['pruned'] < count($result['orphans']);
+        $mode = match (true) {
+            !$prune => 'report-only',
+            $canonicalRefused && $result['pruned'] === 0 => 'report-only',
+            $canonicalRefused => 'temporary siblings pruned',
+            default => 'pruned',
+        };
 
         $this->components->info(
             "Orphan walk ({$mode}): scanned {$result['scanned']}, found ".count($result['orphans']).
@@ -118,7 +116,7 @@ final class ReconcileBlobsCommand extends Command
             '(disk '.($disk ?? $mediaConfig->disk()).', grace '.$mediaConfig->orphanGraceHours($grace).'h).',
         );
 
-        if ($pruneRefused) {
+        if ($canonicalRefused) {
             $this->components->warn(
                 'Orphan pruning needs PostgreSQL/MySQL (the delete must serialize against '.
                 'concurrent commits); on sqlite use report-only or run on the production DB.',
@@ -129,12 +127,7 @@ final class ReconcileBlobsCommand extends Command
             return $exit;
         }
 
-        // Orphans surfaced but not deleted (report-only, or prune refused on this
-        // driver) — list them and degrade the exit to FAILURE so cron/CI sees the
-        // hazard (mirrors the dangling-row exit branch). A prune that cleaned them
-        // all leaves $result['orphans'] non-empty yet pruned them; only the
-        // not-actually-pruning paths fail the run.
-        if (!$effectivelyPruning) {
+        if (!$prune || $canonicalRefused) {
             $this->components->warn(
                 'Orphan objects (bytes with no blob row): '.implode(', ', $result['orphans']),
             );

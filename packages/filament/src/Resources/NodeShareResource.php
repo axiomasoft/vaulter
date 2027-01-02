@@ -18,7 +18,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
-use Illuminate\Pagination\Paginator;
 use InvalidArgumentException;
 use Override;
 use Packman\Attributes\Internal;
@@ -39,9 +38,9 @@ use Vaulter\Filament\Resources\Concerns\ConfiguresNavigationGroup;
 use Vaulter\Filament\Resources\NodeShareResource\Pages\ListNodeShares;
 use Vaulter\Filament\Support\PanelDrives;
 use Vaulter\Filament\Support\PanelExpiry;
+use Vaulter\Filament\Support\PanelListing;
 use Vaulter\Filament\Support\PanelNodes;
 use Vaulter\Filament\Support\PanelRecord;
-use Vaulter\Filament\Support\PanelRecords;
 use Vaulter\Filament\Support\PanelShares;
 use Vaulter\Support\Identity;
 
@@ -87,8 +86,11 @@ final class NodeShareResource extends Resource
     #[Override]
     public static function table(Table $table): Table
     {
+        $listing = new PanelListing;
+
         return $table
-            ->records(self::records(...))
+            ->records($listing->records(PanelShares::rows(...)))
+            ->description($listing->description(...))
             ->paginationMode(PaginationMode::Simple)
             ->columns([
                 TextColumn::make('node_id')
@@ -140,6 +142,7 @@ final class NodeShareResource extends Resource
                     ->toggleable(),
             ])
             ->filters([
+                $listing->filter(),
                 TernaryFilter::make('revoked')
                     ->label('Revoked')
                     ->placeholder('All')
@@ -301,25 +304,6 @@ final class NodeShareResource extends Resource
         $handle = PanelDrives::handle(self::field($record, 'drive_id')) ?? throw NodeNotFoundException::forId('missing');
 
         return $handle->shares()->rotate(node: self::field($record, 'node_id'), share: self::field($record, 'id'))->token;
-    }
-
-    /**
-     * @param  array<string, mixed>                    $filters
-     * @return Paginator<string, array<string, mixed>>
-     */
-    private static function records(?string $search, array $filters, ?string $sortColumn, ?string $sortDirection, int $page, int|string $recordsPerPage): Paginator
-    {
-        $revoked = PanelRecords::filterValue($filters, 'revoked');
-        $rows = array_values(array_filter(
-            PanelShares::rows(),
-            static fn (array $row): bool => match ($revoked) {
-                '1' => $row['revoked_at'] !== null,
-                '0' => $row['revoked_at'] === null,
-                default => true,
-            },
-        ));
-
-        return PanelRecords::paginate($rows, $sortColumn, $sortDirection, $page, $recordsPerPage, 'created_at');
     }
 
     private static function notifyToken(string $title, string $token): void

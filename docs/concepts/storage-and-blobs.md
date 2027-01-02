@@ -239,9 +239,10 @@ against the quota, without a dedup discount.
 `DriveStoreRepository::reserveBytes()` applies a conditional atomic UPDATE:
 `used_bytes = used_bytes + delta` only when the quota is unlimited or the result
 fits `quota_bytes`. A failed reservation throws `QuotaExceededException` and rolls
-back all metadata. Copies reserve the sum of their subtree's heads in one UPDATE.
-`used_bytes` includes the revisions of trashed files; deleting or pruning a revision and
-purging a file free bytes.
+back all metadata. Copies reserve the sum of the subtree's file heads in one UPDATE.
+Each copied document also reserves its working JSON payload and first checkpoint in
+the same transaction. Trashed content stays charged until purge. Deleting or pruning
+a revision releases its bytes.
 
 The upload then calls `BlobStore::commitStaged($staged, $scope, $disk)`, creates the
 file/revision/link (and its pin) and updates the head. `commitStaged()` leaves the staged object

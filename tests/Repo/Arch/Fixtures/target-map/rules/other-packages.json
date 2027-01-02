@@ -624,6 +624,22 @@
         },
         {
             "match": "file",
+            "value": "packages/documents/database/migrations/0001_01_01_000310_backfill_document_sizes_and_quota.php",
+            "owner": "documents",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#persistence: documents reconciles content sizes and drive quota"
+        },
+        {
+            "match": "file",
+            "value": "packages/documents/database/migrations/0001_01_01_000311_drop_v_document_revision_payloads_content_gin.php",
+            "owner": "documents",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#persistence: documents removes the unused revision payload GIN index"
+        },
+        {
+            "match": "file",
             "value": "packages/drive/database/migrations/0001_01_01_000201_create_v_drives_table.php",
             "owner": "drive",
             "action": "keep",
@@ -789,6 +805,14 @@
             "action": "keep",
             "phase": "stay",
             "why": "architecture#persistence: v_nodes_live_children_idx is added by the migration of drive"
+        },
+        {
+            "match": "file",
+            "value": "packages/drive/database/migrations/0001_01_01_000222_drop_v_activity_context_gin.php",
+            "owner": "drive",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#persistence: drive removes the unused activity context GIN index"
         },
         {
             "match": "file",

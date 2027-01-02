@@ -943,6 +943,22 @@
         },
         {
             "match": "fqcn",
+            "value": "Vaulter\\Observability\\Traceparent",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: shared W3C trace context parsing and formatting"
+        },
+        {
+            "match": "fqcn",
+            "value": "Vaulter\\Observability\\TraceparentProvider",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#kernel: optional trace propagation SPI for recorders"
+        },
+        {
+            "match": "fqcn",
             "value": "Vaulter\\Operations\\OperationContext",
             "owner": "core",
             "action": "keep",
@@ -1714,6 +1730,14 @@
             "action": "keep",
             "phase": "stay",
             "why": "ADR-0029: core owns request fingerprints and the idempotency receipt schema"
+        },
+        {
+            "match": "file",
+            "value": "packages/core/database/migrations/0001_01_01_000007_index_request_hash_v2_on_v_idempotency_keys_table.php",
+            "owner": "core",
+            "action": "keep",
+            "phase": "stay",
+            "why": "architecture#persistence: core indexes typed idempotency request hashes"
         },
         {
             "match": "fqcn",

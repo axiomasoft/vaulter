@@ -157,22 +157,29 @@ final class IdempotencyStore
      * (`$requestHash`), or null. For a transport whose retry addresses a resource that is gone by now (a purged node
      * no longer names its drive): the scope says where to run the retry, so the runner answers it from that receipt.
      * Nothing is trusted from the row — the claim compares the whole tuple again and the owner authorizes the replay.
-     * Not indexed by these columns: called only for a keyed request whose resource is not found.
      */
     public function scopeOf(string $operation, string $key, ActorRef $actor, string $requestHash): ?ScopeRef
     {
         $fields = IdempotencyDigest::actor($actor);
-        $rows = $this->query()
+        $receipts = $this->query()
             ->where('operation', $operation)
             ->where('idempotency_key', base64_encode($key))
             ->where('actor_kind', $fields['actor_kind'])
             ->when($fields['actor_id'] === null, static fn (Builder $query): Builder => $query->whereNull('actor_id'), static fn (Builder $query): Builder => $query->where('actor_id', $fields['actor_id']))
-            ->where(fn (Builder $query): Builder => $query->where('request_hash_v2', $requestHash)
-                ->orWhere(fn (Builder $legacy): Builder => $legacy->whereNull('request_hash_v2')->where('request_hash', $this->legacyHash->for($requestHash))))
             ->whereIn('status', [self::COMPLETED, self::EXPIRED])
             ->where('expires_at', '>', $this->now()->subDays(self::TOMBSTONE_DAYS))
             ->limit(2)
-            ->get(['scope_kind', 'scope_id']);
+            ->select(['scope_kind', 'scope_id']);
+
+        $rows = (clone $receipts)->where('request_hash_v2', $requestHash)->get();
+        // A legacy receipt can make even a single v2 match ambiguous. Probe the index before comparing old hashes.
+        if ($rows->count() < 2 && $this->query()->whereNull('request_hash_v2')->exists()) {
+            $legacy = $receipts->whereNull('request_hash_v2')
+                ->where('request_hash', $this->legacyHash->for($requestHash))
+                ->get();
+            $rows = $rows->concat($legacy);
+        }
+
         if ($rows->count() !== 1) {
             return null;
         }
