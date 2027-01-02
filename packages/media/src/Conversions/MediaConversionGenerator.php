@@ -20,6 +20,7 @@ use Vaulter\Media\Exceptions\Cas\BlobUnavailableException;
 use Vaulter\Media\Models\Attachments\MediaAttachment;
 use Vaulter\Media\Models\Attachments\MediaConversion;
 use Vaulter\Media\Models\Cas\Blob;
+use Vaulter\Media\Repositories\Attachments\MediaAttachmentRepository;
 use Vaulter\Media\Repositories\Attachments\MediaConversionRepository;
 use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 use Vaulter\Media\ValueObjects\Cas\BlobScope;
@@ -38,6 +39,7 @@ final readonly class MediaConversionGenerator
         private BlobStore $blobStore,
         private BlobPins $blobPins,
         private ConversionDriver $driver,
+        private MediaAttachmentRepository $attachments,
         private MediaConversionRepository $conversions,
         private MediaUrlResolver $urlResolver,
         private VaulterDatabase $database,
@@ -182,7 +184,7 @@ final readonly class MediaConversionGenerator
             try {
                 return $this->persistConversionRow(
                     attachment: $attachment,
-                    conversionName: $spec->name(),
+                    spec: $spec,
                     blobId: $reusable->blob->id,
                     specHash: $specHash,
                     mimeType: $reusable->mime_type,
@@ -231,7 +233,7 @@ final readonly class MediaConversionGenerator
 
         return $this->persistConversionRow(
             attachment: $attachment,
-            conversionName: $spec->name(),
+            spec: $spec,
             blobId: $committed->id,
             specHash: $specHash,
             mimeType: $mime,
@@ -241,12 +243,14 @@ final readonly class MediaConversionGenerator
         );
     }
 
-    private function lockSource(MediaAttachment $attachment): void
+    private function lockSource(MediaAttachment $attachment): Blob
     {
         $source = $attachment->blob()->lockForUpdate()->firstOrFail();
         if ($source->isQuarantined()) {
             throw BlobUnavailableException::quarantined($source->id);
         }
+
+        return $source;
     }
 
     private function checkedSnapshot(MediaConversion $conversion, MediaAttachment $attachment): MediaConversionSnapshot
@@ -261,25 +265,36 @@ final readonly class MediaConversionGenerator
 
     private function persistConversionRow(
         MediaAttachment $attachment,
-        string $conversionName,
+        ConversionSpec $spec,
         int|string $blobId,
         string $specHash,
         string $mimeType,
         int $sizeBytes,
         ?int $width,
         ?int $height,
-    ): MediaConversionSnapshot {
+    ): ?MediaConversionSnapshot {
         return $this->database->transaction(function () use (
             $attachment,
-            $conversionName,
+            $spec,
             $blobId,
             $specHash,
             $mimeType,
             $sizeBytes,
             $width,
             $height,
-        ): MediaConversionSnapshot {
-            $this->lockSource($attachment);
+        ): ?MediaConversionSnapshot {
+            $locked = $this->attachments->findForUpdate($attachment->id);
+            if ($locked === null) {
+                return null;
+            }
+
+            $source = $this->lockSource($locked);
+            $focalPoint = FocalPoint::fromNullable($locked->focal_x, $locked->focal_y);
+            if ($specHash !== $spec->specHash($source->scope_key, $source->sha256, $focalPoint)) {
+                return null;
+            }
+
+            $conversionName = $spec->name();
             $existing = $this->conversions->findForAttachment($attachment->id, $conversionName);
             if ($existing !== null) {
                 $this->unpinAndDelete($existing);
@@ -298,7 +313,7 @@ final readonly class MediaConversionGenerator
 
             $this->blobPins->pin($blobId, self::PIN_OWNER_TYPE, self::pinReferenceKey($created->id));
 
-            return $this->checkedSnapshot($created, $attachment);
+            return $this->checkedSnapshot($created, $locked);
         });
     }
 

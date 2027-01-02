@@ -28,6 +28,7 @@ final class MediaSchema implements ModuleSchema
             'blob_references',
             'media_attachments',
             'media_conversions',
+            'media_slots',
         ];
     }
 
@@ -42,6 +43,7 @@ final class MediaSchema implements ModuleSchema
             new KeyColumnExpectation('media_attachments', 'blob_id', 'REF'),
             new KeyColumnExpectation('media_conversions', 'attachment_id', 'REF'),
             new KeyColumnExpectation('media_conversions', 'blob_id', 'REF'),
+            new KeyColumnExpectation('media_slots', 'model_id', 'HK'),
         ];
     }
 
@@ -55,6 +57,7 @@ final class MediaSchema implements ModuleSchema
                 'blob_references' => $this->defineBlobReferences(table: $table, ids: $ids),
                 'media_attachments' => $this->defineMediaAttachments(table: $table, ids: $ids),
                 'media_conversions' => $this->defineMediaConversions(table: $table, ids: $ids),
+                'media_slots' => $this->defineMediaSlots($table),
                 default => throw new InvalidArgumentException(sprintf('Unknown media entity [%s].', $entity)),
             };
         });
@@ -162,6 +165,15 @@ final class MediaSchema implements ModuleSchema
             ->restrictOnDelete();
     }
 
+    /** Stable lock targets even when a collection is empty and its owner is on another connection. */
+    private function defineMediaSlots(Blueprint $table): void
+    {
+        $table->string('model_type', 191);
+        HostKeyColumns::add(table: $table, column: 'model_id', nullable: false, index: false);
+        $table->string('collection', 64);
+        $table->primary(['model_type', 'model_id', 'collection']);
+    }
+
     /**
      * v_media_attachments — polymorphic zero-copy links from any host Eloquent model to CAS blobs,
      * grouped by named collection slot and ordered by sort_order. Liveness is enforced by BlobPins
@@ -193,6 +205,7 @@ final class MediaSchema implements ModuleSchema
         $table->index(['model_type', 'model_id', 'collection', 'sort_order'], $name.'_slot_idx');
         $table->index('blob_id', $name.'_blob_idx');
         $table->index(['tenant_id', 'created_at'], $name.'_tenant_created_idx');
+        $table->index(['tenant_id', 'blob_id', 'id'], $name.'_tenant_blob_id_idx');
 
         $table->foreign('blob_id', $name.'_blob_fk')
             ->references('id')

@@ -41,7 +41,7 @@ it('uses the configured types for every key column on a fresh schema', function 
         $expected = $inspector->expected();
         $columns = array_map(static fn ($item): string => $item->column, $expected);
 
-        expect($expected)->toHaveCount(44)
+        expect($expected)->toHaveCount(45)
             ->and($columns)->toContain(
                 'drive_id',
                 'content_modified_by',
@@ -113,7 +113,7 @@ it('collects the key columns from the schema of every offered module, each on a 
         app(ModuleSchemas::class),
     );
 
-    expect($declared)->toBe(44)
+    expect($declared)->toBe(45)
         ->and($inspector->expected())->toHaveCount($declared)
         ->and(array_map(static fn ($column): string => $column->table, $schemas['core']->keyColumns()))->toBe(['outbox']);
 });

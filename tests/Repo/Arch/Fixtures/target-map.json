@@ -447,6 +447,24 @@
         },
         {
             "action": "keep",
+            "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+            "note": null,
+            "owner": "media",
+            "package": "media",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
+            "file": "packages/media/database/migrations/0001_01_01_000107_add_library_index_to_v_media_attachments_table.php",
+            "note": null,
+            "owner": "media",
+            "package": "media",
+            "phase": "stay",
+            "role": "migration"
+        },
+        {
+            "action": "keep",
             "file": "packages/webhooks/config/vaulter-webhooks.php",
             "note": null,
             "owner": "webhooks",

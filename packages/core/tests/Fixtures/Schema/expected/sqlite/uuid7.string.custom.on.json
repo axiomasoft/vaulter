@@ -3373,6 +3373,29 @@
                     ],
                     "sql": "CREATE INDEX \"custom_media_attachments_slot_idx\" on \"custom_media_attachments\" (\"model_type\", \"model_id\", \"collection\", \"sort_order\")"
                 },
+                "custom_media_attachments_tenant_blob_id_idx": {
+                    "unique": 0,
+                    "origin": "c",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "tenant_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "blob_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": "CREATE INDEX \"custom_media_attachments_tenant_blob_id_idx\" on \"custom_media_attachments\" (\"tenant_id\", \"blob_id\", \"id\")"
+                },
                 "custom_media_attachments_tenant_created_idx": {
                     "unique": 0,
                     "origin": "c",
@@ -3625,6 +3648,61 @@
                 }
             },
             "create_sql": "CREATE TABLE \"custom_media_conversions\" (\"id\" varchar not null, \"attachment_id\" varchar not null, \"blob_id\" varchar not null, \"conversion\" varchar not null, \"spec_hash\" varchar not null, \"mime_type\" varchar not null, \"size_bytes\" integer not null, \"width\" integer, \"height\" integer, \"created_at\" datetime, \"updated_at\" datetime, foreign key(\"attachment_id\") references \"custom_media_attachments\"(\"id\") on delete cascade, foreign key(\"blob_id\") references \"custom_blobs\"(\"id\") on delete restrict, primary key (\"id\"))"
+        },
+        "custom_media_slots": {
+            "columns": [
+                {
+                    "name": "model_type",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 1,
+                    "hidden": 0
+                },
+                {
+                    "name": "model_id",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 2,
+                    "hidden": 0
+                },
+                {
+                    "name": "collection",
+                    "type": "varchar",
+                    "notnull": 1,
+                    "default": null,
+                    "pk": 3,
+                    "hidden": 0
+                }
+            ],
+            "indexes": {
+                "sqlite_autoindex_custom_media_slots_1": {
+                    "unique": 1,
+                    "origin": "pk",
+                    "partial": 0,
+                    "columns": [
+                        {
+                            "name": "model_type",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "model_id",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        },
+                        {
+                            "name": "collection",
+                            "desc": 0,
+                            "collation": "BINARY"
+                        }
+                    ],
+                    "sql": null
+                }
+            },
+            "foreign_keys": [],
+            "create_sql": "CREATE TABLE \"custom_media_slots\" (\"model_type\" varchar not null, \"model_id\" varchar not null, \"collection\" varchar not null, primary key (\"model_type\", \"model_id\", \"collection\"))"
         },
         "custom_node_comments": {
             "columns": [

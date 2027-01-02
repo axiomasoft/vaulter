@@ -96,7 +96,7 @@ final class MediaModule implements ExtensionPlugin, WithCapabilities, WithConfig
     #[Override]
     public function tableNouns(): array
     {
-        return ['blobs', 'blob_references', 'media_attachments', 'media_conversions'];
+        return ['blobs', 'blob_references', 'media_attachments', 'media_conversions', 'media_slots'];
     }
 
     #[Override]

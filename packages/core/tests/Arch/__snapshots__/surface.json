@@ -5135,7 +5135,7 @@
                             "attributes": []
                         }
                     ],
-                    "return": "void",
+                    "return": "bool",
                     "attributes": [],
                     "deprecated": false,
                     "doc_internal": false,

@@ -70,6 +70,7 @@ it('keeps the original tables and adds the declared tables in every preset', fun
         'idempotency_keys',
         'media_attachments',
         'media_conversions',
+        'media_slots',
         'outbox_consumers',
         'outbox_deliveries',
     ];

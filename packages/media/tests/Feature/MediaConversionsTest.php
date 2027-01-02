@@ -2,21 +2,27 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Vaulter\Database\VaulterDatabase;
 use Vaulter\Media\Attachments\SyncAttachmentItem;
 use Vaulter\Media\Configuration\MediaOptions;
+use Vaulter\Media\Contracts\Attachments\MediaLibrary;
 use Vaulter\Media\Contracts\Cas\BlobStore;
 use Vaulter\Media\Contracts\Conversions\ConversionDriver;
 use Vaulter\Media\Conversions\ConversionSpec;
 use Vaulter\Media\Conversions\GdConversionDriver;
 use Vaulter\Media\Conversions\GenerateAttachmentConversionsJob;
+use Vaulter\Media\Conversions\MediaConversionGenerator;
+use Vaulter\Media\Conversions\MediaConversionRegistry;
 use Vaulter\Media\Conversions\NullConversionDriver;
 use Vaulter\Media\Exceptions\Attachments\MediaConversionException;
 use Vaulter\Media\Facades\Media;
+use Vaulter\Media\Models\Attachments\MediaAttachment;
 use Vaulter\Media\Models\Attachments\MediaConversion;
 use Vaulter\Media\Models\Cas\Blob;
 use Vaulter\Media\Tests\Fixtures\MediaTestImages;
@@ -151,6 +157,74 @@ it('auto-generates global preset conversions on attach and dispatches queued job
         static fn (GenerateAttachmentConversionsJob $job): bool => $job->attachmentId === $attQueued->id
             && $job->conversions === ['async_large'],
     );
+});
+
+it('queues conversions only after the outer transaction commits', function (): void {
+    Queue::fake();
+    config()->set('vaulter-media.conversions.auto_generate_on_attach', true);
+    config()->set('vaulter-media.conversions.presets', [
+        'async' => ['width' => 80, 'queued' => true],
+    ]);
+    $entry = TestMediaEntry::query()->create(['title' => 'Queued']);
+    $database = app(VaulterDatabase::class);
+    $attach = static function () use ($entry): void {
+        $entry->attachMedia(MediaInput::fromString(MediaTestImages::png(160, 120), 'queued.png'))
+            ->toCollection('gallery')
+            ->save();
+        Queue::assertNothingPushed();
+    };
+
+    expect(fn () => $database->transaction(static function () use ($attach): void {
+        $attach();
+        throw new RuntimeException('rollback');
+    }))->toThrow(RuntimeException::class, 'rollback');
+    Queue::assertNothingPushed();
+
+    $database->transaction($attach);
+    Queue::assertPushed(GenerateAttachmentConversionsJob::class, 1);
+    Queue::assertPushed(GenerateAttachmentConversionsJob::class, static fn (GenerateAttachmentConversionsJob $job): bool => $job->afterCommit === true);
+});
+
+it('bounds retries and uniquely queues each attachment and conversion set', function (): void {
+    Queue::fake();
+    $job = new GenerateAttachmentConversionsJob('1', ['thumb', 'card']);
+    expect($job)->toBeInstanceOf(ShouldBeUnique::class)
+        ->and($job->tries)->toBe(3)
+        ->and($job->timeout)->toBe(60)
+        ->and($job->backoff())->toBe([10, 30]);
+
+    dispatch($job);
+    dispatch(new GenerateAttachmentConversionsJob('1', ['card', 'thumb']));
+    Queue::assertPushed(GenerateAttachmentConversionsJob::class, 1);
+    dispatch(new GenerateAttachmentConversionsJob('2', ['thumb', 'card']));
+    dispatch(new GenerateAttachmentConversionsJob('1', ['thumb']));
+    Queue::assertPushed(GenerateAttachmentConversionsJob::class, 3);
+});
+
+it('completes a queued conversion when its attachment has been deleted', function (): void {
+    (new GenerateAttachmentConversionsJob('123'))->handle(app(MediaLibrary::class));
+
+    expect(MediaConversion::query()->exists())->toBeFalse();
+});
+
+it('drops an in-flight crop without replacing a newer focal point conversion', function (): void {
+    $entry = TestMediaEntry::query()->create(['title' => 'Crop']);
+    $attachment = $entry->attachMedia(MediaInput::fromString(MediaTestImages::splitRedBluePng(400, 100), 'crop.png'))
+        ->withFocalPoint(new FocalPoint(0.1, 0.5))
+        ->toCollection('preview')
+        ->save();
+    $stale = MediaAttachment::query()->findOrFail($attachment->id);
+    $registry = new MediaConversionRegistry;
+    $entry->registerMediaConversions($registry);
+
+    Media::setFocalPoint($attachment->id, new FocalPoint(0.9, 0.5));
+    $current = Media::generateConversions($attachment->id, ['thumb'], $entry)['thumb'];
+
+    $result = app(MediaConversionGenerator::class)->generate($stale, $stale->blob, [$registry->get('thumb')]);
+
+    expect($result)->toBe([])
+        ->and(MediaConversion::query()->where('attachment_id', $attachment->id)->where('conversion', 'thumb')->sole()->spec_hash)
+        ->toBe($current->specHash);
 });
 
 it('keeps an oversized single-file attachment and still fails explicit conversion', function (): void {

@@ -3272,6 +3272,7 @@
                 "custom_media_attachments_blob_idx": "CREATE INDEX custom_media_attachments_blob_idx ON public.custom_media_attachments USING btree (blob_id)",
                 "custom_media_attachments_pkey": "CREATE UNIQUE INDEX custom_media_attachments_pkey ON public.custom_media_attachments USING btree (id)",
                 "custom_media_attachments_slot_idx": "CREATE INDEX custom_media_attachments_slot_idx ON public.custom_media_attachments USING btree (model_type, model_id, collection, sort_order)",
+                "custom_media_attachments_tenant_blob_id_idx": "CREATE INDEX custom_media_attachments_tenant_blob_id_idx ON public.custom_media_attachments USING btree (tenant_id, blob_id, id)",
                 "custom_media_attachments_tenant_created_idx": "CREATE INDEX custom_media_attachments_tenant_created_idx ON public.custom_media_attachments USING btree (tenant_id, created_at)",
                 "custom_media_attachments_tenant_id_index": "CREATE INDEX custom_media_attachments_tenant_id_index ON public.custom_media_attachments USING btree (tenant_id)"
             },
@@ -3546,6 +3547,70 @@
                 "custom_media_conversions_spec_hash_not_null": {
                     "type": "n",
                     "definition": "NOT NULL spec_hash",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                }
+            }
+        },
+        "custom_media_slots": {
+            "columns": [
+                {
+                    "name": "model_type",
+                    "type": "character varying(191)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "model_id",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                },
+                {
+                    "name": "collection",
+                    "type": "character varying(64)",
+                    "not_null": true,
+                    "default": null,
+                    "identity": "",
+                    "generated": "",
+                    "collation": "default"
+                }
+            ],
+            "indexes": {
+                "custom_media_slots_pkey": "CREATE UNIQUE INDEX custom_media_slots_pkey ON public.custom_media_slots USING btree (model_type, model_id, collection)"
+            },
+            "constraints": {
+                "custom_media_slots_collection_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL collection",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_slots_model_id_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL model_id",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_slots_model_type_not_null": {
+                    "type": "n",
+                    "definition": "NOT NULL model_type",
+                    "deferrable": false,
+                    "deferred": false,
+                    "validated": true
+                },
+                "custom_media_slots_pkey": {
+                    "type": "p",
+                    "definition": "PRIMARY KEY (model_type, model_id, collection)",
                     "deferrable": false,
                     "deferred": false,
                     "validated": true

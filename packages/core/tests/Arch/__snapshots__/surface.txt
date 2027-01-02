@@ -222,7 +222,7 @@ Vaulter\Database\RlsPolicyBuilder api since 1.0 final readonly class
   public function statementsForTable(string $table, string $columnType, string $schema = self::DEFAULT_SCHEMA, string $column = self::DEFAULT_COLUMN, string $role = self::DEFAULT_RUNTIME_ROLE): array
 
 Vaulter\Database\VaulterDatabase api since 1.0 final class
-  public function advisoryLock(string $key): void
+  public function advisoryLock(string $key): bool
   public function afterCommit(Closure $callback): void
   public function connection(): Illuminate\Database\Connection
   public function driver(): string

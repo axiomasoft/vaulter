@@ -30,12 +30,20 @@ final class MimeTypeInspector
         'image/webp',
         'image/avif',
         'image/bmp',
+        'image/x-ms-bmp',
+        'image/tiff',
+        'image/x-icon',
+        'image/vnd.microsoft.icon',
+        'image/heic',
+        'image/heif',
+        'image/jp2',
+        'image/jxl',
     ];
 
     /**
      * Inspect a staged local file path and return canonical detected MIME + optional image dimensions.
      *
-     * @return array{mime: string, width: ?int, height: ?int}
+     * @return array{mime: string, declared: ?string, width: ?int, height: ?int}
      */
     public function inspectFile(string $path, ?string $declaredMime = null): array
     {
@@ -53,11 +61,13 @@ final class MimeTypeInspector
             fclose($handle);
         }
 
-        $detected = $this->detectFromHead($head, $declaredMime);
+        $detected = $this->detectFromHead($head);
+        $declared = $this->normalize($declaredMime);
         [$width, $height] = $this->detectDimensions($path, $detected);
 
         return [
             'mime' => $detected,
+            'declared' => in_array($declared, self::GENERIC, true) ? null : $declared,
             'width' => $width,
             'height' => $height,
         ];
@@ -87,9 +97,8 @@ final class MimeTypeInspector
         return $clean !== '' ? mb_substr($clean, 0, 255) : mb_substr($fileName, 0, 255);
     }
 
-    private function detectFromHead(string $head, ?string $declaredMime): string
+    private function detectFromHead(string $head): string
     {
-        $normalizedDeclared = $this->normalize($declaredMime);
         $raw = $head !== '' ? (new finfo(FILEINFO_MIME_TYPE))->buffer($head) : false;
         $sniffed = $this->normalize(is_string($raw) ? $raw : null);
 
@@ -99,21 +108,18 @@ final class MimeTypeInspector
             return 'image/svg+xml';
         }
 
-        if (!in_array($sniffed, self::GENERIC, true)) {
-            return $sniffed;
-        }
+        return in_array($sniffed, self::GENERIC, true) ? 'application/octet-stream' : $sniffed;
+    }
 
-        if ($normalizedDeclared !== '' && !in_array($normalizedDeclared, self::GENERIC, true)) {
-            return $normalizedDeclared;
-        }
-
-        return 'application/octet-stream';
+    public function isRasterImage(string $mime): bool
+    {
+        return in_array($mime, self::RASTER_IMAGE_MIMES, true);
     }
 
     /** @return array{0: ?int, 1: ?int} */
     private function detectDimensions(string $path, string $mime): array
     {
-        if (!in_array($mime, self::RASTER_IMAGE_MIMES, true)) {
+        if (!$this->isRasterImage($mime)) {
             return [null, null];
         }
 

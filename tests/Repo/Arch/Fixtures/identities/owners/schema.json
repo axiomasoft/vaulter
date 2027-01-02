@@ -39,6 +39,12 @@
         },
         {
             "match": "exact",
+            "value": "table:v_media_slots",
+            "owner": "media",
+            "why": "media owns collection slot locks for polymorphic attachments"
+        },
+        {
+            "match": "exact",
             "value": "table:v_files",
             "owner": "drive",
             "why": "architecture#packages: drive owns the disk/tree/file/access/sharing/activity/journal/upload tables"

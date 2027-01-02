@@ -3080,7 +3080,7 @@
                             "flags": 0
                         }
                     ],
-                    "return": "void",
+                    "return": "bool",
                     "doc": []
                 },
                 "afterCommit": {

@@ -8,12 +8,14 @@ use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
-use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\MySqlConnection;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Packman\Attributes\Internal;
 use RuntimeException;
+use Vaulter\Configuration\DatabaseOptions;
 use Vaulter\Configuration\IdsOptions;
 use Vaulter\Configuration\TenancyOptions;
 use Vaulter\Contracts\Tenancy\TenantResolver;
@@ -50,6 +52,8 @@ use Vaulter\Media\ValueObjects\Attachments\AssetQuery;
 use Vaulter\Media\ValueObjects\Attachments\FocalPoint;
 use Vaulter\Media\ValueObjects\Attachments\MediaInput;
 use Vaulter\Media\ValueObjects\Cas\BlobScope;
+use Vaulter\Models\Casts\IntegerKey;
+use Vaulter\Schema\IdStrategyResolver;
 use Vaulter\Support\Identity;
 use Vaulter\Tenancy\TenancyBypass;
 
@@ -69,6 +73,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         private VaulterDatabase $database,
         private MediaOptions $mediaOptions,
         private IdsOptions $idsOptions,
+        private IdStrategyResolver $idStrategyResolver,
         private TenancyOptions $tenancyOptions,
         private Container $container,
         private TenancyBypass $tenancyBypass,
@@ -76,7 +81,6 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         private MediaConversionGenerator $conversionGenerator,
         private MediaUrlResolver $urlResolver,
         private MimeTypeInspector $mimeInspector,
-        private Dispatcher $dispatcher,
         private ?Closure $resolveScanner = null,
     ) {}
 
@@ -114,7 +118,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         ): MediaAttachment {
             $modelType = $owner->getMorphClass();
             $modelId = $this->ownerKey($owner);
-            $this->lockSlot($modelType, $modelId, $collection);
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             if ($definition?->isSingleFile() === true) {
                 $this->clearSlotInTransaction($modelType, $modelId, $collection);
@@ -183,7 +187,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         ): MediaAttachment {
             $modelType = $owner->getMorphClass();
             $modelId = $this->ownerKey($owner);
-            $this->lockSlot($modelType, $modelId, $collection);
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             if ($definition?->isSingleFile() === true) {
                 $this->clearSlotInTransaction($modelType, $modelId, $collection);
@@ -301,8 +305,8 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $modelType = $owner->getMorphClass();
         $modelId = $this->ownerKey($owner);
 
-        $this->database->transaction(function () use ($modelType, $modelId, $collection, $attachmentIds): void {
-            $this->lockSlot($modelType, $modelId, $collection);
+        $this->database->transaction(function () use ($owner, $modelType, $modelId, $collection, $attachmentIds): void {
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             $existing = $this->attachments->listForOwner(
                 modelType: $modelType,
@@ -310,6 +314,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 collection: $collection,
                 tenantId: $this->currentTenantId(),
                 enforceTenant: $this->shouldEnforceTenant(),
+                forUpdate: true,
             );
 
             $byId = [];
@@ -383,6 +388,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $newlyCreated = [];
 
         $this->database->transaction(function () use (
+            $owner,
             $modelType,
             $modelId,
             $collection,
@@ -392,7 +398,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             $preparedBlobs,
             &$newlyCreated,
         ): void {
-            $this->lockSlot($modelType, $modelId, $collection);
+            $this->lockSlot($owner, $modelType, $modelId, $collection);
 
             $existing = $this->attachments->listForOwner(
                 modelType: $modelType,
@@ -400,6 +406,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 collection: $collection,
                 tenantId: $tenantId,
                 enforceTenant: $this->shouldEnforceTenant(),
+                forUpdate: true,
             );
 
             $existingById = [];
@@ -585,9 +592,9 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         $modelType = $owner->getMorphClass();
         $modelId = $this->ownerKey($owner);
 
-        return $this->database->transaction(function () use ($modelType, $modelId, $collection): int {
+        return $this->database->transaction(function () use ($owner, $modelType, $modelId, $collection): int {
             if ($collection !== null) {
-                $this->lockSlot($modelType, $modelId, $collection);
+                $this->lockSlot($owner, $modelType, $modelId, $collection);
             }
 
             return $this->clearSlotInTransaction($modelType, $modelId, $collection);
@@ -741,41 +748,28 @@ final readonly class MediaAttachmentManager implements MediaLibrary
     public function browseAssets(?AssetQuery $query = null): Page
     {
         $query ??= new AssetQuery;
-        $rows = $this->attachments->queryLibraryAttachments(
+        [$beforeId, $offset] = $this->decodeCursor($query->cursor);
+        $page = $this->attachments->queryLibraryAttachments(
             tenantId: $this->currentTenantId(),
             enforceTenant: $this->shouldEnforceTenant(),
             search: $query->search,
             mimeTypes: $query->mimeTypes,
             collection: $query->collection,
+            perPage: $query->perPage,
+            beforeId: $beforeId,
+            offset: $offset,
         );
 
-        // Deduplicate by blob_id, keeping the newest attachment's metadata + total usage count.
-        /** @var array<string, array{attachment: MediaAttachment, count: int}> $grouped */
-        $grouped = [];
-        foreach ($rows as $row) {
-            if (!$row->blob instanceof Blob || $row->blob->isQuarantined() || !$row->blob->isIntact() || $row->blob->status !== BlobStatus::Committed) {
-                continue;
-            }
-            $blobKey = Identity::stringify($row->blob_id);
-            if (!isset($grouped[$blobKey])) {
-                $grouped[$blobKey] = ['attachment' => $row, 'count' => 1];
-            } else {
-                $grouped[$blobKey]['count']++;
-            }
-        }
-
-        $all = array_values($grouped);
-        $offset = $this->decodeCursor($query->cursor);
-        $slice = array_slice($all, $offset, $query->perPage);
-        $hasMore = ($offset + $query->perPage) < count($all);
-        $nextCursor = $hasMore ? $this->encodeCursor($offset + $query->perPage) : null;
-
         $items = [];
-        foreach ($slice as $entry) {
+        foreach ($page['items'] as $entry) {
             $items[] = $this->toAssetSnapshot($entry['attachment'], $entry['count']);
         }
 
-        return new Page(items: $items, nextCursor: $nextCursor, scanned: count($all));
+        return new Page(
+            items: $items,
+            nextCursor: $page['nextId'] === null ? null : $this->encodeCursor($page['nextId']),
+            scanned: count($items),
+        );
     }
 
     public function assetForBlob(int|string $blobId): ?MediaAssetSnapshot
@@ -821,6 +815,9 @@ final readonly class MediaAttachmentManager implements MediaLibrary
                 definition: $definition,
                 mimeType: $inspected['mime'],
                 sizeBytes: $staged->sizeBytes(),
+                width: $inspected['width'],
+                height: $inspected['height'],
+                declaredMime: $inspected['declared'],
             );
 
             $scope = $this->resolveBlobScope($tenantId);
@@ -928,6 +925,8 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             definition: $definition,
             mimeType: $mime,
             sizeBytes: $blob->size_bytes,
+            width: $width,
+            height: $height,
         );
 
         return [
@@ -991,8 +990,17 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         ?MediaCollectionDefinition $definition,
         string $mimeType,
         int $sizeBytes,
+        ?int $width,
+        ?int $height,
+        ?string $declaredMime = null,
     ): void {
-        if ($definition !== null && !$definition->acceptsMime($mimeType)) {
+        // Never persist a collection-specific fallback as verified metadata on a reusable blob.
+        if ($mimeType === 'application/octet-stream' && $declaredMime !== null && $definition?->trustsDeclaredMimeType() === true) {
+            $mimeType = $declaredMime;
+        }
+
+        if (($this->mimeInspector->isRasterImage($mimeType) && ($width === null || $height === null))
+            || ($definition !== null && !$definition->acceptsMime($mimeType))) {
             throw MediaCollectionConstraintException::mimeTypeNotAllowed($collection, $mimeType);
         }
 
@@ -1068,7 +1076,11 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             if ($this->mediaOptions->conversions->queue !== null) {
                 $job->onQueue($this->mediaOptions->conversions->queue);
             }
-            $this->dispatcher->dispatch($job);
+            $job->afterCommit();
+            $this->database->afterCommit(static function () use ($job): void {
+                // PendingDispatch acquires the ShouldBeUnique lock.
+                dispatch($job);
+            });
         }
     }
 
@@ -1080,6 +1092,7 @@ final readonly class MediaAttachmentManager implements MediaLibrary
             collection: $collection,
             tenantId: $this->currentTenantId(),
             enforceTenant: $this->shouldEnforceTenant(),
+            forUpdate: true,
         );
 
         foreach ($rows as $row) {
@@ -1237,9 +1250,26 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         );
     }
 
-    private function lockSlot(string $modelType, int|string $modelId, string $collection): void
+    private function lockSlot(Model $owner, string $modelType, int|string $modelId, string $collection): void
     {
-        $this->database->advisoryLock('vaulter:media_slot:'.$modelType.':'.Identity::stringify($modelId).':'.$collection);
+        if ($this->database->advisoryLock('vaulter:media_slot:'.$modelType.':'.Identity::stringify($modelId).':'.$collection)) {
+            return;
+        }
+
+        $connection = $this->database->connection();
+        // SQLite ignores FOR UPDATE. Start with a write there so even an empty slot is serialized.
+        if ($this->database->driver() !== 'sqlite' && $owner->getConnection() === $connection) {
+            $key = $owner->getKeyName();
+            $row = $connection->table($owner->getTable())->where($key, $modelId)->lockForUpdate()->first([$key]);
+            if ($row !== null) {
+                return;
+            }
+        }
+
+        // Both the insert and the duplicate-key update hold the write lock until commit.
+        $slot = ['model_type' => $modelType, 'model_id' => $modelId, 'collection' => $collection];
+        $connection->table($this->container->make(DatabaseOptions::class)->table('media_slots'))
+            ->upsert([$slot], array_keys($slot), ['collection']);
     }
 
     private function assertOwnerPersisted(Model $owner): void
@@ -1283,24 +1313,48 @@ final readonly class MediaAttachmentManager implements MediaLibrary
         return $blobTenant === $tenantId;
     }
 
-    private function encodeCursor(int $offset): string
+    private function encodeCursor(int|string $latestId): string
     {
-        return rtrim(strtr(base64_encode('o:'.$offset), '+/', '-_'), '=');
+        return rtrim(strtr(base64_encode('i:'.$latestId), '+/', '-_'), '=');
     }
 
-    private function decodeCursor(?string $cursor): int
+    /** @return array{int|string|null, int} */
+    private function decodeCursor(?string $cursor): array
     {
-        if ($cursor === null || $cursor === '') {
-            return 0;
-        }
-
-        $decoded = base64_decode(strtr($cursor, '-_', '+/'), true);
-        if (!is_string($decoded) || !str_starts_with($decoded, 'o:')) {
-            return 0;
+        $decoded = base64_decode(strtr($cursor ?? '', '-_', '+/'), true);
+        if (!is_string($decoded)) {
+            return [null, 0];
         }
 
         $value = substr($decoded, 2);
+        // Accept legacy offsets for one release. All subsequent pages emit keyset cursors.
+        if (str_starts_with($decoded, 'o:') && ctype_digit($value)) {
+            return [null, (int) $value];
+        }
 
-        return ctype_digit($value) ? (int) $value : 0;
+        if (!str_starts_with($decoded, 'i:') || $value === '') {
+            return [null, 0];
+        }
+
+        if ($this->idStrategyResolver->resolve()->cast() === IntegerKey::class) {
+            // SQLite MAX(id) has no column affinity. Bind integer keys numerically.
+            $id = filter_var($value, FILTER_VALIDATE_INT);
+            if ($id !== false) {
+                return [$id, 0];
+            }
+
+            // MySQL unsigned keys can exceed PHP_INT_MAX.
+            $unsigned = ctype_digit($value) && strlen($value) <= 20 && $this->database->connection() instanceof MySqlConnection;
+
+            return [$unsigned ? $value : null, 0];
+        }
+
+        $valid = match ($this->idsOptions->strategy) {
+            'uuid7' => Str::isUuid($value),
+            'ulid' => Str::isUlid($value),
+            default => true,
+        };
+
+        return [$valid ? $value : null, 0];
     }
 }

@@ -21,6 +21,8 @@ final class MediaCollectionDefinition
     /** @var list<string> */
     private array $acceptedMimeTypes = [];
 
+    private bool $trustDeclaredMimeType = false;
+
     private ?int $maxFileSize = null;
 
     private ?string $disk = null;
@@ -77,6 +79,19 @@ final class MediaCollectionDefinition
         $this->acceptedMimeTypes = array_values(array_unique($normalized));
 
         return $this;
+    }
+
+    /** Allow an unverified declaration for collection checks only when sniffing is inconclusive. */
+    public function trustDeclaredMimeType(bool $trust = true): self
+    {
+        $this->trustDeclaredMimeType = $trust;
+
+        return $this;
+    }
+
+    public function trustsDeclaredMimeType(): bool
+    {
+        return $this->trustDeclaredMimeType;
     }
 
     public function maxFileSize(?int $bytes): self

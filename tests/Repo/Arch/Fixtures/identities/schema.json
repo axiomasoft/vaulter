@@ -10551,6 +10551,144 @@
         {
             "engines": {
                 "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "primary_key": 3,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_slots.collection",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(64)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(64)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "primary_key": 2,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_slots.model_id",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots",
+            "variants": {
+                "mysql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "charset": null,
+                            "collation": null,
+                            "type": "bigint unsigned"
+                        },
+                        "host_keys=ulid": {
+                            "type": "char(26)"
+                        },
+                        "host_keys=uuid": {
+                            "type": "char(36)"
+                        }
+                    }
+                },
+                "pgsql": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "collation": null,
+                            "type": "bigint"
+                        },
+                        "host_keys=ulid": {
+                            "type": "character(26)"
+                        },
+                        "host_keys=uuid": {
+                            "collation": null,
+                            "type": "uuid"
+                        }
+                    }
+                },
+                "sqlite": {
+                    "axes": [
+                        "host_keys"
+                    ],
+                    "by": {
+                        "host_keys=bigint": {
+                            "type": "INTEGER"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "charset": "utf8mb4",
+                    "collation": "utf8mb4_unicode_ci",
+                    "default": null,
+                    "nullable": false,
+                    "type": "varchar(191)"
+                },
+                "pgsql": {
+                    "collation": "default",
+                    "default": null,
+                    "nullable": false,
+                    "type": "character varying(191)"
+                },
+                "sqlite": {
+                    "default": null,
+                    "nullable": false,
+                    "primary_key": 1,
+                    "type": "varchar"
+                }
+            },
+            "id": "column:v_media_slots.model_type",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "mysql": {
                     "default": null,
                     "nullable": true,
                     "type": "json"
@@ -23879,6 +24017,66 @@
         {
             "engines": {
                 "pgsql": {
+                    "definition": "NOT NULL collection",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_collection_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL model_id",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_model_id_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "NOT NULL model_type",
+                    "kind": "pg:n"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_model_type_not_null",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "PRIMARY KEY (model_type, model_id, collection)",
+                    "kind": "primary key"
+                }
+            },
+            "id": "constraint:v_media_slots.v_media_slots_pkey",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
                     "definition": "NOT NULL author_id",
                     "kind": "pg:n"
                 }
@@ -31858,6 +32056,40 @@
                 "mysql": {
                     "columns": [
                         "tenant_id",
+                        "blob_id",
+                        "id"
+                    ],
+                    "method": "BTREE",
+                    "unique": false
+                },
+                "pgsql": {
+                    "definition": "(tenant_id, blob_id, id)",
+                    "method": "btree",
+                    "unique": false
+                },
+                "sqlite": {
+                    "columns": [
+                        "tenant_id",
+                        "blob_id",
+                        "id"
+                    ],
+                    "origin": "c",
+                    "unique": false
+                }
+            },
+            "id": "index:v_media_attachments.v_media_attachments_tenant_blob_id_idx",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000104_create_v_media_attachments_table.php",
+                "symbol": "v_media_attachments"
+            },
+            "table": "v_media_attachments"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "tenant_id",
                         "created_at"
                     ],
                     "method": "BTREE",
@@ -32100,6 +32332,42 @@
                 "symbol": "v_media_conversions"
             },
             "table": "v_media_conversions"
+        },
+        {
+            "engines": {
+                "mysql": {
+                    "columns": [
+                        "model_type",
+                        "model_id",
+                        "collection"
+                    ],
+                    "method": "BTREE",
+                    "unique": true
+                }
+            },
+            "id": "index:v_media_slots.PRIMARY",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
+        },
+        {
+            "engines": {
+                "pgsql": {
+                    "definition": "(model_type, model_id, collection)",
+                    "method": "btree",
+                    "unique": true
+                }
+            },
+            "id": "index:v_media_slots.v_media_slots_pkey",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
+            },
+            "table": "v_media_slots"
         },
         {
             "engines": {
@@ -35914,6 +36182,28 @@
             },
             "tables": [
                 "v_media_conversions"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000106_create_v_media_slots_table.php",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_media_slots"
+            ]
+        },
+        {
+            "id": "migration:0001_01_01_000107_add_library_index_to_v_media_attachments_table.php",
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000107_add_library_index_to_v_media_attachments_table.php",
+                "symbol": "<file>"
+            },
+            "tables": [
+                "v_media_attachments"
             ]
         },
         {
@@ -44279,6 +44569,179 @@
             "source": {
                 "file": "packages/media/database/migrations/0001_01_01_000105_create_v_media_conversions_table.php",
                 "symbol": "v_media_conversions"
+            }
+        },
+        {
+            "columns": [
+                "model_type",
+                "model_id",
+                "collection"
+            ],
+            "id": "table:v_media_slots",
+            "logical": "media_slots",
+            "migration": "0001_01_01_000106_create_v_media_slots_table.php",
+            "original_diff": {
+                "mysql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "pgsql": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                },
+                "sqlite": {
+                    "absent_in_original": [
+                        "bigint.bigint.custom.off",
+                        "bigint.bigint.custom.on",
+                        "bigint.bigint.v.off",
+                        "bigint.bigint.v.on",
+                        "bigint.string.custom.off",
+                        "bigint.string.custom.on",
+                        "bigint.string.v.off",
+                        "bigint.string.v.on",
+                        "bigint.ulid.custom.off",
+                        "bigint.ulid.custom.on",
+                        "bigint.ulid.v.off",
+                        "bigint.ulid.v.on",
+                        "bigint.uuid.custom.off",
+                        "bigint.uuid.custom.on",
+                        "bigint.uuid.v.off",
+                        "bigint.uuid.v.on",
+                        "ulid.bigint.custom.off",
+                        "ulid.bigint.custom.on",
+                        "ulid.bigint.v.off",
+                        "ulid.bigint.v.on",
+                        "ulid.string.custom.off",
+                        "ulid.string.custom.on",
+                        "ulid.string.v.off",
+                        "ulid.string.v.on",
+                        "ulid.ulid.custom.off",
+                        "ulid.ulid.custom.on",
+                        "ulid.ulid.v.off",
+                        "ulid.ulid.v.on",
+                        "ulid.uuid.custom.off",
+                        "ulid.uuid.custom.on",
+                        "ulid.uuid.v.off",
+                        "ulid.uuid.v.on",
+                        "uuid7.bigint.custom.off",
+                        "uuid7.bigint.custom.on",
+                        "uuid7.bigint.v.off",
+                        "uuid7.bigint.v.on",
+                        "uuid7.string.custom.off",
+                        "uuid7.string.custom.on",
+                        "uuid7.string.v.off",
+                        "uuid7.string.v.on",
+                        "uuid7.ulid.custom.off",
+                        "uuid7.ulid.custom.on",
+                        "uuid7.ulid.v.off",
+                        "uuid7.ulid.v.on",
+                        "uuid7.uuid.custom.off",
+                        "uuid7.uuid.custom.on",
+                        "uuid7.uuid.v.off",
+                        "uuid7.uuid.v.on"
+                    ]
+                }
+            },
+            "owner": "media",
+            "source": {
+                "file": "packages/media/database/migrations/0001_01_01_000106_create_v_media_slots_table.php",
+                "symbol": "v_media_slots"
             }
         },
         {
