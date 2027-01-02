@@ -154,7 +154,7 @@ final readonly class DriveCandidates
             }
             foreach ($sets as $set) {
                 yield $this->grants->liveForSubjects($set['subjects'], $now)
-                    ->whereHas('node', static fn (Builder $node) => EscapedKeySet::whereIn($node, 'drive_id', $set['ids']));
+                    ->whereHas('node', static fn (Builder $node): Builder => EscapedKeySet::whereIn($node, 'drive_id', $set['ids']));
             }
         }
     }

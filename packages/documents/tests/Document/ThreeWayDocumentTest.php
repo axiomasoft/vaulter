@@ -20,13 +20,7 @@ it('reproduces all 50 MG03 contract cases', function (): void {
         $bundled,
         $monorepo,
     ];
-    $path = null;
-    foreach ($candidates as $candidate) {
-        if (is_string($candidate) && is_file($candidate)) {
-            $path = $candidate;
-            break;
-        }
-    }
+    $path = array_find($candidates, fn ($candidate): bool => is_string($candidate) && is_file($candidate));
     expect($path)->not->toBeNull();
 
     /** @var list<array<string, mixed>> $cases */

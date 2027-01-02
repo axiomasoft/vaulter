@@ -58,6 +58,7 @@ final class UploadSessionStoreRepository
         return 'vaulter:upload-actor:'.json_encode([$actor->type, (string) $actor->id], JSON_THROW_ON_ERROR);
     }
 
+    /** @return Closure(): void */
     public function acquireNamedActorLock(ActorRef $actor): Closure
     {
         $connection = $this->database->connection();
@@ -67,7 +68,9 @@ final class UploadSessionStoreRepository
             throw new TooManyRequestsHttpException(message: 'Upload session admission is busy for this actor.');
         }
 
-        return static fn () => $connection->selectOne('SELECT RELEASE_LOCK(?)', [$name], false);
+        return static function () use ($connection, $name): void {
+            $connection->selectOne('SELECT RELEASE_LOCK(?)', [$name], false);
+        };
     }
 
     /**

@@ -186,7 +186,7 @@ it('memoizes the selected feed for one request and one actor only', function ():
     $once = $count;
     expect($rows)->not->toBeEmpty()->and($once)->toBeGreaterThan(0);
     expect(PanelActivity::rows())->toBe($rows)->and(PanelActivity::rows($handle))->toBe($rows)->and($count)->toBe($once);
-    expect(fn () => PanelActivity::rows($handle->actingAs(DriveBuilder::user(99))))->toThrow(VaulterException::class);
+    expect(fn (): array => PanelActivity::rows($handle->actingAs(DriveBuilder::user(99))))->toThrow(VaulterException::class);
 
     app()->instance('request', Request::create('/another-request'));
     expect(PanelActivity::rows($handle))->toEqual($rows)->and($count)->toBeGreaterThan($once);

@@ -277,10 +277,7 @@ final class SpatiePermissionDriver implements EnumeratesRoleSubjects, Permission
 
     private function registrar(): PermissionRegistrar
     {
-        /** @var PermissionRegistrar $registrar */
-        $registrar = app(PermissionRegistrar::class);
-
-        return $registrar;
+        return $this->container->make(PermissionRegistrar::class);
     }
 
     /**

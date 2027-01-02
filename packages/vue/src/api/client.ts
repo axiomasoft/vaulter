@@ -1,13 +1,6 @@
 import { VaulterApiError } from './errors'
-import { createTransport, isStrongEtag, type RequestOptions, type Transport, type VaulterClientOptions } from './transport'
-import {
-  abortedError,
-  DEFAULT_CHUNK_SIZE,
-  type ResumableUpload,
-  type ResumableUploadOptions,
-} from './uploads/shared'
-import { abortTus, runTus } from './uploads/tus'
-import { runS3 } from './uploads/s3'
+import { createTransport, isStrongEtag, retryDelay, type RequestOptions, type Transport, type VaulterClientOptions } from './transport'
+import type { ResumableUpload, ResumableUploadOptions } from './uploads/shared'
 import type {
   AbilitiesExplained,
   Activity,
@@ -394,6 +387,11 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
     let session: UploadSession | undefined
     let running: Promise<Node> | undefined
 
+    async function cancelTus(uploadId: string): Promise<void> {
+      const { abortTus } = await import('./uploads/transfer')
+      await abortTus(transport, uploadId)
+    }
+
     async function transfer(): Promise<Node> {
       signal.throwIfAborted()
       if (!session) {
@@ -402,21 +400,15 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
           : await data<UploadSession>('GET', `/uploads/${source}`, { ...request, signal })
         // A pending create must finish so abort can delete the newly allocated session.
         if (controller.signal.aborted && session.protocol === 'tus') {
-          await abortTus(transport, session.upload_id)
+          await cancelTus(session.upload_id)
         }
         signal.throwIfAborted()
         for (const part of session.parts ?? []) parts.set(part.part_no, part.size)
       }
 
-      if (session.protocol === 'direct' || (session.total_size_bytes != null && session.total_size_bytes !== file.size)) {
-        throw new Error('[Vaulter] Incompatible upload session or file size.')
-      }
-      const chunkSize = opts.chunkSize ?? (session.chunk_size > 0 ? session.chunk_size : DEFAULT_CHUNK_SIZE)
-      if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('[Vaulter] Invalid chunk size.')
-      const run = { signal, total: file.size, chunkSize, onProgress: opts.onProgress }
-      return session.protocol === 's3-multipart'
-        ? runS3(transport, session.upload_id, file, run, parts)
-        : runTus(transport, session.upload_id, file, run)
+      const { transferUpload } = await import('./uploads/transfer')
+      signal.throwIfAborted()
+      return transferUpload(transport, session, file, opts, signal, parts, retryDelay)
     }
 
     function start(): Promise<Node> {
@@ -430,8 +422,8 @@ export function createVaulterClient(options: VaulterClientOptions = {}): Vaulter
 
     async function abort(): Promise<void> {
       if (controller.signal.aborted) return
-      controller.abort(abortedError())
-      if (session?.protocol === 'tus') await abortTus(transport, session.upload_id)
+      controller.abort(new Error('[Vaulter] Resumable upload aborted.'))
+      if (session?.protocol === 'tus') await cancelTus(session.upload_id)
     }
 
     return {

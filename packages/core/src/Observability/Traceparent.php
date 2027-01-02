@@ -19,7 +19,7 @@ final class Traceparent
     /**
      * Normalize whitespace and case, returning null for invalid or unsupported headers.
      *
-     * @return ?ParsedTraceparent
+     * @return array{traceId: string, spanId: string, flags: int}|null
      */
     public static function parse(?string $traceparent): ?array
     {

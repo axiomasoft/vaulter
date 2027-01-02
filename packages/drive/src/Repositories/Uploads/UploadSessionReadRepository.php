@@ -90,7 +90,7 @@ final class UploadSessionReadRepository
             $query->sharedLock();
         }
 
-        return $query
+        return (int) $query
             ->where('drive_id', $driveId)
             ->sum(new Expression('coalesce(total_size_bytes, received_bytes)'));
     }

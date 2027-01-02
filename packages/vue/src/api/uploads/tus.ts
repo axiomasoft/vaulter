@@ -47,7 +47,7 @@ export async function runTus(transport: Transport, uploadId: string, file: Blob,
       try {
         offset = await tusOffset(transport, uploadId, run.signal)
       } catch (error) {
-        await retryChunk(error, retries++, run.signal)
+        await retryChunk(error, retries++, run)
         continue
       }
       report(offset)
@@ -75,7 +75,7 @@ export async function runTus(transport: Transport, uploadId: string, file: Blob,
         offset = resumed
         report(offset)
       } else {
-        await retryChunk(error, retries++, run.signal)
+        await retryChunk(error, retries++, run)
         // The PATCH may have landed even though its response was lost.
         offset = null
       }

@@ -25,6 +25,13 @@ checks own those constraints, including hidden activation. Keep OperationCatalog
 and outbox; use typed slots and sealed registries. A new SPI requires two implementations, a trust boundary,
 a deliberate extension seam with a contract kit, or separation of an add-on. P6 owns the BC catalog.
 
+## January 2027 measurement
+
+The shared W3C trace context parser and the optional `TraceparentProvider` interface let add-ons
+propagate tracing through the kernel without depending on the OTLP recorder. These two types bring
+the kernel to 307 PHP files, 26,199 lines and 150 unique API or SPI types. These measurements set
+the new baseline. The 10% growth limit and the dependency rules stay in force.
+
 ## Consequences
 
 Negative fixture manifests prove independent budget, require, dev-edge, cycle, unknown-sibling and stale

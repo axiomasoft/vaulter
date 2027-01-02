@@ -35,7 +35,7 @@ final class CommitSnapshotMergeTest extends TestCase
         });
 
         $calls = 0;
-        $result = (new CommitSnapshotMerge(atomicMutation: $atomic))->commitLocked(
+        $result = new CommitSnapshotMerge(atomicMutation: $atomic)->commitLocked(
             $this->context(), '12', self::BASE, self::LOCAL, self::BASE,
             ['expectedStateVersion' => 7, 'canEdit' => false, 'operationId' => 'retry', 'expectedRemoteRevision' => 1, 'currentRemoteRevision' => 2],
             static function (array $candidate, LockedDocumentMutation $handle) use ($locked, &$calls): array {
@@ -61,8 +61,8 @@ final class CommitSnapshotMergeTest extends TestCase
                 'operationId' => 'stale',
                 'expectedRemoteRevision' => 6,
                 'currentRemoteRevision' => 6,
-                'receiptLookup' => static fn () => self::fail('Unexpected replay'),
-            ], static fn () => self::fail('Unexpected write'));
+                'receiptLookup' => static fn (): never => self::fail('Unexpected replay'),
+            ], static fn (): never => self::fail('Unexpected write'));
 
             self::assertSame('conflict', $result['decision']);
             self::assertSame('stale_remote_revision', $result['reason']);
@@ -73,22 +73,22 @@ final class CommitSnapshotMergeTest extends TestCase
     {
         $this->expectException(LogicException::class);
         (new CommitSnapshotMerge)->commitLocked($this->context(), '12', self::BASE, self::LOCAL, self::HEAD,
-            ['canEdit' => true, 'expectedStateVersion' => 7], static fn () => self::fail('Unexpected write'));
+            ['canEdit' => true, 'expectedStateVersion' => 7], static fn (): never => self::fail('Unexpected write'));
     }
 
     public function test_unlocked_merge_requires_explicit_permission_even_for_replay(): void
     {
         $merge = new CommitSnapshotMerge;
         $options = ['operationId' => 'same', 'nodeId' => 12];
-        $merge->commit(self::BASE, self::LOCAL, self::HEAD, $options + ['canEdit' => true], static fn () => ['id' => 12]);
+        $merge->commit(self::BASE, self::LOCAL, self::HEAD, $options + ['canEdit' => true], static fn (): array => ['id' => 12]);
 
-        foreach ([[], ['canEdit' => false], ['canEdit' => 1], ['canEdit' => null, 'receiptLookup' => static fn () => self::fail('Unexpected lookup')]] as $permission) {
-            $result = $merge->commit(self::BASE, self::LOCAL, self::HEAD, $options + $permission, static fn () => self::fail('Unexpected write'));
+        foreach ([[], ['canEdit' => false], ['canEdit' => 1], ['canEdit' => null, 'receiptLookup' => static fn (): never => self::fail('Unexpected lookup')]] as $permission) {
+            $result = $merge->commit(self::BASE, self::LOCAL, self::HEAD, $options + $permission, static fn (): never => self::fail('Unexpected write'));
             self::assertSame('permission_denied', $result['reason']);
             self::assertArrayNotHasKey('receipt', $result);
         }
 
-        $other = $merge->commit(self::BASE, self::LOCAL, self::HEAD, ['nodeId' => 13, 'canEdit' => true] + $options, static fn () => ['id' => 13]);
+        $other = $merge->commit(self::BASE, self::LOCAL, self::HEAD, ['nodeId' => 13, 'canEdit' => true] + $options, static fn (): array => ['id' => 13]);
         self::assertSame(['id' => 13], $other['receipt']);
     }
 

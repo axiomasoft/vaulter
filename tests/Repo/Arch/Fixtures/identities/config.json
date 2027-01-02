@@ -3033,6 +3033,17 @@
             }
         },
         {
+            "default": null,
+            "id": "config:vaulter-media.schedule.blobs_orphans",
+            "owner": "media",
+            "registered_defaults": true,
+            "root": "vaulter-media",
+            "source": {
+                "file": "packages/media/config/vaulter-media.php",
+                "symbol": "<file>"
+            }
+        },
+        {
             "default": "weeklyOn:0,04:30",
             "id": "config:vaulter-media.schedule.blobs_reconcile",
             "owner": "media",

@@ -49,7 +49,7 @@ it('uses NOWAIT for PATCH and a locking read only for drive quota on InnoDB', fu
             $reads->countActiveForActor(7, 'user');
             $reads->openBytesForDrive(1);
             try {
-                app(UploadSessionManager::class)->withSession($session, static fn () => null);
+                app(UploadSessionManager::class)->withSession($session, static fn (): null => null);
             } catch (ModelNotFoundException) {
                 // pretend() does not execute the SELECT, so there is no row; only the SQL matters.
             }

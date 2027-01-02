@@ -222,7 +222,7 @@
                     "accepts_value": false,
                     "array": false,
                     "default": false,
-                    "description": "DELETE the orphans found (PostgreSQL/MySQL only; refused on sqlite). Default: report only",
+                    "description": "Delete expired temporary siblings and, on PostgreSQL/MySQL, canonical orphans. Default: report only",
                     "name": "prune",
                     "shortcut": null,
                     "value_required": false
@@ -586,7 +586,7 @@
         {
             "arguments": [],
             "class": "Vaulter\\Drive\\Console\\RecountDrivesCommand",
-            "description": "Recount the used bytes of drives from their retained file revisions.",
+            "description": "Recount the used bytes of drives from their file revisions and document payloads.",
             "exit_codes": [
                 "FAILURE",
                 "SUCCESS"

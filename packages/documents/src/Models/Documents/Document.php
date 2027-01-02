@@ -75,13 +75,13 @@ class Document extends Model
      */
     protected $fillable = [];
 
-    /** @return HasOne<DocumentPayload, $this> */
+    /** @return HasOne<DocumentPayload, $this, DocumentPayload|null> */
     public function payload(): HasOne
     {
         return $this->hasOne(DocumentPayload::class, 'document_id');
     }
 
-    /** @return HasOne<DocumentSyncState, $this> */
+    /** @return HasOne<DocumentSyncState, $this, DocumentSyncState|null> */
     public function syncState(): HasOne
     {
         return $this->hasOne(DocumentSyncState::class, 'document_id');

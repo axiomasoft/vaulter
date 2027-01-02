@@ -77,6 +77,7 @@ final class AccessResolver
         private readonly TenancyOptions $tenancy,
         private readonly TenancyBoundary $boundary,
         private readonly ProfilePolicy $profilePolicy,
+        private readonly DriveCandidates $candidates,
         private readonly ?BreakGlassPolicy $breakGlass = null,
         private readonly ?BreakGlassAuditSink $breakGlassAudit = null,
         private readonly ?Dispatcher $events = null,
@@ -432,7 +433,7 @@ final class AccessResolver
     public function sharedNodeIds(Authorizable $actor): array
     {
         $ids = [];
-        foreach (app(DriveCandidates::class)->anchors($actor, authoritativeOnly: false) as $query) {
+        foreach ($this->candidates->anchors($actor, authoritativeOnly: false) as $query) {
             /** @var list<int|string> $keys */
             $keys = $query->distinct()->pluck('node_id')->all();
             array_push($ids, ...$keys);

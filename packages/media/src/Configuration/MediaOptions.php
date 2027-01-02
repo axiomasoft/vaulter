@@ -112,7 +112,6 @@ final readonly class MediaOptions implements OptionsFactory
             dedupScope: $dedupScope,
             gcGraceHours: $gcGraceHours,
             orphanGraceHours: $orphanGraceHours,
-            integrityCheckIntervalSeconds: $interval,
             scrubLimit: $scrubLimit,
             scrubMaxBytes: $scrubMaxBytes,
             scrubMaxSeconds: $scrubMaxSeconds,
@@ -126,6 +125,7 @@ final readonly class MediaOptions implements OptionsFactory
             conversions: $conversions,
             urls: $urls,
             scanScanner: $scanScanner,
+            integrityCheckIntervalSeconds: $interval,
         );
     }
 

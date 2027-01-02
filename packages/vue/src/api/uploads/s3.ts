@@ -26,7 +26,7 @@ export async function runS3(transport: Transport, uploadId: string, file: Blob, 
           parts.set(partNo, chunk.size)
           break
         } catch (error) {
-          await retryChunk(error, attempt, run.signal)
+          await retryChunk(error, attempt, run)
         }
       }
     }

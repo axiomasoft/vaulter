@@ -209,7 +209,7 @@ class Node extends Model
     /**
      * The file aggregate of a kind=file node; its head lives on the aggregate.
      *
-     * @return HasOne<File, $this>
+     * @return HasOne<File, $this, File|null>
      */
     public function file(): HasOne
     {

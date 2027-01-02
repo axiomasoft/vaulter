@@ -1,5 +1,5 @@
 import { VaulterApiError } from '../errors'
-import { retryDelay } from '../transport'
+import type { retryDelay } from '../transport'
 import type { Node } from '../types'
 
 export const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024
@@ -14,6 +14,7 @@ export interface ResumableUploadOptions {
 /** What a protocol runner needs from a running upload. */
 export interface UploadRun {
   signal: AbortSignal
+  retryDelay: typeof retryDelay
   total: number
   chunkSize: number
   onProgress?: (sent: number, total: number) => void
@@ -29,13 +30,9 @@ export interface ResumableUpload {
   abort(): Promise<void>
 }
 
-export function abortedError(): Error {
-  return new Error('[Vaulter] Resumable upload aborted.')
-}
-
 export const MAX_RETRIES = 4
 
-export async function retryChunk(error: unknown, attempt: number, signal: AbortSignal): Promise<void> {
+export async function retryChunk(error: unknown, attempt: number, { signal, retryDelay }: UploadRun): Promise<void> {
   signal.throwIfAborted()
   const transient = error instanceof VaulterApiError
     ? error.status === 429 || (error.status >= 500 && error.status < 600)

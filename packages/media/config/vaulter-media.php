@@ -30,7 +30,7 @@ return [
     'schedule' => [
         'blobs_gc' => 'dailyAt:04:00',
         'blobs_reconcile' => 'weeklyOn:0,04:30',
-        'blobs_orphans' => null, // Set a frequency for a report-only disk walk.
+        'blobs_orphans' => null, // Set a frequency to report orphaned blobs and expired temporary objects without deleting them.
     ],
     'content_store' => Sha256ContentStore::class,
     'storage_driver' => FlysystemStorageDriver::class,

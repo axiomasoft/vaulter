@@ -279,11 +279,13 @@ it('numbers the migrations in the block of the owner and in the order of the for
     $blocks = ['core' => [1, 99], 'media' => [101, 199], 'drive' => [201, 299], 'documents' => [301, 399], 'webhooks' => [401, 499]];
     $numbers = [];
     $upgrades = [];
+    $schema = i5Identities('schema');
     foreach (array_keys($blocks) as $package) {
         foreach (glob($root."/packages/{$package}/database/migrations/*.php") ?: [] as $file) {
-            if (preg_match('/^0001_01_01_(\d{6})_(?:add|tune)_[a-z_]+_to_(v_[a-z_]+)_table\.php$/', basename($file), $m) === 1) {
-                // Index, key, and tuning upgrades belong in the block of the existing table.
-                $upgrades[basename($file)] = [$m[2], (int) $m[1]];
+            $migration = $schema['migration:'.basename($file)];
+            expect($migration['owner'])->toBe($package, $file);
+            if (preg_match('/^0001_01_01_(\d{6})_(?:add|tune|index|drop|backfill)_[a-z0-9_]+\.php$/', basename($file), $m) === 1) {
+                $upgrades[basename($file)] = [$migration['tables'], (int) $m[1]];
 
                 continue;
             }
@@ -293,7 +295,7 @@ it('numbers the migrations in the block of the owner and in the order of the for
     }
 
     $owners = [];
-    foreach (i5Identities('schema') as $id => $item) {
+    foreach ($schema as $id => $item) {
         if (str_starts_with($id, 'table:')) {
             $owners[substr($id, strlen('table:'))] = $item['owner'];
         }
@@ -308,11 +310,14 @@ it('numbers the migrations in the block of the owner and in the order of the for
         [$from, $to] = $blocks[$owners[$table]];
         expect($number >= $from && $number <= $to)->toBeTrue($table.' is '.$number.' but '.$owners[$table].' owns '.$from.'-'.$to);
     }
-    foreach ($upgrades as $file => [$table, $number]) {
-        expect(array_key_exists($table, $owners))->toBeTrue($file.' changes a table no package owns');
-        [$from, $to] = $blocks[$owners[$table]];
-        expect($number >= $from && $number <= $to)->toBeTrue($file.' is outside '.$owners[$table].' '.$from.'-'.$to)
-            ->and($number)->toBeGreaterThan($numbers[$table], $file.' runs before the table it changes');
+    foreach ($upgrades as $file => [$tables, $number]) {
+        $owner = $owners[$tables[0]];
+        [$from, $to] = $blocks[$owner];
+        expect($number >= $from && $number <= $to)->toBeTrue($file.' is outside '.$owner.' '.$from.'-'.$to);
+        foreach ($tables as $table) {
+            expect($owners)->toHaveKey($table);
+            expect($number)->toBeGreaterThan($numbers[$table], $file.' runs before the table it changes');
+        }
     }
     expect(array_keys($upgrades))->toContain(
         '0001_01_01_000005_tune_autovacuum_to_v_outbox_table.php',

@@ -15794,7 +15794,7 @@
                     "deprecated": false,
                     "doc_internal": false,
                     "doc": [
-                        "@return ?ParsedTraceparent"
+                        "@return array{traceId: string, spanId: string, flags: int}|null"
                     ]
                 }
             }

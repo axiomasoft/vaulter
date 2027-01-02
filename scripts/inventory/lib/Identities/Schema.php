@@ -710,8 +710,12 @@ final class Schema
             $basename = basename($path);
             if (preg_match('/_create_(?:v_)?([a-z0-9_]+?)(?:_table)?\.php$/', $basename, $m) === 1) {
                 $migrations[$basename] = ['tables' => ['v_'.$m[1]], 'dir' => substr(dirname($path), strlen($repo->path(''))), 'create' => true];
-            } elseif (preg_match('/_to_(v_[a-z0-9_]+)_table\.php$/', $basename, $m) === 1) {
+            } elseif (preg_match('/_(?:to|on)_(v_[a-z0-9_]+)_table\.php$/', $basename, $m) === 1
+                || preg_match('/_drop_(v_[a-z0-9_]+)_(?:content|context)_gin\.php$/', $basename, $m) === 1) {
                 $migrations[$basename] = ['tables' => [$m[1]], 'dir' => substr(dirname($path), strlen($repo->path(''))), 'create' => false];
+            } elseif ($basename === '0001_01_01_000310_backfill_document_sizes_and_quota.php') {
+                // The documents module owns the backfill. It also updates node sizes and drive usage.
+                $migrations[$basename] = ['tables' => ['v_documents', 'v_document_payloads', 'v_nodes', 'v_drives'], 'dir' => substr(dirname($path), strlen($repo->path(''))), 'create' => false];
             }
         }
 

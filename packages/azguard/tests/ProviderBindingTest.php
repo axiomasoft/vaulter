@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use Packman\Config\Exceptions\InvalidConfiguration;
 use Vaulter\AzGuard\AzGuardPermissionDriver;
@@ -123,7 +124,7 @@ it('uses the same subject enumerator for options, capabilities and injection', f
 ]);
 
 it('rejects invalid subject enumerators during boot', function (string $key, string $class): void {
-    expect(fn () => FreshApplication::boot(config: [$key => $class]))
+    expect(fn (): Application => FreshApplication::boot(config: [$key => $class]))
         ->toThrow(InvalidConfigurationException::class, $key);
 })->with([
     ['vaulter-drive.access.subject_enumerator', stdClass::class],
